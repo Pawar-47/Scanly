@@ -88,7 +88,10 @@ class CameraSession(
             .setTargetRotation(rotation)
             .setOutputImageFormat(ImageAnalysis.OUTPUT_IMAGE_FORMAT_YUV_420_888)
             .build()
-        analysis.setAnalyzer(analysisExecutor, ::analyze)
+        analysis.setAnalyzer(
+            analysisExecutor,
+            ImageAnalysis.Analyzer { proxy -> analyze(proxy) },
+        )
 
         val selector = CameraSelector.Builder().requireLensFacing(lensFacing).build()
         try {

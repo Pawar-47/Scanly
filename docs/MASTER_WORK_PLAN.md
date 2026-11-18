@@ -1,0 +1,114 @@
+# Master work plan
+
+Statuses: **Not started**, **Researching**, **Planned**, **In progress**, **Implemented**,
+**Testing**, **Verified**, **Blocked**.
+
+"Implemented" means the code exists and compiles with the CI pipeline; "Verified" means it has
+additionally been exercised on a device and its tests pass. No feature is marked Verified
+without a recorded run in `TESTING.md`.
+
+Last updated: checkpoint 1 (foundation + scanner) — commit `a57ec36`.
+
+## Checkpoint log
+
+### Checkpoint 1 — project foundation, scanning engine, library
+
+**Completed**
+
+- Gradle project with version catalog, AGP 8.11.1 / Kotlin 2.2.0 / KSP / Gradle 8.13, minSdk 33,
+  compileSdk 36, JDK 17 (versions matched to a toolchain already proven to build on this
+  account's Actions runners).
+- CI: lint, unit tests, debug + release APK, release AAB, androidTest compilation, artifact
+  verification with `apksigner`, artifact upload; licence-inventory and secret policy jobs;
+  emulator job for `main`; tag-driven release workflow.
+- Custom design system: colour, type, spacing, radius, elevation, motion and icon tokens;
+  text, button, card, pill, sheet, dialog, toggle, empty/loading/error components; ~70 original
+  vector glyphs; light and dark palettes.
+- Data layer: Room (documents, pages, folders, signatures), DataStore settings, document
+  storage layout, repositories, import manager, share manager, manual DI container.
+- Imaging: greyscale plane operations, box blur, Sobel, summed-area tables, aspect-safe
+  document detector, homography perspective correction, enhancement presets and manual
+  adjustments — all pure Kotlin with JVM tests.
+- Scanner: CameraX preview + analysis + capture, live quad overlay, auto capture with 500 ms
+  stability and same-scene suppression, torch, zoom, camera switch, multi-page session,
+  permission handling, per-page processing and persistence, exit sheet with keep/discard.
+- Library: search (name/tag/OCR text ids), filter, sort, grid/list, multi-select, bulk
+  favourite/move/duplicate/trash/restore/delete, folders, empty and no-results states.
+- Home: greeting, scan CTA, import, five most recent documents, storage line, empty state.
+- Viewer: page pager, pinch zoom, favourite, share, rename, delete page, trash document.
+- Settings: theme, auto capture, default enhancement, image quality, storage summary, cache
+  clearing, licence sheet, version.
+- Docs: README, ARCHITECTURE, FEATURE_MATRIX, TESTING, PRIVACY_AND_SECURITY,
+  BUILD_AND_RELEASE, OPEN_SOURCE_RESOURCES, DEPENDENCIES, CHANGELOG.
+
+**Tests executed:** `:app:testDebugUnitTest` (5 classes: edits codec, library query, perspective
+transform, document detector, enhancer), `:app:lintDebug`, `:app:assembleDebug`,
+`:app:assembleRelease`, `:app:bundleRelease`, `:app:assembleDebugAndroidTest`.
+
+**CI result:** recorded in the checkpoint below once the first run reports.
+
+**Known defects / gaps**
+
+- No device or emulator run has validated the camera path yet; the emulator job exercises the
+  app shell only (no camera hardware).
+- Urdu/Arabic strings not present yet.
+- Instrumented test suite is empty; only compilation is checked.
+- Folder UI exists only as the move target; there is no folder browser.
+
+**Next implementation task:** on-screen editor (crop quad handles, filter bar, before/after,
+undo/redo) — it is the gate for every remaining image task — then the PDF engine.
+
+## Work items
+
+| # | Feature | Priority | Status | Location | Acceptance criteria | Tests |
+|---|---|---|---|---|---|---|
+| 1 | Project scaffolding, version catalog, CI | P0 | Implemented | `build.gradle.kts`, `.github/` | CI builds APK + AAB, lint and unit tests pass | CI |
+| 2 | Design tokens (colour/type/space/radius/motion) | P0 | Implemented | `core/designsystem/token` | Every component uses tokens; light + dark | Manual |
+| 3 | Component library (text, buttons, cards, sheets, toggles, states) | P0 | Implemented | `core/designsystem/components` | No Material components; every state present | Manual |
+| 4 | Icon set | P1 | Implemented | `components/Icons.kt` | Consistent stroke grid, ~70 glyphs | Manual |
+| 5 | Room schema + DAOs | P0 | Implemented | `data/db` | Documents, pages, folders, signatures; cascade delete | Unit + CI |
+| 6 | Document storage layout | P0 | Implemented | `data/storage` | One directory per document; sizes and deletion accurate | Manual |
+| 7 | Settings (DataStore) | P0 | Implemented | `data/prefs` | Typed settings, corrupt-read fallback | Manual |
+| 8 | Navigation shell + bottom bar | P0 | Implemented | `core/navigation`, `ScanlyRoot` | Back works, tab switch resets stack, thresholds in thumb reach | Manual |
+| 9 | Home screen | P0 | Implemented | `feature/home` | Scan CTA, import, ≤5 recents, storage line, empty state | Manual |
+| 10 | Library screen | P0 | Implemented | `feature/library` | Search, filter, sort, layouts, multi-select, bulk actions | Unit (query) |
+| 11 | Image import (picker + share intent) | P1 | Implemented | `ImportManager` | Multi-select → one document, thumbnail generated | Manual |
+| 12 | CameraX scanning session | P0 | Implemented | `feature/scanner` | Preview, capture, analysis, torch, zoom, switch, lifecycle | Manual |
+| 13 | Document detection | P0 | Implemented | `DocumentDetector` | Detects page on contrasting background; null on blank | Unit |
+| 14 | Auto capture | P0 | Implemented | `ScannerViewModel` | 500 ms stability, cooldown, same-scene suppression | Unit pending |
+| 15 | Perspective correction | P0 | Implemented | `PerspectiveTransform` | Homography maps corners exactly; identity copy is lossless | Unit |
+| 16 | Enhancement presets + adjustments | P0 | Implemented | `Enhancer` | All presets preserve size; channels clamped; grayscale exact | Unit |
+| 17 | Multi-page session persistence | P0 | Implemented | `ScannerViewModel`, repository | Pages survive back navigation; discard is explicit | Manual |
+| 18 | Viewer with zoom | P1 | Implemented | `feature/viewer` | Pager, pinch zoom, page counter, doc actions | Manual |
+| 19 | Share page images | P1 | Implemented | `ShareManager` | FileProvider URIs, single and multiple | Manual |
+| 20 | Settings screen | P1 | Implemented | `feature/settings` | Theme, scan defaults, storage, licences | Manual |
+| 21 | On-screen editor (crop, filters, compare, undo/redo) | P0 | **Planned** | `feature/editor` | Drag corner handles, live filter preview, undo/redo, extreme points guarded to the frame, back asks before losing changes | Unit + instrumented |
+| 22 | PDF creation (images → PDF) | P0 | **Planned** | `domain/pdf` | Page size, margins, compression levels, measured size | Unit |
+| 23 | PDF viewer | P0 | **Planned** | `feature/pdfviewer` | Page navigation, zoom, search, text selection where possible | Instrumented |
+| 24 | PDF editing (reorder/rotate/delete/extract/insert/merge/split) | P0 | **Planned** | `domain/pdf` | Each page operation unit-tested on sample PDFs | Unit |
+| 25 | PDF compression with quality levels | P1 | **Planned** | `domain/pdf` | Reports before/after size, never below readable quality | Unit |
+| 26 | Annotations, signatures | P1 | **Planned** | `domain/pdf`, `feature/signature` | Drawn/typed signatures, placement, saved library | Instrumented |
+| 27 | Real redaction | P1 | **Planned** | `domain/pdf` | Verified by re-extracting text and re-rendering the page | Unit |
+| 28 | OCR engine + language selection | P0 | **Planned** | `domain/ocr` | Latin/Devanagari/Chinese/Japanese via ML Kit behind one interface; word error rate reported on a fixture set | Unit + benchmark |
+| 29 | Urdu/Arabic OCR | P0 | **Researching** | `domain/ocr` | Evaluate ML Kit (unsupported) vs Tesseract4Android; report RTL ordering, mixed-script and numeral behaviour honestly | Benchmark |
+| 30 | Searchable PDF (invisible text layer) | P1 | **Planned** | `domain/pdf` | Text searchable in a third-party reader; positions match page | Unit |
+| 31 | Specialised tools (ID, receipt, whiteboard, QR/barcode, batch) | P1 | **Planned** | `feature/tools` | Each tool has a real pipeline, not a preset button | Instrumented |
+| 32 | AI assistant (provider-agnostic, consent, page references) | P2 | **Planned** | `domain/ai`, `feature/assistant` | Keys never in source; explicit consent before any upload; citations to page numbers | Unit |
+| 33 | App lock (PIN + biometric, Keystore) | P1 | **Planned** | `domain/security` | Wrong PIN, biometric failure, restart behaviour tested | Instrumented |
+| 34 | Encryption at rest (optional) | P2 | **Planned** | `domain/security` | Algorithm, key management and backup implications documented and tested | Instrumented |
+| 35 | Localisation (en, ur, ar) + RTL | P1 | **In progress** | `res/values*` | All UI strings externalised; RTL layouts verified | Instrumented |
+| 36 | Accessibility audit | P1 | **In progress** | all features | TalkBack labels, 48 dp targets, dynamic type, contrast audit | Manual |
+| 37 | Instrumented UI test suite | P1 | **Not started** | `app/src/androidTest` | Navigation, empty states, RTL, dark mode | CI emulator |
+| 38 | Detection accuracy benchmark | P2 | **Not started** | `docs/TESTING.md` | Precision/recall on a labelled set, reported honestly | Manual |
+
+## Risks and blockers
+
+- **No device in this workflow.** Camera behaviour, real OCR accuracy and performance figures
+  need a physical device; until then they stay "Implemented", never "Verified".
+- **CI minutes.** Private-repo Actions minutes are finite; the emulator job runs only on `main`
+  and manual dispatches to keep usage predictable.
+- **PDFBox on Android** must be validated for redaction and text extraction at runtime; if it
+  proves unreliable, the fallback is a narrower custom writer for creation and `PdfRenderer`
+  for viewing.
+- **Urdu OCR** has no first-party on-device model; the honest options are Tesseract traineddata
+  (bundled, ~2 MB per language) or cloud OCR behind explicit consent.

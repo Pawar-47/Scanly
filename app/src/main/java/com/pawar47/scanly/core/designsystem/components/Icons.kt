@@ -1,6 +1,7 @@
 package com.pawar47.scanly.core.designsystem.components
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
@@ -59,9 +60,9 @@ fun ScanlyIcon(
     }
 
     Canvas(modifier = modifier.then(semanticsModifier).size(size)) {
-        val scale = this.size.minDimension / 24f
-        withTransform({ scale(scale, scale, pivot = Offset.Zero) }) {
-            val resolvedStroke = strokeWidth.toPx() / scale
+        val iconScale = this.size.minDimension / 24f
+        withTransform({ scale(iconScale, iconScale, pivot = Offset.Zero) }) {
+            val resolvedStroke = strokeWidth.toPx() / iconScale
             if (geometry.fill) {
                 drawPath(path = path, color = tint)
             } else {

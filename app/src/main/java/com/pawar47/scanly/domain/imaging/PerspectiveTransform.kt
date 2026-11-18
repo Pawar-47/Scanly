@@ -3,6 +3,7 @@ package com.pawar47.scanly.domain.imaging
 import com.pawar47.scanly.domain.model.Quad
 import kotlin.math.abs
 import kotlin.math.min
+import kotlin.math.roundToInt
 
 /**
  * Perspective correction.
@@ -123,9 +124,9 @@ object PerspectiveTransform {
         val bottomG = lerp(((p01 shr 8) and 0xFF).toFloat(), ((p11 shr 8) and 0xFF).toFloat(), fx)
         val bottomB = lerp((p01 and 0xFF).toFloat(), (p11 and 0xFF).toFloat(), fx)
 
-        val r = lerp(topR, bottomR, fy).toInt().coerceIn(0, 255)
-        val g = lerp(topG, bottomG, fy).toInt().coerceIn(0, 255)
-        val b = lerp(topB, bottomB, fy).toInt().coerceIn(0, 255)
+        val r = lerp(topR, bottomR, fy).roundToInt().coerceIn(0, 255)
+        val g = lerp(topG, bottomG, fy).roundToInt().coerceIn(0, 255)
+        val b = lerp(topB, bottomB, fy).roundToInt().coerceIn(0, 255)
         return (0xFF shl 24) or (r shl 16) or (g shl 8) or b
     }
 

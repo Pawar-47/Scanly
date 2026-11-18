@@ -69,7 +69,9 @@ class LibraryViewModel(
         },
         settings.settings,
         busy,
-    ) { (docs, folderList), queryState, preferences, isBusy ->
+    ) { documentsAndFolders, queryState, preferences, isBusy ->
+        val docs = documentsAndFolders.first
+        val folderList = documentsAndFolders.second
         val filtered = LibraryQuery.applySort(
             LibraryQuery.applyFilter(
                 documents = docs,

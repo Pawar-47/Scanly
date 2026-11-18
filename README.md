@@ -1,0 +1,59 @@
+# Scanly
+
+An offline-first document scanner and PDF workspace for Android 13 (API 33) and newer, built
+with Kotlin and Jetpack Compose on a design system written for this app — not Material 3.
+
+[![CI](https://github.com/Pawar-47/Scanly/actions/workflows/ci.yml/badge.svg)](https://github.com/Pawar-47/Scanly/actions/workflows/ci.yml)
+
+## What it does today
+
+- **Scan** with CameraX: live preview, automatic page-edge detection, auto capture after a
+  half-second of stability, manual shutter, torch, zoom, camera switch, multi-page sessions.
+- **Correct** captures in pure Kotlin: homography perspective correction with bilinear
+  resampling, plus enhancement presets (Auto, Magic colour, Grayscale, Black & white,
+  Shadow-free, Brighten) and manual brightness/contrast/exposure/sharpness.
+- **Organise** a local library: search across names, tags and recognised text, filter,
+  sort, grid/list, multi-select with bulk favourite / move / duplicate / trash, folders.
+- **Read** documents in a pager with pinch zoom; rename, favourite, share pages, delete
+  single pages.
+- **Non-destructive by construction:** every page keeps its original capture; edits are
+  stored as parameters (`PageEdits`) and re-applied on demand.
+- **Private by default:** no network permission is used by any core feature, no analytics,
+  backups are excluded, and documents live in app-private storage.
+
+See [docs/MASTER_WORK_PLAN.md](docs/MASTER_WORK_PLAN.md) for the exact status of every
+planned feature, including what is **not** built yet (OCR, the PDF engine, the on-screen
+editor, specialised tools, the AI assistant, app lock and localisation).
+
+## Install
+
+The `CI` workflow publishes `Scanly.apk` (release, signed with the debug key unless signing
+secrets are configured) and `Scanly-debug.apk` as artifacts on every successful run.
+Download the artifact from the latest run on the Actions tab and sideload it.
+
+## Build
+
+```bash
+./gradlew :app:assembleDebug     # debug APK
+./gradlew :app:testDebugUnitTest # JVM unit tests
+./gradlew :app:lintDebug         # Android lint
+```
+
+Requires JDK 17 and the Android SDK 36 platform. Versions are pinned in
+`gradle/libs.versions.toml`.
+
+## Documentation
+
+- [Architecture](docs/ARCHITECTURE.md)
+- [Feature matrix](docs/FEATURE_MATRIX.md)
+- [Master work plan and progress checkpoints](docs/MASTER_WORK_PLAN.md)
+- [Testing](docs/TESTING.md)
+- [Privacy and security](docs/PRIVACY_AND_SECURITY.md)
+- [Build and release](docs/BUILD_AND_RELEASE.md)
+- [Open source inventory](docs/OPEN_SOURCE_RESOURCES.md)
+- [Changelog](CHANGELOG.md)
+
+## Licence
+
+Application source: proprietary, all rights reserved. Third-party components and their
+licences are listed in [docs/OPEN_SOURCE_RESOURCES.md](docs/OPEN_SOURCE_RESOURCES.md).

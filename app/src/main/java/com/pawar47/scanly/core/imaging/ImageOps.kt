@@ -1,8 +1,6 @@
 package com.pawar47.scanly.core.imaging
 
-import kotlin.math.abs
 import kotlin.math.max
-import kotlin.math.min
 import kotlin.math.sqrt
 
 /** An 8-bit greyscale plane. Used for detection and for luminance-driven enhancement. */
@@ -198,8 +196,6 @@ object ImageOps {
         val scaled = ((value - lo) * 255) / (hi - lo)
         return scaled.coerceIn(0, 255)
     }
-
-    fun abs(x: Float): Float = abs(x)
 
     /**
      * Rotates a greyscale plane by a multiple of 90 degrees (clockwise).

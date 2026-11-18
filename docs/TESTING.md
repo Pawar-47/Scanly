@@ -1,0 +1,81 @@
+# Testing
+
+## What runs in CI
+
+`.github/workflows/ci.yml`, job **Compile, lint and unit tests**:
+
+| Step | Command | Purpose |
+|---|---|---|
+| Static analysis | `./gradlew :app:lintDebug` | Android lint with `abortOnError = true` |
+| Unit tests | `./gradlew :app:testDebugUnitTest` | JVM tests for pure domain logic |
+| Debug APK | `./gradlew :app:assembleDebug` | Compiles the full app |
+| Release APK | `./gradlew :app:assembleRelease` | R8/minify path is exercised |
+| Release AAB | `./gradlew :app:bundleRelease` | Play-ready bundle |
+| Instrumented compile | `./gradlew :app:assembleDebugAndroidTest` | Test sources stay compilable |
+| Artifact check | `apksigner verify` | The built APK is actually signed |
+
+Job **Licence inventory and secret checks** enforces two policies:
+
+- every `module =` coordinate in `gradle/libs.versions.toml` appears in
+  `docs/OPEN_SOURCE_RESOURCES.md`;
+- no keystore, `local.properties`, `.env` or high-signal API key pattern is committed.
+
+Job **Instrumented UI tests (API 34 emulator)** runs `connectedDebugAndroidTest` on `main` and
+on manual dispatch.
+
+## Unit tests today
+
+| Test class | Covers |
+|---|---|
+| `PageEditsCodecTest` | Round-trip encode/decode, malformed input, unknown-key tolerance, rotation normalisation, crop clamping, neutral detection |
+| `LibraryQueryTest` | Sorting (date/name/size), filters (all/trash/favourites/imported/pdf), text search over title/tags/OCR ids, title uniqueness, size formatting |
+| `PerspectiveTransformTest` | Identity warp is pixel-exact, homography maps corners within 0.01 px, degenerate quads do not throw, out-of-range sampling clamps |
+| `DocumentDetectorTest` | Page detection on a synthetic desk photo, corner locality, blank frame returns null, undersized frames rejected, shoelace area |
+| `EnhancerTest` | Grayscale channel equality, black & white produces only 0/255, every preset preserves buffer size, neutral original is a no-op, adjustments clamp |
+
+All of these run on the JVM with no Android dependencies, which is why the imaging pipeline is
+written against `IntArray`/`ByteArray` rather than `Bitmap`.
+
+## Not yet automated
+
+- Camera capture → processed page (needs a device; an emulator has no usable camera).
+- Instrumented UI tests for navigation, dark mode, RTL and empty states (`app/src/androidTest`
+  exists but has no tests yet).
+- PDF round-trip tests (the PDF engine does not exist yet).
+- Detection accuracy benchmark. **No accuracy figure is claimed anywhere in this project**,
+  because none has been measured. When it is, the protocol will be: a labelled set of at least
+  200 real photos (even lighting, low light, angled, receipts, cards, whiteboards), reported as
+  precision, recall and false-positive rate, with difficult cases reported separately.
+
+## Manual regression checklist
+
+Run before every release and record the result in `CHANGELOG.md`.
+
+1. Cold start to Home < 2.5 s (measure with `adb shell am start -W`).
+2. Scan a page with auto capture, with manual capture, and with auto capture off.
+3. Scan three pages, leave the scanner with back, confirm all three are in the library.
+4. Discard a scan; confirm the library is unchanged.
+5. Deny camera permission twice, confirm the panel offers app settings.
+6. Rotate the device in the scanner; the preview must survive.
+7. Import three images at once; confirm one document with three pages.
+8. Search for a word inside a document name; confirm filtering.
+9. Multi-select, favourite, move to a new folder, duplicate, trash, restore, delete forever.
+10. Open a document, pinch zoom, long-press a page to delete it, confirm the counter updates.
+11. Share a document; confirm the system sheet shows image targets only.
+12. Toggle dark mode, reopen every screen; no unreadable text.
+13. Clear the export cache; confirm the action reports a size.
+14. Kill the app from the scanner with pages captured; reopen and confirm the document exists.
+
+## Performance targets (not yet measured)
+
+| Area | Target | Status |
+|---|---|---|
+| Cold start | < 2.5 s | Not measured |
+| Warm start | < 1 s | Not measured |
+| Crop + rotate | < 500 ms | Not measured |
+| Standard enhancement on ~12 MP | < 2 s | Not measured |
+| Camera preview during analysis | smooth, no stall | Not measured |
+| Crash-free sessions | ≥ 99.5 % | Not measured |
+
+Measurements will be taken on a mid-range device at 2200 px working resolution (the app's
+current decode ceiling) and recorded here with device, resolution and timings.

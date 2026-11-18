@@ -37,22 +37,50 @@ jobs:
         run: chmod +x ./gradlew
 
       - name: Static analysis (Android lint)
-        run: ./gradlew :app:lintDebug --stacktrace
+        run: |
+          set +e
+          ./gradlew :app:lintDebug --console=plain > lint.log 2>&1
+          status=$?
+          echo "===== Kotlin / Gradle diagnostics ====="
+          grep -E "^e: |^w: .*error|error:|FAILURE:|Execution failed|^> Task .*FAILED" lint.log | head -120
+          echo "======================================="
+          exit $status
 
       - name: Unit tests
-        run: ./gradlew :app:testDebugUnitTest --stacktrace
+        run: |
+          set +e
+          ./gradlew :app:testDebugUnitTest --console=plain > tests.log 2>&1
+          status=$?
+          echo "===== Test diagnostics ====="
+          grep -E "^e: |FAILED|error:|Execution failed|tests completed" tests.log | head -120
+          echo "============================"
+          exit $status
 
       - name: Assemble debug APK
-        run: ./gradlew :app:assembleDebug --stacktrace
+        run: |
+          set +e
+          ./gradlew :app:assembleDebug --console=plain > assemble.log 2>&1
+          status=$?
+          echo "===== Build diagnostics ====="
+          grep -E "^e: |error:|FAILURE:|Execution failed|^> Task .*FAILED" assemble.log | head -120
+          echo "============================"
+          exit $status
 
       - name: Assemble release APK
-        run: ./gradlew :app:assembleRelease --stacktrace
+        run: |
+          set +e
+          ./gradlew :app:assembleRelease --console=plain > release.log 2>&1
+          status=$?
+          echo "===== Release diagnostics ====="
+          grep -E "^e: |error:|FAILURE:|Execution failed|R8|Missing class" release.log | head -120
+          echo "=============================="
+          exit $status
 
       - name: Bundle release AAB
-        run: ./gradlew :app:bundleRelease --stacktrace
+        run: ./gradlew :app:bundleRelease --console=plain
 
       - name: Compile instrumented tests
-        run: ./gradlew :app:assembleDebugAndroidTest --stacktrace
+        run: ./gradlew :app:assembleDebugAndroidTest --console=plain
 
       - name: Collect and verify artifacts
         run: |
@@ -67,6 +95,18 @@ jobs:
           APKSIGNER="$(ls -d "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -n 1)"
           "$APKSIGNER" verify --print-certs dist/Scanly.apk
           ls -l dist
+
+      - name: Upload build logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: build-logs
+          path: |
+            lint.log
+            tests.log
+            assemble.log
+            release.log
+          if-no-files-found: ignore
 
       - name: Upload lint report
         if: always()

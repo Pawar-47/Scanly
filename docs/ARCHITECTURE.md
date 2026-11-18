@@ -1,0 +1,88 @@
+# Architecture
+
+Scanly is a single Gradle module with strict package layering. One module is a deliberate
+choice: the app is one deployable unit, its collaborators are few, and multi-module builds
+would add configuration and CI time without removing any real coupling. Packages are the
+module boundaries, and the dependency direction is enforced by review, not just intent.
+
+```
+com.pawar47.scanly
+├── MainActivity, ScanlyApp, ScanlyRoot      # entry points + navigation host
+├── core/
+│   ├── designsystem/    tokens + components (no Material 3 anywhere)
+│   ├── imaging/         pure pixel maths, bitmap I/O
+│   ├── navigation/      typed back stack
+│   ├── share/           FileProvider share staging
+│   └── ui/              composables shared across features (bitmap loading)
+├── data/
+│   ├── db/              Room entities, DAOs, database, mappers
+│   ├── prefs/           DataStore settings
+│   ├── repo/            repositories + import manager
+│   ├── scan/            capture processing pipeline
+│   └── storage/         on-disk document layout
+├── di/AppContainer      manual dependency container
+├── domain/
+│   ├── imaging/         detection, perspective transform, enhancement
+│   └── model/           documents, pages, edits, sort/filter logic
+└── feature/             home, library, scanner, viewer, settings
+```
+
+Dependency direction: `feature → data/domain → core`. `domain` never imports `data`, and
+`core/designsystem` imports nothing from the app.
+
+## Key decisions
+
+**No Material 3.** Compose is the rendering framework, not the design language. All UI is
+built from `androidx.compose.foundation` primitives plus Scanly's own tokens
+(`core/designsystem/token`). `BasicText` replaces `Text`; cards, sheets, switches, dialogs and
+every icon are original. This is why the app does not look like every other Compose app.
+
+**Manual dependency injection.** `AppContainer` builds the database, repositories, storage,
+scanner and share manager lazily. ViewModels receive explicit constructor dependencies through
+a `viewModelFactory` companion. This avoids a KSP processor and generated code while keeping
+everything replaceable in tests.
+
+**Typed navigation, hand-rolled.** `Navigator` holds a `List<Dest>` in Compose state. Back is
+handled by `BackHandler`; transitions use Scanly's motion tokens. Compose Navigation would add
+route strings and saved-state machinery the app does not need, and would remove control over
+the transition curve.
+
+**Non-destructive editing.** `PageEdits` (crop quad, rotation, filter preset, adjustments) is
+the model of record; it is encoded to a small key/value string by `PageEditsCodec` and stored
+on the page row. The original capture is never modified. A "processed" derivative is cached
+beside it for fast display, and can be rebuilt at any time. Undo/redo, before/after comparison
+and re-editing all fall out of this model.
+
+**Imaging without OpenCV.** Document detection uses a blurred Sobel edge map plus four
+extreme points by diagonal projection, then validates plausibility (area, side length, corner
+ordering) before returning a result. Perspective correction solves an 8×8 homography with
+Gauss-Jordan elimination and resamples bilinearly. Both are pure Kotlin on `IntArray`, so they
+are unit-tested on the JVM and add no native dependency.
+
+**Storage layout.** `filesDir/documents/<documentId>/` holds
+`page_<token>_original.jpg`, `page_<token>_processed.jpg` and `thumb.jpg`. A document is one
+directory, which makes sizing, duplicating, deleting and (later) encrypting straightforward.
+Thumbnails are 512 px JPEGs; page previews are decoded on demand into an `LruCache` with a
+24 MB ceiling (`core/ui/FileImage.kt`).
+
+**Local-first.** Room for metadata, DataStore for preferences, files for pixels. No network
+call exists in any core path; the Android manifest declares internet permission only for the
+not-yet-implemented, opt-in AI assistant.
+
+## Threading
+
+- Camera analysis runs on a dedicated single-thread executor, throttled to roughly four
+  frames per second at ~380 px longest edge, with `STRATEGY_KEEP_ONLY_LATEST`.
+- Capture, decoding, warping and encoding run on `Dispatchers.Default`/`IO` inside
+  `ScanProcessor`.
+- Room and file work always happen off the main thread; ViewModels expose `StateFlow` built
+  from `combine` over repository flows.
+
+## Failure behaviour
+
+- Detection returns `null` rather than a guess; auto capture simply does not fire, and manual
+  shutter still works.
+- A capture that fails to process deletes its orphan file and reports an error; previously
+  captured pages are unaffected because each page is committed as it is taken.
+- Settings reads tolerate `IOException` by falling back to defaults.
+- Degenerate crop quads fall back to a straight copy so a page is never lost.
