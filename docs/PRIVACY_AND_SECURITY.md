@@ -95,6 +95,25 @@ An imported PDF's embedded text is read on the device with PdfBox `PDFTextStripp
 are rendered. Neither the file nor its text leaves the device; the extracted text is stored with the
 page like any recognised text.
 
+## Encryption at rest
+
+Scanly does not ship its own file encryption, and this is a deliberate, documented decision
+rather than an omission:
+
+- Android encrypts app-private storage at rest itself: file-based encryption (FBE) on Android 10
+  and newer, or full-disk encryption on a device upgraded from an earlier release. The keys never
+  leave the device's trusted execution environment, and the files are readable only after the user
+  unlocks the device. A second scheme inside the app would add a key to lose without protecting
+  against the threat that matters.
+- The app-lock record is the one file Scanly seals itself, with an AES-256-GCM key held in the
+  Android Keystore (alias `scanly_lock_v1`), because a short PIN needs a slow derivation and a
+  device-bound key, not just the sandbox.
+- Consequence, stated rather than discovered: a device with a compromised OS or a rooted device
+  can read the documents, and losing the keystore entry loses the app-lock record (which can be
+  reset from Settings). There is no second password to remember.
+- If per-file encryption is ever added, this document must state the algorithm, key management,
+  rotation, recovery, the protected file set and its backup implications before it ships.
+
 ## Not implemented yet — and therefore not claimed
 
 - **Encryption at rest.** Documents are protected by the app sandbox only. The app-lock record

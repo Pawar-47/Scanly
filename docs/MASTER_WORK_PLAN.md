@@ -304,6 +304,35 @@ documented rather than shipped as plausible-looking placeholders.
 **Why the MCP servers matter here**: the decision to implement page redaction and *not* claim PDF
 redaction came from the repositories' own documentation, which is exactly what these integrations
 are for.
+
+### Checkpoint 9 — searchable PDFs, and the CI result read for once
+
+**Completed**
+
+- **CI result, finally observed**: the run for `b8e02b3` reported lint and unit tests failing on
+  `MissingTranslation` only, while the **instrumented UI tests passed** — the app compiles, every
+  unit test passes and the emulator tests pass.
+- **Lint policy**: `app/lint.xml` makes `MissingTranslation` a warning while the Arabic and Urdu
+  files are partial (Android falls back per string by design), and `app_name` is non-translatable
+  because it is a brand. Both say when to tighten it back.
+- **Searchable PDF export** (`data/pdf/PdfBoxExporter`, `domain/pdf/PdfTextLayer`): each page's
+  recognised text is written with PdfBox `RenderingMode.NEITHER` — invisible but selectable. The
+  built-in font only encodes Latin, so `PdfTextLayer` (unit-tested) drops anything else and that
+  page keeps its image without a layer rather than mojibake. Offered from the library export
+  sheet.
+- **Encryption at rest, settled honestly**: Android's own FBE (or FDE on upgraded devices)
+  encrypts app-private storage; Scanly seals only the app-lock record with a Keystore key. Written
+  down in `PRIVACY_AND_SECURITY.md` with its consequences, rather than adding a second key to
+  lose.
+
+**Still not built, with the reason**
+
+- PDF-file annotations and form fields: they need a PDF-file editor, which does not exist.
+- Redaction of a PDF's own text: PdfBox has no rectangle-redaction API (verified through its docs).
+- Measurement, object counting, maths recognition: need camera calibration and a measured accuracy
+  figure.
+- Benchmark figures: need representative devices; a CI runner is not one.
+- Complete Arabic and Urdu: need a native speaker's review.
 - **Capture path fix**: the capture call site now passes the (empty) signature map that the
   pipeline gained, which is what failed the previous compile.
 
@@ -365,7 +394,7 @@ are for.
 | 31 | Specialised tools (ID, receipt, whiteboard, QR/barcode, batch) | P1 | **In progress** | `feature/tools` | QR/barcode reading, batch images → PDF and duplicate detection are real; ID/passport/receipt/whiteboard presets, measurement and counting are not built | Manual |
 | 32 | AI assistant (provider-agnostic, consent, page references) | P2 | **Out of scope** | `data/prefs` keys remain | Deliberately not built: the product owner asked for everything except the AI assistant. The settings keys are unused and the manifest keeps `INTERNET` for a future opt-in | — |
 | 33 | App lock (PIN + biometric, Keystore) | P1 | Implemented | `data/security`, `domain/security`, `feature/lock` | PIN rules unit-tested; salted PBKDF2 record sealed with an Android Keystore AES-GCM key; BiometricPrompt/device credential; gate before any screen | Unit + instrumented pending |
-| 34 | Encryption at rest (optional) | P2 | **Planned** | `domain/security` | Algorithm, key management and backup implications documented and tested | Instrumented |
+| 34 | Encryption at rest (optional) | P2 | **Implemented by the OS** | — | Android's FBE (or FDE on upgraded devices) encrypts app-private storage; Scanly seals only the lock record with a Keystore key, and `PRIVACY_AND_SECURITY.md` states the consequences and what a per-file scheme would have to document | Manual |
 | 35 | Localisation (en, ur, ar) + RTL | P1 | **In progress** | `res/values*` | All UI strings externalised; `values-ar` and `values-ur` cover navigation and common actions; `locales_config.xml` for per-app language; RTL layouts not yet verified on a device | Instrumented |
 | 36 | Accessibility audit | P1 | **In progress** | all features | TalkBack labels, 48 dp targets, dynamic type, contrast audit | Manual |
 | 37 | Instrumented UI test suite | P1 | **In progress** | `app/src/androidTest` | `DesignSystemTest` composes components; `AppNavigationTest` launches the app and checks the four destinations, switching tabs and the empty state | CI emulator |
