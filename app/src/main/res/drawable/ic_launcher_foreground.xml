@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Paper -->
+    <path
+        android:pathData="M44,32 L64,32 Q68,32 68,36 L68,72 Q68,76 64,76 L44,76 Q40,76 40,72 L40,36 Q40,32 44,32 Z"
+        android:fillColor="#F7F5EF" />
+    <!-- Ruled lines -->
+    <path
+        android:pathData="M46,44 L62,44"
+        android:strokeColor="#B9BEC4"
+        android:strokeWidth="2.4"
+        android:strokeLineCap="round" />
+    <path
+        android:pathData="M46,52 L62,52"
+        android:strokeColor="#B9BEC4"
+        android:strokeWidth="2.4"
+        android:strokeLineCap="round" />
+    <path
+        android:pathData="M46,60 L56,60"
+        android:strokeColor="#B9BEC4"
+        android:strokeWidth="2.4"
+        android:strokeLineCap="round" />
+    <!-- Scan brackets -->
+    <path
+        android:pathData="M32,46 L32,38 Q32,34 36,34 L44,34"
+        android:strokeColor="#3ED9AE"
+        android:strokeWidth="3.4"
+        android:strokeLineCap="round" />
+    <path
+        android:pathData="M76,62 L76,70 Q76,74 72,74 L64,74"
+        android:strokeColor="#3ED9AE"
+        android:strokeWidth="3.4"
+        android:strokeLineCap="round" />
+</vector>

@@ -1,0 +1,60 @@
+package com.pawar47.scanly.di
+
+import android.content.Context
+import com.pawar47.scanly.core.share.ShareManager
+import com.pawar47.scanly.data.db.ScanlyDatabase
+import com.pawar47.scanly.data.prefs.SettingsRepository
+import com.pawar47.scanly.data.repo.DocumentRepository
+import com.pawar47.scanly.data.repo.FolderRepository
+import com.pawar47.scanly.data.repo.ImportManager
+import com.pawar47.scanly.data.scan.ScanProcessor
+import com.pawar47.scanly.data.storage.DocumentStorage
+
+/**
+ * Manual dependency container.
+ *
+ * A single-module app with a handful of collaborators does not need an annotation processor
+ * to wire itself: this container gives the same testability (every field is an interface or
+ * a fake-able class) with zero build-time cost and no generated code. ViewModels receive
+ * their dependencies explicitly through factories.
+ */
+class AppContainer(context: Context) {
+
+    private val appContext: Context = context.applicationContext
+
+    val context: Context get() = appContext
+
+    val database: ScanlyDatabase by lazy { ScanlyDatabase.build(appContext) }
+
+    val storage: DocumentStorage by lazy { DocumentStorage(appContext) }
+
+    val settings: SettingsRepository by lazy { SettingsRepository(appContext) }
+
+    val documents: DocumentRepository by lazy {
+        DocumentRepository(
+            documentDao = database.documentDao(),
+            pageDao = database.pageDao(),
+            storage = storage,
+        )
+    }
+
+    val folders: FolderRepository by lazy {
+        FolderRepository(
+            folderDao = database.folderDao(),
+            documentDao = database.documentDao(),
+        )
+    }
+
+    val scanProcessor: ScanProcessor by lazy { ScanProcessor(storage) }
+
+    val imports: ImportManager by lazy {
+        ImportManager(
+            context = appContext,
+            documents = documents,
+            storage = storage,
+            settings = settings,
+        )
+    }
+
+    val share: ShareManager by lazy { ShareManager(appContext, storage) }
+}

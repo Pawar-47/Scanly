@@ -1,0 +1,202 @@
+package com.pawar47.scanly.feature.scanner
+
+import android.content.Context
+import androidx.camera.core.Camera
+import androidx.camera.core.CameraSelector
+import androidx.camera.core.ImageAnalysis
+import androidx.camera.core.ImageCapture
+import androidx.camera.core.ImageCaptureException
+import androidx.camera.core.ImageProxy
+import androidx.camera.core.Preview
+import androidx.camera.lifecycle.ProcessCameraProvider
+import androidx.camera.view.PreviewView
+import androidx.core.content.ContextCompat
+import androidx.lifecycle.LifecycleOwner
+import com.pawar47.scanly.core.imaging.GrayImage
+import com.pawar47.scanly.core.imaging.ImageOps
+import com.pawar47.scanly.domain.imaging.DocumentDetector
+import kotlinx.coroutines.suspendCancellableCoroutine
+import java.io.File
+import java.util.concurrent.Executors
+import kotlin.coroutines.resume
+import kotlin.math.max
+
+/**
+ * CameraX session for scanning: preview, still capture and a throttled analysis stream that
+ * feeds the document detector.
+ *
+ * Analysis runs on its own single thread at a deliberately small resolution and is throttled,
+ * so preview frame rate is unaffected even on lower-end hardware.
+ */
+class CameraSession(
+    private val context: Context,
+    private val lifecycleOwner: LifecycleOwner,
+    private val onDetection: (DocumentDetector.Detection?, Float) -> Unit,
+    private val onCameraError: (String) -> Unit,
+) {
+
+    private val analysisExecutor = Executors.newSingleThreadExecutor()
+    private val captureExecutor = Executors.newSingleThreadExecutor()
+    private var provider: ProcessCameraProvider? = null
+    private var imageCapture: ImageCapture? = null
+    private var camera: Camera? = null
+    private var previewView: PreviewView? = null
+    private var lensFacing = CameraSelector.LENS_FACING_BACK
+    private var lastAnalysisAt = 0L
+    private var bound = false
+
+    fun attach(view: PreviewView) {
+        previewView = view
+        bind()
+    }
+
+    fun detach() {
+        bound = false
+        provider?.unbindAll()
+        previewView = null
+    }
+
+    fun release() {
+        detach()
+        analysisExecutor.shutdown()
+        captureExecutor.shutdown()
+    }
+
+    private fun bind() {
+        val view = previewView ?: return
+        val future = ProcessCameraProvider.getInstance(context)
+        future.addListener({
+            val cameraProvider = runCatching { future.get() }.getOrNull()
+            if (cameraProvider == null) {
+                onCameraError("Camera is unavailable on this device.")
+                return@addListener
+            }
+            provider = cameraProvider
+            bindUseCases(cameraProvider, view)
+        }, ContextCompat.getMainExecutor(context))
+    }
+
+    private fun bindUseCases(cameraProvider: ProcessCameraProvider, view: PreviewView) {
+        val rotation = view.display?.rotation ?: android.view.Surface.ROTATION_0
+        val preview = Preview.Builder().build().also { it.setSurfaceProvider(view.surfaceProvider) }
+        val capture = ImageCapture.Builder()
+            .setCaptureMode(ImageCapture.CAPTURE_MODE_MAXIMIZE_QUALITY)
+            .setTargetRotation(rotation)
+            .build()
+        val analysis = ImageAnalysis.Builder()
+            .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
+            .setTargetRotation(rotation)
+            .setOutputImageFormat(ImageAnalysis.OUTPUT_IMAGE_FORMAT_YUV_420_888)
+            .build()
+        analysis.setAnalyzer(analysisExecutor, ::analyze)
+
+        val selector = CameraSelector.Builder().requireLensFacing(lensFacing).build()
+        try {
+            cameraProvider.unbindAll()
+            camera = cameraProvider.bindToLifecycle(lifecycleOwner, selector, preview, capture, analysis)
+            imageCapture = capture
+            bound = true
+        } catch (error: Exception) {
+            onCameraError(error.message ?: "The camera could not be started.")
+        }
+    }
+
+    fun toggleTorch(enable: Boolean): Boolean {
+        val current = camera ?: return false
+        if (current.cameraInfo.hasFlashUnit().not()) return false
+        current.cameraControl.enableTorch(enable)
+        return true
+    }
+
+    fun hasFlash(): Boolean = camera?.cameraInfo?.hasFlashUnit() == true
+
+    fun switchCamera(): Boolean {
+        val target = if (lensFacing == CameraSelector.LENS_FACING_BACK) {
+            CameraSelector.LENS_FACING_FRONT
+        } else {
+            CameraSelector.LENS_FACING_BACK
+        }
+        val cameraProvider = provider ?: return false
+        val available = runCatching {
+            cameraProvider.hasCamera(CameraSelector.Builder().requireLensFacing(target).build())
+        }.getOrDefault(false)
+        if (!available) return false
+        lensFacing = target
+        val view = previewView ?: return false
+        bindUseCases(cameraProvider, view)
+        return true
+    }
+
+    fun setLinearZoom(zoom: Float) {
+        camera?.cameraControl?.setLinearZoom(zoom.coerceIn(0f, 1f))
+    }
+
+    private fun analyze(proxy: ImageProxy) {
+        try {
+            val now = System.currentTimeMillis()
+            // Analyse roughly four frames per second: enough for a live overlay, cheap enough
+            // to leave the preview smooth.
+            if (now - lastAnalysisAt < 220) return
+            lastAnalysisAt = now
+
+            val image = proxy.image ?: return
+            val plane = image.planes.firstOrNull() ?: return
+            val buffer = plane.buffer
+            val width = proxy.width
+            val height = proxy.height
+            if (width < 32 || height < 32) return
+
+            val step = max(1, max(width, height) / 380)
+            val outWidth = width / step
+            val outHeight = height / step
+            if (outWidth < 16 || outHeight < 16) return
+
+            val data = ByteArray(outWidth * outHeight)
+            val rowStride = plane.rowStride
+            val pixelStride = plane.pixelStride
+            var index = 0
+            for (y in 0 until outHeight) {
+                val rowStart = y * step * rowStride
+                for (x in 0 until outWidth) {
+                    val offset = rowStart + x * step * pixelStride
+                    data[index++] = if (offset < buffer.limit()) buffer.get(offset) else 0
+                }
+            }
+
+            val upright = ImageOps.rotated(
+                GrayImage(outWidth, outHeight, data),
+                proxy.imageInfo.rotationDegrees,
+            )
+            val detection = DocumentDetector.detect(upright)
+            val aspect = upright.width.toFloat() / upright.height.toFloat()
+            onDetection(detection, aspect)
+        } catch (error: Exception) {
+            // A dropped frame must never take the scanner down.
+            onDetection(null, 1f)
+        } finally {
+            proxy.close()
+        }
+    }
+
+    suspend fun capture(target: File, flashMode: Int): Boolean {
+        val capture = imageCapture ?: return false
+        capture.flashMode = flashMode
+        target.parentFile?.mkdirs()
+        val options = ImageCapture.OutputFileOptions.Builder(target).build()
+        return suspendCancellableCoroutine { continuation ->
+            capture.takePicture(
+                options,
+                captureExecutor,
+                object : ImageCapture.OnImageSavedCallback {
+                    override fun onImageSaved(outputFileResults: ImageCapture.OutputFileResults) {
+                        if (continuation.isActive) continuation.resume(true)
+                    }
+
+                    override fun onError(exception: ImageCaptureException) {
+                        if (continuation.isActive) continuation.resume(false)
+                    }
+                },
+            )
+        }
+    }
+}

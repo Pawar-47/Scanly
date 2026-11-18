@@ -1,0 +1,586 @@
+package com.pawar47.scanly.feature.scanner
+
+import android.Manifest
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.net.Uri
+import android.provider.Settings
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.camera.core.ImageCapture
+import androidx.camera.view.PreviewView
+import androidx.compose.animation.core.animate
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTransformGestures
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.PathFillType
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.core.content.ContextCompat
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.pawar47.scanly.R
+import com.pawar47.scanly.core.designsystem.ScanlyTheme
+import com.pawar47.scanly.core.designsystem.components.Glyph
+import com.pawar47.scanly.core.designsystem.components.SAlertDialog
+import com.pawar47.scanly.core.designsystem.components.SEmptyState
+import com.pawar47.scanly.core.designsystem.components.SListItem
+import com.pawar47.scanly.core.designsystem.components.SLoadingRing
+import com.pawar47.scanly.core.designsystem.components.SPill
+import com.pawar47.scanly.core.designsystem.components.SPrimaryButton
+import com.pawar47.scanly.core.designsystem.components.SSheet
+import com.pawar47.scanly.core.designsystem.components.SText
+import com.pawar47.scanly.core.designsystem.components.ScanlyIcon
+import com.pawar47.scanly.core.ui.FileImage
+import com.pawar47.scanly.di.AppContainer
+import com.pawar47.scanly.domain.imaging.DocumentDetector
+import com.pawar47.scanly.domain.model.PointF2
+import kotlinx.coroutines.flow.collect
+import kotlinx.coroutines.launch
+import java.io.File
+
+/**
+ * The scanning surface.
+ *
+ * The preview is CameraX, the overlay draws the live detected page, and capture happens
+ * either on the shutter or automatically once the page has been steady for 500 ms. Every
+ * captured page is processed and written to the library immediately.
+ */
+@Composable
+fun ScannerScreen(
+    container: AppContainer,
+    onClose: () -> Unit,
+    onOpenDocument: (Long) -> Unit,
+    viewModel: ScannerViewModel = viewModel(factory = ScannerViewModel.factory(container)),
+) {
+    val state by viewModel.state.collectAsStateWithLifecycle()
+    val context = LocalContext.current
+    val lifecycleOwner = LocalLifecycleOwner.current
+    val scope = rememberCoroutineScope()
+
+    var hasPermission by remember {
+        mutableStateOf(
+            ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) ==
+                PackageManager.PERMISSION_GRANTED,
+        )
+    }
+    val permissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission(),
+    ) { granted -> hasPermission = granted }
+
+    LaunchedEffect(Unit) {
+        if (!hasPermission) permissionLauncher.launch(Manifest.permission.CAMERA)
+    }
+
+    val previewView = remember {
+        PreviewView(context).apply {
+            scaleType = PreviewView.ScaleType.FILL_CENTER
+            implementationMode = PreviewView.ImplementationMode.COMPATIBLE
+        }
+    }
+    val session = remember {
+        CameraSession(
+            context = context,
+            lifecycleOwner = lifecycleOwner,
+            onDetection = { detection, aspect -> viewModel.onFrame(detection, aspect) },
+            onCameraError = { message -> viewModel.onCameraError(message) },
+        )
+    }
+
+    DisposableEffect(hasPermission) {
+        if (hasPermission) session.attach(previewView)
+        onDispose { session.detach() }
+    }
+    DisposableEffect(Unit) {
+        onDispose { session.release() }
+    }
+
+    var linearZoom by remember { mutableFloatStateOf(0f) }
+
+    val capturePage: () -> Unit = {
+        if (!state.busy && hasPermission) {
+            scope.launch {
+                val target = File(context.cacheDir, "scanly_capture_${System.currentTimeMillis()}.jpg")
+                val flashMode = if (state.flashOn) {
+                    ImageCapture.FLASH_MODE_ON
+                } else {
+                    ImageCapture.FLASH_MODE_OFF
+                }
+                val saved = session.capture(target, flashMode)
+                if (saved) {
+                    viewModel.saveCapture(target)
+                } else {
+                    target.delete()
+                    viewModel.onCameraError(context.getString(R.string.scanner_capture_failed))
+                }
+            }
+        }
+    }
+    val latestCapture by rememberUpdatedState(capturePage)
+
+    LaunchedEffect(Unit) {
+        viewModel.autoCaptureRequests.collect { latestCapture() }
+    }
+
+    var flashAlpha by remember { mutableFloatStateOf(0f) }
+    LaunchedEffect(state.flashAt) {
+        if (state.flashAt > 0L) {
+            flashAlpha = 0.8f
+            animate(initialValue = 0f, targetValue = 1f, animationSpec = tween(240)) { fraction, _ ->
+                flashAlpha = 0.8f * (1f - fraction)
+            }
+        }
+    }
+
+    var showExitSheet by remember { mutableStateOf(false) }
+    var pageActionTarget by remember { mutableStateOf<ScannedPage?>(null) }
+
+    Box(modifier = Modifier.fillMaxSize().background(Color.Black)) {
+        if (hasPermission) {
+            AndroidView(
+                factory = { previewView },
+                modifier = Modifier
+                    .fillMaxSize()
+                    .pointerInput(Unit) {
+                        detectTransformGestures { _, _, zoom, _ ->
+                            linearZoom = (linearZoom + (1f - zoom) * 0.6f).coerceIn(0f, 1f)
+                            session.setLinearZoom(linearZoom)
+                        }
+                    },
+            )
+            DetectionOverlay(
+                detection = state.detection,
+                aspect = state.frameAspect,
+                modifier = Modifier.fillMaxSize(),
+            )
+            GridGuides(modifier = Modifier.fillMaxSize())
+        } else {
+            CameraPermissionPanel(
+                onRequest = { permissionLauncher.launch(Manifest.permission.CAMERA) },
+                onOpenSettings = {
+                    val intent = Intent(
+                        Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                        Uri.fromParts("package", context.packageName, null),
+                    )
+                    context.startActivity(intent)
+                },
+                modifier = Modifier.fillMaxSize(),
+            )
+        }
+
+        // Top controls
+        Row(
+            modifier = Modifier
+                .align(Alignment.TopCenter)
+                .fillMaxWidth()
+                .statusBarsPadding()
+                .padding(horizontal = ScanlyTheme.spacing.lg, vertical = ScanlyTheme.spacing.sm),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            CameraChromeButton(
+                glyph = Glyph.Close,
+                description = stringResource(R.string.cd_close),
+                onClick = {
+                    if (state.pages.isEmpty()) onClose() else showExitSheet = true
+                },
+            )
+            Spacer(Modifier.weight(1f))
+            if (hasPermission) {
+                CameraChromeButton(
+                    glyph = if (state.flashOn) Glyph.Flash else Glyph.FlashOff,
+                    description = stringResource(R.string.scanner_flash),
+                    selected = state.flashOn,
+                    onClick = {
+                        val next = !state.flashOn
+                        if (session.toggleTorch(next) || !next) viewModel.setFlash(next)
+                    },
+                )
+                Spacer(Modifier.width(ScanlyTheme.spacing.sm))
+                SPill(
+                    text = stringResource(
+                        if (state.autoCapture) R.string.scanner_auto else R.string.scanner_manual,
+                    ),
+                    selected = state.autoCapture,
+                    onClick = { viewModel.setAutoCapture(!state.autoCapture) },
+                )
+                Spacer(Modifier.width(ScanlyTheme.spacing.sm))
+                CameraChromeButton(
+                    glyph = Glyph.FlipCamera,
+                    description = stringResource(R.string.scanner_switch_camera),
+                    onClick = { session.switchCamera() },
+                )
+            }
+        }
+
+        // Bottom controls
+        Column(
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .fillMaxWidth()
+                .navigationBarsPadding()
+                .padding(bottom = ScanlyTheme.spacing.lg),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            if (state.pages.isNotEmpty()) {
+                LazyRow(
+                    modifier = Modifier.fillMaxWidth(),
+                    contentPadding = androidx.compose.foundation.layout.PaddingValues(
+                        horizontal = ScanlyTheme.spacing.xl,
+                    ),
+                    horizontalArrangement = Arrangement.spacedBy(ScanlyTheme.spacing.sm),
+                ) {
+                    items(state.pages, key = { it.pageId }) { page ->
+                        Box(
+                            modifier = Modifier
+                                .size(56.dp)
+                                .clip(RoundedCornerShape(10.dp))
+                                .clickable(
+                                    interactionSource = remember { MutableInteractionSource() },
+                                    indication = null,
+                                    onClick = { pageActionTarget = page },
+                                ),
+                        ) {
+                            FileImage(
+                                path = page.thumbnailPath,
+                                contentDescription = stringResource(R.string.cd_document_thumbnail),
+                                modifier = Modifier.fillMaxSize(),
+                                maxDimension = 200,
+                                shape = RoundedCornerShape(10.dp),
+                            )
+                        }
+                    }
+                }
+                Spacer(Modifier.height(ScanlyTheme.spacing.md))
+            }
+
+            if (hasPermission) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = ScanlyTheme.spacing.xl),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    Box(modifier = Modifier.width(96.dp)) {
+                        if (state.pages.isNotEmpty()) {
+                            SText(
+                                text = stringResource(R.string.scanner_pages_taken, state.pages.size),
+                                style = ScanlyTheme.typography.caption,
+                                color = Color.White.copy(alpha = 0.85f),
+                            )
+                        }
+                    }
+
+                    ShutterButton(
+                        busy = state.busy,
+                        enabled = hasPermission,
+                        onClick = capturePage,
+                    )
+
+                    Box(modifier = Modifier.width(96.dp), contentAlignment = Alignment.CenterEnd) {
+                        if (state.pages.isNotEmpty()) {
+                            SPrimaryButton(
+                                text = stringResource(R.string.scanner_done),
+                                onClick = {
+                                    val id = viewModel.documentIdOrNull()
+                                    if (id != null) onOpenDocument(id) else onClose()
+                                },
+                                enabled = !state.busy,
+                            )
+                        }
+                    }
+                }
+            } else {
+                SText(
+                    text = stringResource(R.string.scanner_alignment_hint),
+                    style = ScanlyTheme.typography.caption,
+                    color = Color.White.copy(alpha = 0.7f),
+                )
+            }
+        }
+
+        if (state.busy) {
+            Box(
+                modifier = Modifier
+                    .align(Alignment.Center)
+                    .clip(RoundedCornerShape(ScanlyTheme.radii.md))
+                    .background(Color.Black.copy(alpha = 0.62f))
+                    .padding(horizontal = ScanlyTheme.spacing.xl, vertical = ScanlyTheme.spacing.lg),
+                contentAlignment = Alignment.Center,
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    SLoadingRing(color = Color.White)
+                    Spacer(Modifier.width(ScanlyTheme.spacing.md))
+                    SText(
+                        text = stringResource(R.string.scanner_processing),
+                        style = ScanlyTheme.typography.caption,
+                        color = Color.White,
+                    )
+                }
+            }
+        }
+
+        if (state.error != null) {
+            val message = state.error
+            Box(
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .statusBarsPadding()
+                    .padding(top = 72.dp, start = ScanlyTheme.spacing.xl, end = ScanlyTheme.spacing.xl)
+                    .clip(RoundedCornerShape(ScanlyTheme.radii.sm))
+                    .background(ScanlyTheme.colors.danger)
+                    .padding(horizontal = ScanlyTheme.spacing.lg, vertical = ScanlyTheme.spacing.md),
+            ) {
+                SText(
+                    text = message ?: "",
+                    style = ScanlyTheme.typography.caption,
+                    color = Color.White,
+                    modifier = Modifier.clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null,
+                        onClick = { viewModel.clearError() },
+                    ),
+                )
+            }
+        }
+
+        // Capture feedback flash
+        if (flashAlpha > 0.01f) {
+            Box(Modifier.fillMaxSize().background(Color.White.copy(alpha = flashAlpha)))
+        }
+    }
+
+    if (showExitSheet) {
+        SSheet(onDismiss = { showExitSheet = false }) {
+            Column(modifier = Modifier.padding(bottom = ScanlyTheme.spacing.sm)) {
+                SText(
+                    text = stringResource(R.string.scanner_exit_title),
+                    style = ScanlyTheme.typography.section,
+                    modifier = Modifier.padding(horizontal = ScanlyTheme.spacing.xl),
+                )
+                Spacer(Modifier.height(ScanlyTheme.spacing.xs))
+                SText(
+                    text = stringResource(R.string.scanner_exit_body),
+                    style = ScanlyTheme.typography.caption,
+                    color = ScanlyTheme.colors.inkSecondary,
+                    modifier = Modifier.padding(horizontal = ScanlyTheme.spacing.xl),
+                )
+                Spacer(Modifier.height(ScanlyTheme.spacing.sm))
+                SListItem(
+                    title = stringResource(R.string.scanner_keep_pages),
+                    glyph = Glyph.CheckCircle,
+                    onClick = {
+                        showExitSheet = false
+                        viewModel.documentIdOrNull()?.let(onOpenDocument) ?: onClose()
+                    },
+                )
+                SListItem(
+                    title = stringResource(R.string.scanner_discard_pages),
+                    glyph = Glyph.Trash,
+                    tint = ScanlyTheme.colors.danger,
+                    onClick = {
+                        showExitSheet = false
+                        viewModel.discard()
+                        onClose()
+                    },
+                )
+            }
+        }
+    }
+
+    val actionTarget = pageActionTarget
+    if (actionTarget != null) {
+        SAlertDialog(
+            title = stringResource(R.string.scanner_page_actions),
+            message = stringResource(R.string.scanner_remove_page),
+            confirmLabel = stringResource(R.string.scanner_remove_page),
+            onConfirm = {
+                scope.launch { viewModel.retake(actionTarget.pageId) }
+                pageActionTarget = null
+            },
+            onDismiss = { pageActionTarget = null },
+            destructive = true,
+        )
+    }
+}
+
+@Composable
+private fun CameraChromeButton(
+    glyph: Glyph,
+    description: String,
+    onClick: () -> Unit,
+    selected: Boolean = false,
+) {
+    Box(
+        modifier = Modifier
+            .size(44.dp)
+            .clip(CircleShape)
+            .background(if (selected) ScanlyTheme.colors.accent else Color.Black.copy(alpha = 0.42f))
+            .clickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null,
+                onClick = onClick,
+            ),
+        contentAlignment = Alignment.Center,
+    ) {
+        ScanlyIcon(
+            glyph = glyph,
+            contentDescription = description,
+            tint = if (selected) ScanlyTheme.colors.onAccent else Color.White,
+            size = 21.dp,
+        )
+    }
+}
+
+@Composable
+private fun ShutterButton(busy: Boolean, enabled: Boolean, onClick: () -> Unit) {
+    Box(
+        modifier = Modifier
+            .size(78.dp)
+            .clip(CircleShape)
+            .background(Color.White.copy(alpha = 0.22f))
+            .clickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null,
+                enabled = enabled && !busy,
+                onClick = onClick,
+            ),
+        contentAlignment = Alignment.Center,
+    ) {
+        Box(
+            modifier = Modifier
+                .size(62.dp)
+                .clip(CircleShape)
+                .background(Color.White.copy(alpha = if (enabled) 1f else 0.45f)),
+        )
+        if (busy) SLoadingRing(size = 30.dp, color = Color.Black)
+    }
+}
+
+@Composable
+private fun DetectionOverlay(
+    detection: DocumentDetector.Detection?,
+    aspect: Float,
+    modifier: Modifier = Modifier,
+) {
+    val accent = ScanlyTheme.colors.accent
+    Canvas(modifier = modifier) {
+        val result = detection ?: return@Canvas
+        val viewAspect = size.width / size.height
+        val drawWidth: Float
+        val drawHeight: Float
+        if (aspect > viewAspect) {
+            drawHeight = size.height
+            drawWidth = drawHeight * aspect
+        } else {
+            drawWidth = size.width
+            drawHeight = drawWidth / aspect
+        }
+        val offsetX = (size.width - drawWidth) / 2f
+        val offsetY = (size.height - drawHeight) / 2f
+        fun map(point: PointF2) = Offset(offsetX + point.x * drawWidth, offsetY + point.y * drawHeight)
+
+        val points = result.quad.points.map { map(it) }
+        val quadPath = Path().apply {
+            moveTo(points[0].x, points[0].y)
+            lineTo(points[1].x, points[1].y)
+            lineTo(points[2].x, points[2].y)
+            lineTo(points[3].x, points[3].y)
+            close()
+        }
+        val outside = Path().apply {
+            fillType = PathFillType.EvenOdd
+            addRect(Rect(Offset.Zero, size))
+            addPath(quadPath)
+        }
+        drawPath(outside, Color.Black.copy(alpha = 0.22f))
+        drawPath(
+            path = quadPath,
+            color = accent,
+            style = Stroke(width = 2.5.dp.toPx(), join = StrokeJoin.Round),
+        )
+        points.forEach { point ->
+            drawCircle(color = accent, radius = 4.5.dp.toPx(), center = point)
+            drawCircle(color = Color.White, radius = 2.dp.toPx(), center = point)
+        }
+    }
+}
+
+@Composable
+private fun GridGuides(modifier: Modifier = Modifier) {
+    Canvas(modifier = modifier) {
+        val color = Color.White.copy(alpha = 0.12f)
+        val step = size.width / 3f
+        var index = 1
+        while (index < 3) {
+            drawLine(color, Offset(step * index, 0f), Offset(step * index, size.height), 1f)
+            drawLine(color, Offset(0f, step * index), Offset(size.width, step * index), 1f)
+            index++
+        }
+    }
+}
+
+@Composable
+private fun CameraPermissionPanel(
+    onRequest: () -> Unit,
+    onOpenSettings: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Box(
+        modifier = modifier.background(ScanlyTheme.colors.canvas),
+        contentAlignment = Alignment.Center,
+    ) {
+        SEmptyState(
+            glyph = Glyph.Camera,
+            title = stringResource(R.string.scanner_permission_title),
+            body = stringResource(R.string.scanner_permission_body),
+            actionLabel = stringResource(R.string.scanner_allow_camera),
+            onAction = onRequest,
+            secondaryActionLabel = stringResource(R.string.scanner_open_settings),
+            onSecondaryAction = onOpenSettings,
+        )
+    }
+}

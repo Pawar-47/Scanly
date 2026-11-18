@@ -1,0 +1,263 @@
+package com.pawar47.scanly
+
+import android.net.Uri
+import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.pawar47.scanly.core.designsystem.ScanlyTheme
+import com.pawar47.scanly.core.designsystem.components.Glyph
+import com.pawar47.scanly.core.designsystem.components.ScanlyIcon
+import com.pawar47.scanly.core.designsystem.components.SText
+import com.pawar47.scanly.core.navigation.Dest
+import com.pawar47.scanly.core.navigation.rememberNavigator
+import com.pawar47.scanly.data.prefs.AppSettings
+import com.pawar47.scanly.data.repo.ImportManager
+import com.pawar47.scanly.di.AppContainer
+import com.pawar47.scanly.feature.home.HomeScreen
+import com.pawar47.scanly.feature.library.LibraryScreen
+import com.pawar47.scanly.feature.scanner.ScannerScreen
+import com.pawar47.scanly.feature.settings.SettingsScreen
+import com.pawar47.scanly.feature.viewer.DocumentViewerScreen
+
+/**
+ * Application shell: theme, back handling, destination host and the persistent bottom bar.
+ */
+@Composable
+fun ScanlyRoot(
+    container: AppContainer,
+    sharedImage: Uri? = null,
+    onSharedImageConsumed: () -> Unit = {},
+) {
+    val navigator = rememberNavigator()
+    val settings by container.settings.settings.collectAsStateWithLifecycle(initialValue = AppSettings())
+    val darkTheme = settings.resolveDark(isSystemInDarkTheme())
+
+    ScanlyTheme(darkTheme = darkTheme) {
+        BackHandler(enabled = navigator.canGoBack) { navigator.pop() }
+
+        LaunchedEffect(sharedImage) {
+            val uri = sharedImage ?: return@LaunchedEffect
+            val outcome = container.imports.importImages(listOf(uri), titlePrefix = "Shared")
+            if (outcome is ImportManager.Outcome.Imported) {
+                navigator.switchTo(Dest.Library)
+            }
+            onSharedImageConsumed()
+        }
+
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(ScanlyTheme.colors.canvas),
+        ) {
+            AnimatedContent(
+                targetState = navigator.current,
+                transitionSpec = {
+                    (
+                        fadeIn(tween(200, easing = ScanlyTheme.motion.standard)) +
+                            scaleIn(
+                                animationSpec = tween(200, easing = ScanlyTheme.motion.standard),
+                                initialScale = 0.985f,
+                            )
+                        ) togetherWith fadeOut(tween(120))
+                },
+                label = "destination",
+            ) { dest ->
+                when (dest) {
+                    Dest.Home -> HomeScreen(
+                        container = container,
+                        onScan = { navigator.push(Dest.Scanner) },
+                        onOpenDocument = { id -> navigator.push(Dest.Viewer(id)) },
+                        onOpenLibrary = { navigator.switchTo(Dest.Library) },
+                        onOpenSettings = { navigator.push(Dest.Settings) },
+                    )
+
+                    Dest.Library -> LibraryScreen(
+                        container = container,
+                        onOpenDocument = { id -> navigator.push(Dest.Viewer(id)) },
+                        onScan = { navigator.push(Dest.Scanner) },
+                    )
+
+                    Dest.Settings -> SettingsScreen(
+                        container = container,
+                        onBack = { navigator.pop() },
+                    )
+
+                    Dest.Scanner -> ScannerScreen(
+                        container = container,
+                        onClose = { navigator.pop() },
+                        onOpenDocument = { id -> navigator.replaceCurrent(Dest.Viewer(id)) },
+                    )
+
+                    is Dest.Viewer -> DocumentViewerScreen(
+                        container = container,
+                        documentId = dest.documentId,
+                        onBack = { navigator.pop() },
+                        onOpenLibrary = { navigator.switchTo(Dest.Library) },
+                    )
+                }
+            }
+
+            if (navigator.current.showsTabBar()) {
+                ScanlyBottomBar(
+                    current = navigator.current,
+                    onSelect = { target -> navigator.switchTo(target) },
+                    onScan = { navigator.push(Dest.Scanner) },
+                    modifier = Modifier.align(Alignment.BottomCenter),
+                )
+            }
+        }
+    }
+}
+
+private fun Dest.showsTabBar(): Boolean =
+    this is Dest.Home || this is Dest.Library || this is Dest.Settings
+
+/**
+ * Floating bottom bar: three destinations plus the raised scan action in the thumb zone.
+ */
+@Composable
+private fun ScanlyBottomBar(
+    current: Dest,
+    onSelect: (Dest) -> Unit,
+    onScan: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val colors = ScanlyTheme.colors
+    val shape = RoundedCornerShape(ScanlyTheme.radii.xl)
+
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .navigationBarsPadding()
+            .padding(horizontal = ScanlyTheme.spacing.lg, vertical = ScanlyTheme.spacing.sm)
+            .shadow(
+                elevation = ScanlyTheme.elevation.floating,
+                shape = shape,
+                ambientColor = colors.ink.copy(alpha = 0.18f),
+                spotColor = colors.ink.copy(alpha = 0.22f),
+            )
+            .clip(shape)
+            .background(colors.surface)
+            .border(1.dp, colors.hairline, shape)
+            .padding(horizontal = ScanlyTheme.spacing.sm, vertical = ScanlyTheme.spacing.xs),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceEvenly,
+    ) {
+        BarItem(
+            glyph = Glyph.Home,
+            label = stringResource(R.string.nav_home),
+            selected = current is Dest.Home,
+            onClick = { onSelect(Dest.Home) },
+        )
+        BarItem(
+            glyph = Glyph.Documents,
+            label = stringResource(R.string.nav_documents),
+            selected = current is Dest.Library,
+            onClick = { onSelect(Dest.Library) },
+        )
+        ScanAction(onClick = onScan)
+        BarItem(
+            glyph = Glyph.Settings,
+            label = stringResource(R.string.nav_settings),
+            selected = current is Dest.Settings,
+            onClick = { onSelect(Dest.Settings) },
+        )
+    }
+}
+
+@Composable
+private fun BarItem(
+    glyph: Glyph,
+    label: String,
+    selected: Boolean,
+    onClick: () -> Unit,
+) {
+    val colors = ScanlyTheme.colors
+    Column(
+        modifier = Modifier
+            .clip(RoundedCornerShape(ScanlyTheme.radii.sm))
+            .clickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null,
+                role = Role.Tab,
+                onClick = onClick,
+            )
+            .padding(horizontal = ScanlyTheme.spacing.md, vertical = ScanlyTheme.spacing.xs),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        ScanlyIcon(
+            glyph = glyph,
+            contentDescription = label,
+            tint = if (selected) colors.accent else colors.inkSecondary,
+            size = ScanlyTheme.iconSizes.medium,
+        )
+        Spacer(Modifier.height(2.dp))
+        SText(
+            text = label,
+            style = ScanlyTheme.typography.overline,
+            color = if (selected) colors.accent else colors.inkTertiary,
+            maxLines = 1,
+        )
+    }
+}
+
+@Composable
+private fun ScanAction(onClick: () -> Unit) {
+    val colors = ScanlyTheme.colors
+    Box(
+        modifier = Modifier
+            .size(56.dp)
+            .clip(CircleShape)
+            .background(colors.accent)
+            .clickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null,
+                role = Role.Button,
+                onClick = onClick,
+            ),
+        contentAlignment = Alignment.Center,
+    ) {
+        ScanlyIcon(
+            glyph = Glyph.Scan,
+            contentDescription = stringResource(R.string.cd_scan),
+            tint = colors.onAccent,
+            size = 26.dp,
+            strokeWidth = 1.9.dp,
+        )
+    }
+}

@@ -1,0 +1,172 @@
+name: CI
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    name: Compile, lint and unit tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Grant wrapper execute permission
+        run: chmod +x ./gradlew
+
+      - name: Static analysis (Android lint)
+        run: ./gradlew :app:lintDebug --stacktrace
+
+      - name: Unit tests
+        run: ./gradlew :app:testDebugUnitTest --stacktrace
+
+      - name: Assemble debug APK
+        run: ./gradlew :app:assembleDebug --stacktrace
+
+      - name: Assemble release APK
+        run: ./gradlew :app:assembleRelease --stacktrace
+
+      - name: Bundle release AAB
+        run: ./gradlew :app:bundleRelease --stacktrace
+
+      - name: Compile instrumented tests
+        run: ./gradlew :app:assembleDebugAndroidTest --stacktrace
+
+      - name: Collect and verify artifacts
+        run: |
+          set -e
+          mkdir -p dist
+          test -s app/build/outputs/apk/debug/app-debug.apk
+          test -s app/build/outputs/apk/release/app-release.apk
+          test -s app/build/outputs/bundle/release/app-release.aab
+          cp app/build/outputs/apk/release/app-release.apk dist/Scanly.apk
+          cp app/build/outputs/apk/debug/app-debug.apk dist/Scanly-debug.apk
+          cp app/build/outputs/bundle/release/app-release.aab dist/Scanly.aab
+          APKSIGNER="$(ls -d "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -n 1)"
+          "$APKSIGNER" verify --print-certs dist/Scanly.apk
+          ls -l dist
+
+      - name: Upload lint report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: lint-report
+          path: app/build/reports/lint-results-debug.html
+          if-no-files-found: ignore
+
+      - name: Upload unit test report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: unit-test-report
+          path: app/build/reports/tests/testDebugUnitTest
+          if-no-files-found: ignore
+
+      - name: Upload Scanly.apk
+        uses: actions/upload-artifact@v4
+        with:
+          name: Scanly-apk
+          path: dist/Scanly.apk
+          if-no-files-found: error
+          retention-days: 90
+
+      - name: Upload debug APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: Scanly-debug-apk
+          path: dist/Scanly-debug.apk
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Upload release AAB
+        uses: actions/upload-artifact@v4
+        with:
+          name: Scanly-aab
+          path: dist/Scanly.aab
+          if-no-files-found: error
+          retention-days: 90
+
+  policy:
+    name: Licence inventory and secret checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Verify every dependency is documented
+        run: bash .github/scripts/check-license-inventory.sh
+
+      - name: Verify no credentials are committed
+        run: bash .github/scripts/check-secrets.sh
+
+  instrumented:
+    name: Instrumented UI tests (API 34 emulator)
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    # Emulator runs are slow: gate main and manual runs, not pull requests.
+    if: github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref == 'refs/heads/main')
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Grant wrapper execute permission
+        run: chmod +x ./gradlew
+
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' \
+            | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Run connected tests
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          disable-animations: true
+          script: ./gradlew :app:connectedDebugAndroidTest --stacktrace
+
+      - name: Upload instrumented test report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: instrumented-test-report
+          path: app/build/reports/androidTests/connected
+          if-no-files-found: ignore

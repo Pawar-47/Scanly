@@ -1,0 +1,86 @@
+package com.pawar47.scanly.data.storage
+
+import android.content.Context
+import com.pawar47.scanly.core.imaging.BitmapIo
+import java.io.File
+import kotlin.random.Random
+
+/** The pair of files that back one scanned page. */
+data class PageFiles(val original: File, val processed: File)
+
+/**
+ * All document bytes live under `filesDir/documents/<documentId>/`, so a document is one
+ * directory: easy to size, delete, duplicate and (later) encrypt.
+ */
+class DocumentStorage(context: Context) {
+
+    private val appContext = context.applicationContext
+
+    val root: File
+        get() = File(appContext.filesDir, "documents").apply { mkdirs() }
+
+    /** Shared export staging area, safe to hand to FileProvider. */
+    val exportDir: File
+        get() = File(appContext.cacheDir, "exports").apply { mkdirs() }
+
+    fun documentDir(documentId: Long): File = File(root, documentId.toString()).apply { mkdirs() }
+
+    fun newPageFiles(documentId: Long): PageFiles {
+        val token = System.currentTimeMillis().toString(36) + Random.nextInt(1000, 9999).toString(36)
+        val dir = documentDir(documentId)
+        return PageFiles(
+            original = File(dir, "page_${token}_original.jpg"),
+            processed = File(dir, "page_${token}_processed.jpg"),
+        )
+    }
+
+    fun newImageFile(documentId: Long, suffix: String = "jpg"): File {
+        val token = System.currentTimeMillis().toString(36) + Random.nextInt(1000, 9999).toString(36)
+        return File(documentDir(documentId), "asset_$token.$suffix")
+    }
+
+    fun thumbnailFile(documentId: Long): File = File(documentDir(documentId), "thumb.jpg")
+
+    fun exportFile(documentId: Long, baseName: String, extension: String): File {
+        val safeName = baseName.replace(Regex("[^A-Za-z0-9 _.-]"), "_").trim().ifEmpty { "Scanly" }
+        return File(documentDir(documentId), "$safeName.$extension")
+    }
+
+    fun sizeOnDisk(documentId: Long): Long = documentDir(documentId)
+        .walkTopDown()
+        .filter { it.isFile }
+        .sumOf { it.length() }
+
+    fun deleteDocument(documentId: Long) {
+        documentDir(documentId).deleteRecursively()
+    }
+
+    /** Copies every file of [sourceId] into [targetId], preserving file names. */
+    fun copyDocument(sourceId: Long, targetId: Long) {
+        val source = documentDir(sourceId)
+        val target = documentDir(targetId)
+        source.listFiles()?.forEach { file ->
+            if (file.isFile) {
+                val destination = File(target, file.name)
+                if (destination.exists()) destination.delete()
+                file.copyTo(destination, overwrite = true)
+            }
+        }
+    }
+
+    /** Writes a 512px JPEG preview for the library grid. Returns its path. */
+    fun writeThumbnail(documentId: Long, source: File): String? {
+        val bitmap = BitmapIo.decodeFile(source, maxDimension = 1024) ?: return null
+        val thumb = BitmapIo.thumbnail(bitmap, maxDimension = 512)
+        val destination = thumbnailFile(documentId)
+        val ok = BitmapIo.saveJpeg(thumb, destination, quality = 82)
+        if (thumb !== bitmap) thumb.recycle()
+        bitmap.recycle()
+        return if (ok) destination.absolutePath else null
+    }
+
+    fun deleteFile(path: String?): Boolean {
+        if (path.isNullOrBlank()) return false
+        return runCatching { File(path).delete() }.getOrDefault(false)
+    }
+}

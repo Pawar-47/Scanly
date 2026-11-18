@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<paths>
+    <!-- Documents exported for sharing live inside the app's own cache/exports dirs. -->
+    <cache-path name="shared_cache" path="." />
+    <files-path name="shared_exports" path="exports/" />
+    <files-path name="shared_documents" path="documents/" />
+</paths>

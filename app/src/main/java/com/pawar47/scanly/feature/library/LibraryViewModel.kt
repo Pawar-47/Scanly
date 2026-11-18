@@ -1,0 +1,234 @@
+package com.pawar47.scanly.feature.library
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.viewModelScope
+import androidx.lifecycle.viewmodel.initializer
+import androidx.lifecycle.viewmodel.viewModelFactory
+import com.pawar47.scanly.data.prefs.SettingsRepository
+import com.pawar47.scanly.data.repo.DocumentRepository
+import com.pawar47.scanly.data.repo.FolderRepository
+import com.pawar47.scanly.di.AppContainer
+import com.pawar47.scanly.domain.model.Document
+import com.pawar47.scanly.domain.model.DocumentFilter
+import com.pawar47.scanly.domain.model.DocumentSort
+import com.pawar47.scanly.domain.model.Folder
+import com.pawar47.scanly.domain.model.LibraryQuery
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+data class LibraryUiState(
+    val documents: List<Document> = emptyList(),
+    val folders: List<Folder> = emptyList(),
+    val query: String = "",
+    val sort: DocumentSort = DocumentSort.DateNewest,
+    val filter: DocumentFilter = DocumentFilter.All,
+    val layout: DocumentLayout = DocumentLayout.Grid,
+    val selection: Set<Long> = emptySet(),
+    val loading: Boolean = true,
+    val busy: Boolean = false,
+)
+
+private data class QueryState(
+    val query: String,
+    val sort: DocumentSort,
+    val filter: DocumentFilter,
+    val textMatches: Set<Long>,
+    val selection: Set<Long>,
+)
+
+class LibraryViewModel(
+    private val documents: DocumentRepository,
+    private val folders: FolderRepository,
+    private val settings: SettingsRepository,
+) : ViewModel() {
+
+    private val query = MutableStateFlow("")
+    private val sort = MutableStateFlow(DocumentSort.DateNewest)
+    private val filter = MutableStateFlow(DocumentFilter.All)
+    private val textMatches = MutableStateFlow<Set<Long>>(emptySet())
+    private val selection = MutableStateFlow<Set<Long>>(emptySet())
+    private val busy = MutableStateFlow(false)
+    private var searchJob: Job? = null
+
+    val state: StateFlow<LibraryUiState> = combine(
+        combine(documents.observeDocuments(), folders.observeFolders()) { docs, folderList ->
+            docs to folderList
+        },
+        combine(query, sort, filter, textMatches, selection) { q, s, f, ids, selected ->
+            QueryState(q, s, f, ids, selected)
+        },
+        settings.settings,
+        busy,
+    ) { (docs, folderList), queryState, preferences, isBusy ->
+        val filtered = LibraryQuery.applySort(
+            LibraryQuery.applyFilter(
+                documents = docs,
+                filter = queryState.filter,
+                textMatchIds = queryState.textMatches,
+                query = queryState.query,
+            ),
+            queryState.sort,
+        )
+        LibraryUiState(
+            documents = filtered,
+            folders = folderList,
+            query = queryState.query,
+            sort = queryState.sort,
+            filter = queryState.filter,
+            layout = if (preferences.gridLayout) DocumentLayout.Grid else DocumentLayout.List,
+            selection = queryState.selection,
+            loading = false,
+            busy = isBusy,
+        )
+    }.stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.WhileSubscribed(5_000),
+        initialValue = LibraryUiState(),
+    )
+
+    init {
+        viewModelScope.launch {
+            sort.value = settings.settings.first().sort
+        }
+    }
+
+    fun onQueryChange(value: String) {
+        query.value = value
+        searchJob?.cancel()
+        searchJob = viewModelScope.launch {
+            if (value.isBlank()) {
+                textMatches.value = emptySet()
+                return@launch
+            }
+            delay(220)
+            textMatches.value = withContext(Dispatchers.IO) { documents.searchDocumentIds(value) }
+        }
+    }
+
+    fun setSort(value: DocumentSort) {
+        sort.value = value
+        viewModelScope.launch { settings.setSort(value) }
+    }
+
+    fun setFilter(value: DocumentFilter) {
+        filter.value = value
+        selection.value = emptySet()
+    }
+
+    fun toggleLayout() {
+        viewModelScope.launch {
+            val current = settings.settings.first()
+            settings.setGridLayout(!current.gridLayout)
+        }
+    }
+
+    fun toggleSelection(id: Long) {
+        selection.value = if (selection.value.contains(id)) {
+            selection.value - id
+        } else {
+            selection.value + id
+        }
+    }
+
+    fun startSelection(id: Long) {
+        selection.value = selection.value + id
+    }
+
+    fun clearSelection() {
+        selection.value = emptySet()
+    }
+
+    fun selectAll() {
+        selection.value = state.value.documents.map { it.id }.toSet()
+    }
+
+    fun setFavourite(ids: Set<Long>, favourite: Boolean) {
+        if (ids.isEmpty()) return
+        viewModelScope.launch {
+            busy.value = true
+            withContext(Dispatchers.IO) { ids.forEach { documents.setFavourite(it, favourite) } }
+            busy.value = false
+            selection.value = emptySet()
+        }
+    }
+
+    fun moveToTrash(ids: Set<Long>) {
+        if (ids.isEmpty()) return
+        viewModelScope.launch {
+            busy.value = true
+            withContext(Dispatchers.IO) { ids.forEach { documents.setTrashed(it, true) } }
+            busy.value = false
+            selection.value = emptySet()
+        }
+    }
+
+    fun restore(ids: Set<Long>) {
+        if (ids.isEmpty()) return
+        viewModelScope.launch {
+            busy.value = true
+            withContext(Dispatchers.IO) { ids.forEach { documents.setTrashed(it, false) } }
+            busy.value = false
+            selection.value = emptySet()
+        }
+    }
+
+    fun deleteForever(ids: Set<Long>) {
+        if (ids.isEmpty()) return
+        viewModelScope.launch {
+            busy.value = true
+            withContext(Dispatchers.IO) { ids.forEach { documents.deleteForever(it) } }
+            busy.value = false
+            selection.value = emptySet()
+        }
+    }
+
+    fun duplicate(ids: Set<Long>) {
+        if (ids.isEmpty()) return
+        viewModelScope.launch {
+            busy.value = true
+            withContext(Dispatchers.IO) { ids.forEach { documents.duplicate(it) } }
+            busy.value = false
+            selection.value = emptySet()
+        }
+    }
+
+    fun rename(id: Long, title: String) {
+        viewModelScope.launch(Dispatchers.IO) { documents.rename(id, title) }
+    }
+
+    fun moveToFolder(ids: Set<Long>, folderId: Long?) {
+        if (ids.isEmpty()) return
+        viewModelScope.launch {
+            busy.value = true
+            withContext(Dispatchers.IO) { documents.move(ids.toList(), folderId) }
+            busy.value = false
+            selection.value = emptySet()
+        }
+    }
+
+    fun createFolder(name: String) {
+        viewModelScope.launch(Dispatchers.IO) { folders.create(name) }
+    }
+
+    companion object {
+        fun factory(container: AppContainer): ViewModelProvider.Factory = viewModelFactory {
+            initializer {
+                LibraryViewModel(
+                    documents = container.documents,
+                    folders = container.folders,
+                    settings = container.settings,
+                )
+            }
+        }
+    }
+}

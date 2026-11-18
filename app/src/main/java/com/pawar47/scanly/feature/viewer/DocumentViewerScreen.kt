@@ -1,0 +1,319 @@
+package com.pawar47.scanly.feature.viewer
+
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.detectTransformGestures
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.pawar47.scanly.R
+import com.pawar47.scanly.core.designsystem.ScanlyTheme
+import com.pawar47.scanly.core.designsystem.components.Glyph
+import com.pawar47.scanly.core.designsystem.components.SAlertDialog
+import com.pawar47.scanly.core.designsystem.components.SBadge
+import com.pawar47.scanly.core.designsystem.components.SEmptyState
+import com.pawar47.scanly.core.designsystem.components.SIconButton
+import com.pawar47.scanly.core.designsystem.components.SInputDialog
+import com.pawar47.scanly.core.designsystem.components.SListItem
+import com.pawar47.scanly.core.designsystem.components.SLoadingState
+import com.pawar47.scanly.core.designsystem.components.SSheet
+import com.pawar47.scanly.core.designsystem.components.SText
+import com.pawar47.scanly.core.designsystem.components.ScanlyIcon
+import com.pawar47.scanly.core.ui.FileImage
+import com.pawar47.scanly.di.AppContainer
+import com.pawar47.scanly.domain.model.DocumentPage
+import com.pawar47.scanly.domain.model.Formatting
+import kotlinx.coroutines.launch
+
+/**
+ * Document viewer: one page at a time, pinch to zoom, page navigation and the document
+ * actions that do not belong on the library screen.
+ */
+@Composable
+fun DocumentViewerScreen(
+    container: AppContainer,
+    documentId: Long,
+    onBack: () -> Unit,
+    onOpenLibrary: () -> Unit,
+    viewModel: ViewerViewModel = viewModel(
+        key = "viewer-$documentId",
+        factory = ViewerViewModel.factory(container, documentId),
+    ),
+) {
+    val state by viewModel.state.collectAsStateWithLifecycle()
+    val colors = ScanlyTheme.colors
+    val spacing = ScanlyTheme.spacing
+    val scope = rememberCoroutineScope()
+
+    var showActions by remember { mutableStateOf(false) }
+    var showRename by remember { mutableStateOf(false) }
+    var confirmTrash by remember { mutableStateOf(false) }
+    var deletePageId by remember { mutableStateOf<Long?>(null) }
+
+    val document = state.document
+
+    Column(modifier = Modifier.fillMaxSize().statusBarsPadding()) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = spacing.sm, vertical = spacing.xs),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            SIconButton(
+                glyph = Glyph.Back,
+                contentDescription = stringResource(R.string.cd_back),
+                onClick = onBack,
+            )
+            Column(modifier = Modifier.weight(1f)) {
+                SText(
+                    text = document?.title ?: stringResource(R.string.state_loading),
+                    style = ScanlyTheme.typography.bodyStrong,
+                    color = colors.ink,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                if (document != null) {
+                    SText(
+                        text = "${Formatting.pageCountLabel(document.pageCount)} · ${Formatting.fileSize(document.sizeBytes)}",
+                        style = ScanlyTheme.typography.caption,
+                        color = colors.inkTertiary,
+                        maxLines = 1,
+                    )
+                }
+            }
+            SIconButton(
+                glyph = Glyph.More,
+                contentDescription = stringResource(R.string.cd_more),
+                onClick = { showActions = true },
+            )
+        }
+
+        when {
+            state.loading -> SLoadingState()
+            document == null -> SEmptyState(
+                glyph = Glyph.Warning,
+                title = stringResource(R.string.state_error_title),
+                body = stringResource(R.string.documents_no_results_body),
+                actionLabel = stringResource(R.string.nav_documents),
+                onAction = onOpenLibrary,
+            )
+            state.pages.isEmpty() -> SEmptyState(
+                glyph = Glyph.Page,
+                title = stringResource(R.string.home_empty_title),
+                body = stringResource(R.string.documents_empty_body),
+                actionLabel = stringResource(R.string.nav_documents),
+                onAction = onOpenLibrary,
+            )
+            else -> {
+                val pagerState = rememberPagerState(pageCount = { state.pages.size })
+                HorizontalPager(
+                    state = pagerState,
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxWidth()
+                        .padding(horizontal = spacing.md),
+                ) { index ->
+                    val page = state.pages[index]
+                    ZoomablePage(
+                        page = page,
+                        onLongPress = { deletePageId = page.id },
+                    )
+                }
+
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .navigationBarsPadding()
+                        .padding(horizontal = spacing.lg, vertical = spacing.md),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    SBadge(
+                        text = stringResource(
+                            R.string.viewer_page_of,
+                            (pagerState.currentPage + 1).coerceAtMost(state.pages.size),
+                            state.pages.size,
+                        ),
+                    )
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        SIconButton(
+                            glyph = if (document.favourite) Glyph.StarFilled else Glyph.Star,
+                            contentDescription = stringResource(
+                                if (document.favourite) R.string.action_unfavourite else R.string.action_favourite,
+                            ),
+                            tint = if (document.favourite) colors.amber else colors.ink,
+                            onClick = { viewModel.setFavourite(!document.favourite) },
+                        )
+                        Spacer(Modifier.width(spacing.xs))
+                        SIconButton(
+                            glyph = Glyph.Share,
+                            contentDescription = stringResource(R.string.action_share),
+                            onClick = { scope.launch { container.share.sharePages(document, state.pages) } },
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    if (showActions && document != null) {
+        SSheet(onDismiss = { showActions = false }) {
+            SText(
+                text = document.title,
+                style = ScanlyTheme.typography.section,
+                modifier = Modifier.padding(horizontal = ScanlyTheme.spacing.xl),
+            )
+            Spacer(Modifier.height(ScanlyTheme.spacing.sm))
+            SListItem(
+                title = stringResource(R.string.action_rename),
+                glyph = Glyph.Rename,
+                onClick = {
+                    showActions = false
+                    showRename = true
+                },
+            )
+            SListItem(
+                title = stringResource(R.string.action_share),
+                glyph = Glyph.Share,
+                onClick = {
+                    showActions = false
+                    scope.launch { container.share.sharePages(document, state.pages) }
+                },
+            )
+            SListItem(
+                title = stringResource(
+                    if (document.favourite) R.string.action_unfavourite else R.string.action_favourite,
+                ),
+                glyph = if (document.favourite) Glyph.StarFilled else Glyph.Star,
+                onClick = {
+                    viewModel.setFavourite(!document.favourite)
+                    showActions = false
+                },
+            )
+            SListItem(
+                title = stringResource(R.string.action_delete),
+                glyph = Glyph.Trash,
+                tint = colors.danger,
+                onClick = {
+                    showActions = false
+                    confirmTrash = true
+                },
+            )
+            Spacer(Modifier.height(ScanlyTheme.spacing.sm))
+        }
+    }
+
+    if (showRename && document != null) {
+        SInputDialog(
+            title = stringResource(R.string.action_rename),
+            confirmLabel = stringResource(R.string.action_save),
+            initialValue = document.title,
+            onConfirm = { title -> viewModel.rename(title) },
+            onDismiss = { showRename = false },
+        )
+    }
+
+    if (confirmTrash) {
+        SAlertDialog(
+            title = stringResource(R.string.viewer_delete_document_title),
+            message = stringResource(R.string.viewer_delete_document_body),
+            confirmLabel = stringResource(R.string.action_delete),
+            destructive = true,
+            onConfirm = {
+                viewModel.moveToTrash {
+                    confirmTrash = false
+                    onOpenLibrary()
+                }
+            },
+            onDismiss = { confirmTrash = false },
+        )
+    }
+
+    val targetPageId = deletePageId
+    if (targetPageId != null) {
+        SAlertDialog(
+            title = stringResource(R.string.viewer_delete_page_title),
+            message = stringResource(R.string.viewer_delete_page_body),
+            confirmLabel = stringResource(R.string.action_delete),
+            destructive = true,
+            onConfirm = {
+                viewModel.deletePage(targetPageId)
+                deletePageId = null
+            },
+            onDismiss = { deletePageId = null },
+        )
+    }
+}
+
+@Composable
+private fun ZoomablePage(page: DocumentPage, onLongPress: () -> Unit) {
+    var scale by remember(page.id) { mutableFloatStateOf(1f) }
+    var offset by remember(page.id) { mutableStateOf(Offset.Zero) }
+    val shape = RoundedCornerShape(ScanlyTheme.radii.sm)
+
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(vertical = ScanlyTheme.spacing.xs)
+            .clip(shape)
+            .pointerInput(page.id) {
+                detectTransformGestures { _, pan, zoom, _ ->
+                    val next = (scale * zoom).coerceIn(1f, 6f)
+                    scale = next
+                    offset = if (next > 1.01f) offset + pan else Offset.Zero
+                }
+            }
+            .pointerInput(page.id) {
+                detectTapGestures(onLongPress = { onLongPress() })
+            },
+        contentAlignment = Alignment.Center,
+    ) {
+        FileImage(
+            path = page.displayPath,
+            contentDescription = null,
+            modifier = Modifier
+                .fillMaxSize()
+                .graphicsLayer {
+                    scaleX = scale
+                    scaleY = scale
+                    translationX = offset.x
+                    translationY = offset.y
+                },
+            maxDimension = 2048,
+            contentScale = ContentScale.Fit,
+            shape = shape,
+        )
+    }
+}

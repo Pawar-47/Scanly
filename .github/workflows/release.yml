@@ -1,0 +1,75 @@
+name: Release
+
+on:
+  push:
+    tags: [ 'v*' ]
+  workflow_dispatch:
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    name: Build signed artifacts and publish
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Grant wrapper execute permission
+        run: chmod +x ./gradlew
+
+      - name: Decode keystore (when the secrets are configured)
+        if: ${{ secrets.SCANLY_KEYSTORE_BASE64 != '' }}
+        run: |
+          set -e
+          echo "${{ secrets.SCANLY_KEYSTORE_BASE64 }}" | base64 -d > "$RUNNER_TEMP/release.jks"
+          {
+            echo "SCANLY_KEYSTORE_PATH=$RUNNER_TEMP/release.jks"
+            echo "SCANLY_KEYSTORE_PASSWORD=${{ secrets.SCANLY_KEYSTORE_PASSWORD }}"
+            echo "SCANLY_KEY_ALIAS=${{ secrets.SCANLY_KEY_ALIAS }}"
+            echo "SCANLY_KEY_PASSWORD=${{ secrets.SCANLY_KEY_PASSWORD }}"
+          } >> "$GITHUB_ENV"
+
+      - name: Unit tests
+        run: ./gradlew :app:testReleaseUnitTest --stacktrace
+
+      - name: Assemble release artifacts
+        run: ./gradlew :app:assembleRelease :app:bundleRelease --stacktrace
+
+      - name: Stage artifacts
+        run: |
+          set -e
+          mkdir -p dist
+          cp app/build/outputs/apk/release/app-release.apk dist/Scanly.apk
+          cp app/build/outputs/bundle/release/app-release.aab dist/Scanly.aab
+          APKSIGNER="$(ls -d "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -n 1)"
+          "$APKSIGNER" verify --print-certs dist/Scanly.apk
+          ls -l dist
+
+      - name: Publish GitHub release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            dist/Scanly.apk
+            dist/Scanly.aab
+          generate_release_notes: true
+          body: |
+            Scanly — offline document scanner and PDF workspace.
+
+            Android 13 (API 33) and newer.

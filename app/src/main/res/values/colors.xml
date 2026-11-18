@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="scanly_canvas">#F5F3EE</color>
+    <color name="scanly_ink">#14161A</color>
+    <color name="scanly_accent">#0E7A63</color>
+</resources>
