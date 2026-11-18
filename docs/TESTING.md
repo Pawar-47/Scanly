@@ -106,6 +106,10 @@ Run before every release and record the result in `CHANGELOG.md`.
     without broken layout.
 27. Draw a signature, place it on a page, drag and resize it, save, reopen the page and confirm
     the signature is where it was left; undo the placement and confirm it disappears.
+28. Read a code with the camera: point it at a QR code, tap the shutter, confirm the value is
+    read and copy works; also read the same code from a photo through the image path.
+29. Add two tags to a document, search for one in the library and confirm it matches, then
+    remove a tag and confirm it stops matching.
 
 ## Translation review status
 
