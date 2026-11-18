@@ -57,7 +57,7 @@ class ScanProcessor(private val storage: DocumentStorage) {
             crop = quad ?: Quad.FullFrame,
             filter = preset,
         )
-        val result = applyEdits(bitmap, edits, maxDimension)
+        val result = applyEdits(bitmap, edits, maxDimension, emptyMap())
 
         val processedPath = if (edits.isNeutral) {
             null
