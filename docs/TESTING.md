@@ -45,8 +45,9 @@ written against `IntArray`/`ByteArray` rather than `Bitmap`.
 ## Not yet automated
 
 - Camera capture → processed page (needs a device; an emulator has no usable camera).
-- Instrumented UI tests for navigation, dark mode, RTL and empty states (`app/src/androidTest`
-  exists but has no tests yet).
+- Screen-level Compose tests (navigation, empty states, RTL). The suite now has a start —
+  `DesignSystemTest` composes single components so it needs no database, camera or files — but
+  full screen flows are still covered by the manual checklist below.
 - PDF output assertions: the writer needs an instrumented test that opens the produced file and
   checks page count and size (the geometry it is built from is unit-tested).
 - Detection accuracy benchmark. **No accuracy figure is claimed anywhere in this project**,

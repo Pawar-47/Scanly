@@ -242,7 +242,7 @@ followed by app lock (PIN + biometric) and the PDF text layer.
 | 34 | Encryption at rest (optional) | P2 | **Planned** | `domain/security` | Algorithm, key management and backup implications documented and tested | Instrumented |
 | 35 | Localisation (en, ur, ar) + RTL | P1 | **In progress** | `res/values*` | All UI strings externalised; RTL layouts verified | Instrumented |
 | 36 | Accessibility audit | P1 | **In progress** | all features | TalkBack labels, 48 dp targets, dynamic type, contrast audit | Manual |
-| 37 | Instrumented UI test suite | P1 | **Not started** | `app/src/androidTest` | Navigation, empty states, RTL, dark mode | CI emulator |
+| 37 | Instrumented UI test suite | P1 | **In progress** | `app/src/androidTest` | `DesignSystemTest` composes empty state and pill in light and dark; screen-level flows still manual | CI emulator |
 | 38 | Detection accuracy benchmark | P2 | **Not started** | `docs/TESTING.md` | Precision/recall on a labelled set, reported honestly | Manual |
 | 39 | PDF import (rasterise a PDF into pages) | P0 | Implemented | `data/pdf/PdfRasterizer.kt` | Picker and share intent accept PDFs; page count and orientation correct; an unreadable PDF reports a failure, not a crash | Manual |
 | 40 | Android 10 (API 29) compatibility | P0 | Implemented | `app/build.gradle.kts`, manifest | minSdk 29; lint `NewApi` clean; backup rules declared for both API 31+ and 29–30 | CI lint |
