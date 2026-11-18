@@ -15,12 +15,14 @@ import com.tom_roush.pdfbox.pdmodel.PDPage
 import com.tom_roush.pdfbox.pdmodel.PDPageContentStream
 import com.tom_roush.pdfbox.pdmodel.common.PDRectangle
 import com.tom_roush.pdfbox.pdmodel.font.PDType1Font
-import com.tom_roush.pdfbox.pdmodel.graphics.image.PDImageXObject
+import com.tom_roush.pdfbox.pdmodel.graphics.image.JPEGFactory
+import com.tom_roush.pdfbox.pdmodel.graphics.image.LosslessFactory
 import com.tom_roush.pdfbox.pdmodel.graphics.state.RenderingMode
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
+import java.io.FileInputStream
 import java.io.FileOutputStream
 
 /**
@@ -80,7 +82,21 @@ class PdfBoxExporter(
                 )
                 pdf.addPage(pdPage)
 
-                val image = PDImageXObject.createFromFile(source.absolutePath, pdf)
+                // PdfBox-Android has no ImageIO: JPEGFactory reads the JPEG itself, and
+                // LosslessFactory covers a page that is not one.
+                val image = runCatching {
+                    FileInputStream(source).use { input ->
+                        JPEGFactory.createFromStream(pdf, input)
+                    }
+                }.getOrNull() ?: run {
+                    val fallback = BitmapIo.decodeFile(source, profile.renderDimension)
+                        ?: return@forEach
+                    try {
+                        LosslessFactory.createFromImage(pdf, fallback)
+                    } finally {
+                        fallback.recycle()
+                    }
+                }
                 PDPageContentStream(pdf, pdPage).use { stream ->
                     stream.drawImage(
                         image,
@@ -132,3 +148,5 @@ class PdfBoxExporter(
             if (scratch.exists()) scratch.delete()
         }
     }
+}
+
