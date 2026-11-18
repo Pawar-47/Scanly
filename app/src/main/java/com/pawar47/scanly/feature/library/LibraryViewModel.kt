@@ -6,6 +6,7 @@ import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.pawar47.scanly.core.share.ShareManager
+import com.pawar47.scanly.data.export.DocumentExporter
 import com.pawar47.scanly.data.pdf.PdfExporter
 import com.pawar47.scanly.data.prefs.SettingsRepository
 import com.pawar47.scanly.data.repo.DocumentRepository
@@ -54,6 +55,7 @@ class LibraryViewModel(
     private val folders: FolderRepository,
     private val settings: SettingsRepository,
     private val exporter: PdfExporter,
+    private val exporterFiles: DocumentExporter,
     private val share: ShareManager,
 ) : ViewModel() {
 
@@ -246,6 +248,49 @@ class LibraryViewModel(
         }
     }
 
+    /**
+     * Shares the selected documents as image files, or as one ZIP when [zip] is set.
+     *
+     * JPEG copies each page as it was processed; PNG re-encodes it losslessly, which is larger
+     * but keeps every pixel. Exports are staged in the cache, never in the document directory.
+     */
+    fun exportImages(ids: Set<Long>, png: Boolean, zip: Boolean) {
+        if (ids.isEmpty()) return
+        viewModelScope.launch {
+            busy.value = true
+            val format = if (png) DocumentExporter.Format.Png else DocumentExporter.Format.Jpeg
+            val files = withContext(Dispatchers.IO) {
+                val collected = mutableListOf<File>()
+                ids.forEach { id ->
+                    val document = documents.document(id) ?: return@forEach
+                    val pages = documents.pages(id)
+                    collected += exporterFiles.pageFiles(document, pages, format)
+                }
+                collected
+            }
+            val archive = if (zip) {
+                withContext(Dispatchers.IO) {
+                    exporterFiles.zip(
+                        files,
+                        if (ids.size == 1) "Scanly document" else "Scanly documents",
+                    )
+                }
+            } else {
+                null
+            }
+            busy.value = false
+            selection.value = emptySet()
+            when {
+                archive != null -> share.shareFile(archive, "application/zip", "Scanly images")
+                files.isNotEmpty() -> share.shareFiles(
+                    files,
+                    if (png) "image/png" else "image/jpeg",
+                    "Scanly pages",
+                )
+            }
+        }
+    }
+
     fun moveToFolder(ids: Set<Long>, folderId: Long?) {
         if (ids.isEmpty()) return
         viewModelScope.launch {
@@ -268,6 +313,7 @@ class LibraryViewModel(
                     folders = container.folders,
                     settings = container.settings,
                     exporter = container.pdfExporter,
+                    exporterFiles = container.documentExporter,
                     share = container.share,
                 )
             }

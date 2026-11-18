@@ -23,6 +23,8 @@ Engineering milestone. Not a store release.
   PBKDF2-HMAC-SHA256 record sealed with an AES-256-GCM key in the Android Keystore; unlock by
   keypad or by the platform biometric/device-credential prompt. The gate is composed before any
   screen, so nothing is drawn while locked. `PinPolicyTest` covers the PIN rules.
+- **Export formats** from the library export sheet: PDF, JPEG pages, lossless PNG pages and a
+  single ZIP of the selection (`data/export/DocumentExporter.kt`), staged in the export cache.
 - `DuplicateFinderTest`.
 
 ### Changed

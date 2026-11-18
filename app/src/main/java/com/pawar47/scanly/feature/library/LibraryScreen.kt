@@ -76,6 +76,7 @@ fun LibraryScreen(
 
     var showSortSheet by remember { mutableStateOf(false) }
     var showMoveSheet by remember { mutableStateOf(false) }
+    var showExportSheet by remember { mutableStateOf(false) }
     var showNewFolder by remember { mutableStateOf(false) }
     var confirmDelete by remember { mutableStateOf(false) }
 
@@ -249,7 +250,7 @@ fun LibraryScreen(
                 onFavourite = { viewModel.setFavourite(state.selection, true) },
                 onMove = { showMoveSheet = true },
                 onDuplicate = { viewModel.duplicate(state.selection) },
-                onExportPdf = { viewModel.exportPdf(state.selection) },
+                onExport = { showExportSheet = true },
                 onRestore = { viewModel.restore(state.selection) },
                 onDelete = { confirmDelete = true },
                 modifier = Modifier
@@ -324,6 +325,58 @@ fun LibraryScreen(
                     showNewFolder = true
                 },
             )
+        }
+    }
+
+    if (showExportSheet) {
+        SSheet(onDismiss = { showExportSheet = false }) {
+            SText(
+                text = stringResource(R.string.export_title),
+                style = ScanlyTheme.typography.section,
+                modifier = Modifier.padding(horizontal = spacing.xl),
+            )
+            Spacer(Modifier.height(spacing.sm))
+            SListItem(
+                title = stringResource(R.string.export_pdf),
+                subtitle = stringResource(R.string.export_pdf_body),
+                glyph = Glyph.Pdf,
+                enabled = !state.busy,
+                onClick = {
+                    showExportSheet = false
+                    viewModel.exportPdf(state.selection)
+                },
+            )
+            SListItem(
+                title = stringResource(R.string.export_jpeg),
+                subtitle = stringResource(R.string.export_image_body),
+                glyph = Glyph.ImageText,
+                enabled = !state.busy,
+                onClick = {
+                    showExportSheet = false
+                    viewModel.exportImages(state.selection, png = false, zip = false)
+                },
+            )
+            SListItem(
+                title = stringResource(R.string.export_png),
+                subtitle = stringResource(R.string.export_png_body),
+                glyph = Glyph.Layers,
+                enabled = !state.busy,
+                onClick = {
+                    showExportSheet = false
+                    viewModel.exportImages(state.selection, png = true, zip = false)
+                },
+            )
+            SListItem(
+                title = stringResource(R.string.export_zip),
+                subtitle = stringResource(R.string.export_zip_body),
+                glyph = Glyph.Compress,
+                enabled = !state.busy,
+                onClick = {
+                    showExportSheet = false
+                    viewModel.exportImages(state.selection, png = false, zip = true)
+                },
+            )
+            Spacer(Modifier.height(spacing.md))
         }
     }
 
@@ -410,7 +463,7 @@ private fun SelectionBar(
     onFavourite: () -> Unit,
     onMove: () -> Unit,
     onDuplicate: () -> Unit,
-    onExportPdf: () -> Unit,
+    onExport: () -> Unit,
     onRestore: () -> Unit,
     onDelete: () -> Unit,
     modifier: Modifier = Modifier,
@@ -431,7 +484,7 @@ private fun SelectionBar(
         } else {
             BarAction(Glyph.Star, onFavourite)
             BarAction(Glyph.Move, onMove)
-            BarAction(Glyph.Pdf, onExportPdf)
+            BarAction(Glyph.Download, onExport)
             BarAction(Glyph.Duplicate, onDuplicate)
         }
         BarAction(Glyph.Trash, onDelete, tint = colors.danger)

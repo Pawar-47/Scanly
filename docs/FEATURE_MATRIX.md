@@ -72,7 +72,8 @@ from CamScanner, iScanner or Adobe Scan are used.
 | Share page images | Implemented | `ShareManager` via FileProvider |
 | Import PDF | Implemented | `data/pdf/PdfRasterizer.kt` — pages rendered on device with `PdfRenderer` and stored as images, so an imported PDF can be viewed, edited and re-exported |
 | Export PDF | Implemented | `data/pdf/PdfExporter.kt` — A4/Letter/Fit-to-page, margins, three compression levels, measured size, share sheet |
-| Export JPEG/PNG/ZIP, export text | Not started | — |
+| Export JPEG, PNG and ZIP | Implemented | `data/export/DocumentExporter.kt` — JPEG copies the processed page, PNG re-encodes losslessly, ZIP packs the selection |
+| Export recognised text | Implemented | The viewer's OCR sheet shares plain text; there is no bulk text export yet |
 | Google Drive / Dropbox / OneDrive | Not started | Not claimed anywhere in the UI |
 
 ## PDF

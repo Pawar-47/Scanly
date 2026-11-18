@@ -247,6 +247,17 @@
     <string name="lock_biometric_body">Unlock Scanly without typing your PIN</string>
     <string name="lock_biometric_failed">Biometric unlock was cancelled or failed</string>
 
+    <!-- Export -->
+    <string name="export_title">Export</string>
+    <string name="export_pdf">PDF</string>
+    <string name="export_pdf_body">One PDF per document, with your page size and compression</string>
+    <string name="export_jpeg">JPEG pages</string>
+    <string name="export_image_body">The processed page exactly as it is stored</string>
+    <string name="export_png">PNG pages</string>
+    <string name="export_png_body">Lossless re-encode, larger files</string>
+    <string name="export_zip">ZIP archive</string>
+    <string name="export_zip_body">Every selected page in one ZIP</string>
+
     <!-- Accessibility -->
     <string name="cd_scan">Scan a document</string>
     <string name="cd_back">Go back</string>
