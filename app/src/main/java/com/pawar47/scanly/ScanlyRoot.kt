@@ -76,8 +76,8 @@ fun ScanlyRoot(
         // The lock is checked before anything else is composed: no screen, no document title
         // and no thumbnail is drawn until the owner has unlocked the app.
         var unlocked by remember { mutableStateOf(false) }
-        val lockRequired = settings.appLockEnabled &&
-            remember(settings.appLockEnabled) { container.lockStore.hasPin() }
+        val hasPin = remember(settings.appLockEnabled) { container.lockStore.hasPin() }
+        val lockRequired = settings.appLockEnabled && hasPin
         if (lockRequired && !unlocked) {
             LockScreen(
                 store = container.lockStore,
