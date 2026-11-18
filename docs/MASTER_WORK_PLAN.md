@@ -218,6 +218,12 @@ followed by app lock (PIN + biometric) and the PDF text layer.
   all three in Android's per-app language picker. **Not native-reviewed.**
 - **Instrumented tests, started**: `DesignSystemTest` composes an empty state and a pill on the
   emulator in light and dark.
+- **Signatures** (`domain/model/Signature`, `domain/imaging/SignatureStamp`, `data/repo/SignatureRepository`,
+  `feature/signature`, `feature/editor`): drawn on a pad at exactly the saved size, kept as a
+  transparent PNG, and placed on a page as a `SignaturePlacement` parameter — draggable,
+  resizable, undoable and re-stamped from the original. The blending maths and the codec extension
+  are unit-tested, and the UI states it is a visual mark, not a cryptographic signature.
+- **Passport and business-card capture modes** added to `CaptureMode`, each with its own guide.
 
 **Known gaps**
 

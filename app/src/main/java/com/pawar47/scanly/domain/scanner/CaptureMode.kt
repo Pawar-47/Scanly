@@ -19,6 +19,8 @@ enum class CaptureMode(
 ) {
     Document(titlePrefix = "Scan", defaultPreset = FilterPreset.Auto, guideAspect = 1f / 1.4142f),
     IdCard(titlePrefix = "ID card", defaultPreset = FilterPreset.Auto, guideAspect = 85.6f / 53.98f),
+    Passport(titlePrefix = "Passport", defaultPreset = FilterPreset.Auto, guideAspect = 125f / 88f),
+    BusinessCard(titlePrefix = "Business card", defaultPreset = FilterPreset.Auto, guideAspect = 3.5f / 2f),
     Receipt(titlePrefix = "Receipt", defaultPreset = FilterPreset.ShadowFree, guideAspect = 1f / 3.2f),
     Whiteboard(titlePrefix = "Whiteboard", defaultPreset = FilterPreset.MagicColor, guideAspect = 4f / 3f),
 }

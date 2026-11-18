@@ -115,7 +115,8 @@ from CamScanner, iScanner or Adobe Scan are used.
 | Duplicate document detection | Implemented | `data/tools/DuplicateScanner.kt` hashes first-page bytes; `domain/tools/DuplicateFinder` groups and orders (unit-tested). "Keep the oldest, trash the rest" |
 | Bulk PDF export | Implemented | Library multi-select → PDF for each document, paths recorded, files shared |
 | ID card, receipt and whiteboard capture modes | Implemented | `domain/scanner/CaptureMode.kt` — a dashed guide sized to the mode, its starting preset (Auto, Shadow-free, Magic colour) and its document title; geometry unit-tested. The ID card mode states on screen that it does not verify identity |
-| Passport, business card, invoice scanners | Not started | Same pipeline could host guides; not claimed yet |
+| Passport and business-card capture modes | Implemented | `CaptureMode` entries with their own guides and titles; the same pipeline as every other capture |
+| Invoice scanner, measurement, object counting, maths recognition | Not started | Need calibration and an honest accuracy statement first |
 | Page measurement, object counting, maths recognition | Not started | Needs calibration and an honest accuracy statement; not claimed |
 | AI assistant (provider-agnostic, opt-in) | Not started | Settings keys are modelled; no network code exists |
 | App lock (PIN + biometric) | Implemented | PIN stored as a salted PBKDF2 hash sealed by an Android Keystore AES-GCM key (`data/security`); unlock by PIN or the platform biometric/device-credential prompt; the gate is composed before any screen. `PinPolicyTest` covers the PIN rules. Not yet exercised on a device |

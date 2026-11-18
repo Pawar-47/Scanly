@@ -307,6 +307,8 @@
     <string name="scanner_zoom">Zoom</string>
     <string name="scanner_mode_document">Document</string>
     <string name="scanner_mode_id">ID card</string>
+    <string name="scanner_mode_passport">Passport</string>
+    <string name="scanner_mode_card">Business card</string>
     <string name="scanner_mode_receipt">Receipt</string>
     <string name="scanner_mode_whiteboard">Whiteboard</string>
     <string name="scanner_id_note">Capture guide only — Scanly does not verify identity documents.</string>

@@ -677,6 +677,8 @@ private fun modeLabel(mode: CaptureMode): String = stringResource(
     when (mode) {
         CaptureMode.Document -> R.string.scanner_mode_document
         CaptureMode.IdCard -> R.string.scanner_mode_id
+        CaptureMode.Passport -> R.string.scanner_mode_passport
+        CaptureMode.BusinessCard -> R.string.scanner_mode_card
         CaptureMode.Receipt -> R.string.scanner_mode_receipt
         CaptureMode.Whiteboard -> R.string.scanner_mode_whiteboard
     },
