@@ -38,6 +38,7 @@ import com.pawar47.scanly.core.designsystem.components.Glyph
 import com.pawar47.scanly.core.designsystem.components.SCard
 import com.pawar47.scanly.core.designsystem.components.SHairline
 import com.pawar47.scanly.core.designsystem.components.SIconButton
+import com.pawar47.scanly.core.designsystem.components.SInputDialog
 import com.pawar47.scanly.core.designsystem.components.SListItem
 import com.pawar47.scanly.core.designsystem.components.SPill
 import com.pawar47.scanly.core.designsystem.components.SSheet
