@@ -103,7 +103,9 @@ more go through compat paths (`enableEdgeToEdge`, `WindowCompat`, a guarded
 
 **Tools as pipelines.** `feature/tools` holds only entry points; the work lives in
 `data/tools` (barcode reading through ML Kit, duplicate scanning through SHA-256 of first-page
-bytes) with the pure parts in `domain/tools`, which is what is unit-tested.
+bytes) with the pure parts in `domain/tools`, which is what is unit-tested. Camera code reading
+reuses `CameraSession` as a viewfinder and shutter, so a captured still and a picked image go
+through the same `BarcodeReader` and the experimental camera frame accessor is not needed.
 
 **Security boundary.** The app lock is the only place a credential exists: `PinPolicy` and
 `PinHasher` are pure Kotlin and unit-tested, `LockStore` writes only a derivation record, and

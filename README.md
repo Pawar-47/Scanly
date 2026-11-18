@@ -24,10 +24,12 @@ built with Kotlin and Jetpack Compose on a design system written for this app �
 - **Organise** a local library: search across names, tags and recognised text, filter,
   sort, grid/list, multi-select with bulk favourite / move / duplicate / trash / **export**,
   folders, and duplicate-document detection by first-page bytes.
-- **Export** what you need: PDF per document, JPEG or lossless PNG pages, or one ZIP of the
-  selection — all staged in the export cache, never in the document directory.
+- **Export** what you need: PDF per document, JPEG or lossless PNG pages, one `.txt` of recognised
+  text, or a single ZIP of the selection — all staged in the export cache, never in the document
+  directory.
 - **Tools** that do real work on device: import files, one PDF from many photos, QR and barcode
-  reading from a still image, and duplicate detection with "keep the oldest, trash the rest".
+  reading from a photo or from the camera, and duplicate detection with "keep the oldest, trash
+  the rest".
 - **Read** documents in a pager with pinch zoom; rename, favourite, share pages, delete
   single pages.
 - **Sign** a page: draw a signature once, then place it as a parameter that moves, resizes,
