@@ -123,10 +123,11 @@ Engineering milestone. Not a store release.
 
 ### Fixed
 
-- CI static analysis failed on `CameraSession` because it read the experimental
-  `ImageProxy.image` accessor; it now reads `ImageProxy.planes`.
-- `ImageOps.rotateArgb` used the source row stride for rotated output, which corrupted rotation of
-  any non-square image; the mapping and stride are corrected and covered by tests.
+- `InvoiceParser` looked up its label with the case-sensitive `substringAfter`, so an
+  "Invoice No:" line never matched and a later date line was returned as the invoice number. The
+  lookup is case-insensitive now, and a test with a lower-case label pins it.
+- `CameraSession` no longer reads the experimental `ImageProxy.image` accessor, which is what failed
+  lint; `rotateArgb` uses the correct row stride for non-square buffers.
 
 ### Known limitations
 
