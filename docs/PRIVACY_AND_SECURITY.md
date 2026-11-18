@@ -14,6 +14,7 @@ analytics SDK.
 | Document metadata, page rows, folders | Room database in `databases/scanly.db` | App sandbox |
 | Preferences | DataStore in `files/…/scanly_settings.preferences_pb` | App sandbox |
 | App-lock PIN record | `filesDir/lock.bin` | App sandbox + AES-256-GCM sealed with an Android Keystore key |
+| Saved signatures | `filesDir/signatures/*.png` | App sandbox |
 | Staged shares | `cacheDir/exports/` | App sandbox, cleared by the user |
 
 `android:allowBackup="false"` plus an explicit `data_extraction_rules.xml` exclude every
@@ -72,6 +73,13 @@ rule, not an enforced one; the next step is a lint-style check that fails CI on 
   them, CI artifacts are signed with the debug key, which is documented on the release page.
 - The future AI assistant stores user-supplied keys in the Android Keystore, never in DataStore
   plaintext.
+
+## Signatures
+
+A drawn signature is an image of ink strokes saved as a transparent PNG in `filesDir/signatures`
+and placed on a page as a parameter. It carries no certificate, no timestamp and no key: it is a
+visual mark that anyone could copy, and the app says exactly that wherever signatures are offered.
+Nothing here should be read as an electronic signature in any legal sense.
 
 ## Not implemented yet — and therefore not claimed
 
