@@ -70,9 +70,11 @@ Gauss-Jordan elimination and resamples bilinearly. Both are pure Kotlin on `IntA
 are unit-tested on the JVM and add no native dependency.
 
 **One editing pipeline.** `ScanProcessor.applyEdits` is the only place pixels are rebuilt:
-perspective correction, then rotation, then the filter preset, then manual adjustments. Capture,
-the editor's live preview and the editor's save all call it, so what the editor previews is what
-the document ends up showing. Derivatives have a deterministic path per page
+perspective correction, rotation, the filter preset, manual adjustments, then signatures,
+highlights, pen ink and text notes. Capture, the editor's live preview and the editor's save all
+call it, so what the editor previews is what the document ends up showing. Every mark is a
+parameter in `PageEdits` — nothing is painted into the original — which is what makes undo,
+re-edit and "compare with original" work. Derivatives have a deterministic path per page
 (`page_<pageId>_processed.jpg`), and re-saving deletes the derivative it replaces, so storage
 does not accumulate orphans. Live previews are written to the cache directory and purged as they
 are replaced.
