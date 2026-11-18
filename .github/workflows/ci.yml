@@ -41,9 +41,14 @@ jobs:
           set +e
           ./gradlew :app:lintDebug --console=plain > lint.log 2>&1
           status=$?
-          echo "===== Kotlin / Gradle diagnostics ====="
-          grep -E "^e: |^w: .*error|error:|FAILURE:|Execution failed|^> Task .*FAILED" lint.log | head -120
-          echo "======================================="
+          echo "===== Kotlin / lint diagnostics ====="
+          matches=$(grep -cE "^e: |: Error:|Error: |error:|FAILURE:|Execution failed|^> Task .*FAILED" lint.log || true)
+          if [ "$matches" -eq 0 ]; then
+            tail -80 lint.log
+          else
+            grep -E "^e: |: Error:|Error: |error:|FAILURE:|Execution failed|^> Task .*FAILED" lint.log | head -150
+          fi
+          echo "====================================="
           exit $status
 
       - name: Unit tests
@@ -113,7 +118,9 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: lint-report
-          path: app/build/reports/lint-results-debug.html
+          path: |
+            app/build/reports/lint-results-debug.html
+            app/build/reports/lint-results-debug.xml
           if-no-files-found: ignore
 
       - name: Upload unit test report

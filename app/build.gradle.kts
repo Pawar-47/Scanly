@@ -75,6 +75,9 @@ android {
         abortOnError = true
         checkReleaseBuilds = false
         warningsAsErrors = false
+        textReport = true
+        textOutput = file("stdout")
+        xmlReport = true
         disable += listOf("GradleDependency", "AndroidGradlePluginVersion", "NewerVersionAvailable")
     }
 
