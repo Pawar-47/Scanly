@@ -202,6 +202,34 @@ pipeline can support honestly — ID card (front/back on one page), receipt (lon
 whiteboard (magic colour on a large surface) — each a real capture guide plus post-processing,
 followed by app lock (PIN + biometric) and the PDF text layer.
 
+### Checkpoint 5 — app lock, export formats, part-localisation, first instrumented tests
+
+**Completed**
+
+- **App lock** (`domain/security`, `data/security`, `feature/lock`): PIN rules and
+  PBKDF2-HMAC-SHA256 derivation are pure and unit-tested; `LockStore` writes only the hardened
+  record and `KeystoreCipher` seals it with a non-exportable Android Keystore key. Unlock by
+  keypad or by the platform biometric/device-credential prompt (`BiometricPrompt`, which is why
+  `MainActivity` extends `FragmentActivity`). The gate is composed before anything else.
+- **Export formats** (`data/export/DocumentExporter`): PDF per document, JPEG pages, lossless PNG
+  pages and one ZIP of the selection, all staged in the export cache.
+- **Localisation, partially**: `values-ar` and `values-ur` translate the navigation labels and
+  the common document actions, English fills the rest per string, and `locales_config.xml` offers
+  all three in Android's per-app language picker. **Not native-reviewed.**
+- **Instrumented tests, started**: `DesignSystemTest` composes an empty state and a pill on the
+  emulator in light and dark.
+
+**Known gaps**
+
+- Signatures, annotations, form fields, PDF text layer and real redaction are still not built;
+  nothing in the UI pretends otherwise.
+- AI assistant, encryption at rest, and the capture presets for passports, business cards and
+  invoices are not built.
+- The lock is shown on launch but not re-armed on every resume; "remember the unlocked state for
+  a few minutes" is not implemented either.
+- Arabic and Urdu are partial and unreviewed; RTL layout has not been checked on a device.
+- Screen-level instrumented tests (navigation, empty states, RTL, dark mode) are still manual.
+
 ## Work items
 
 | # | Feature | Priority | Status | Location | Acceptance criteria | Tests |
