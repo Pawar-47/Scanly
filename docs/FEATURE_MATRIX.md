@@ -112,7 +112,8 @@ from CamScanner, iScanner or Adobe Scan are used.
 | QR and barcode reading | Implemented | `data/tools/BarcodeReader.kt` on a still image with ML Kit (QR, Data Matrix, Aztec, PDF417, EAN, Code 128/39). No live camera barcode mode |
 | Duplicate document detection | Implemented | `data/tools/DuplicateScanner.kt` hashes first-page bytes; `domain/tools/DuplicateFinder` groups and orders (unit-tested). "Keep the oldest, trash the rest" |
 | Bulk PDF export | Implemented | Library multi-select → PDF for each document, paths recorded, files shared |
-| ID, passport, business card, receipt, invoice, whiteboard scanners | Not started | Would be capture presets with real post-processing; not claimed yet |
+| ID card, receipt and whiteboard capture modes | Implemented | `domain/scanner/CaptureMode.kt` — a dashed guide sized to the mode, its starting preset (Auto, Shadow-free, Magic colour) and its document title; geometry unit-tested. The ID card mode states on screen that it does not verify identity |
+| Passport, business card, invoice scanners | Not started | Same pipeline could host guides; not claimed yet |
 | Page measurement, object counting, maths recognition | Not started | Needs calibration and an honest accuracy statement; not claimed |
 | AI assistant (provider-agnostic, opt-in) | Not started | Settings keys are modelled; no network code exists |
 | App lock (PIN + biometric) | Not started | Biometric dependency present; no lock screen yet |

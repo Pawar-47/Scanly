@@ -16,6 +16,9 @@ Engineering milestone. Not a store release.
 - **Editor page management**: move earlier/later, duplicate and delete pages from a long-press on a
   page thumbnail, without discarding drafts or undo stacks.
 - `DocumentRepository.movePage`, `DocumentRepository.duplicatePage`, `ShareManager.shareFiles`.
+- **Capture modes** in the scanner: Document, ID card, Receipt and Whiteboard, each with a dashed
+  guide sized to its shape, its own starting enhancement and document title. The ID card mode
+  states that it does not verify identity. `CaptureGuideTest` covers the guide geometry.
 - `DuplicateFinderTest`.
 
 ### Changed

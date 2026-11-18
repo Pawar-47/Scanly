@@ -36,6 +36,7 @@ on manual dispatch.
 | `PdfLayoutTest` | A4/Letter/Fit-to-page geometry, orientation following the capture, aspect preservation within a pixel, margins clamped, degenerate sources, compression levels ordering |
 | `OcrTextTest` | Line-ending and blank-line normalisation, order preserved, page joining that skips empties, search flattening, preview truncation, Urdu/Arabic reported unsupported |
 | `DuplicateFinderTest` | Groups by first-page hash, oldest first, ignores missing and blank hashes, ignores trashed documents, reports every group |
+| `CaptureGuideTest` | Every mode keeps its shape in portrait, landscape and square frames, stays inside and centred, respects coverage, degenerates safely |
 
 All of these run on the JVM with no Android dependencies, which is why the imaging pipeline is
 written against `IntArray`/`ByteArray` rather than `Bitmap`.

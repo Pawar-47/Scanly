@@ -177,11 +177,15 @@ flow — then PDFBox for the text layer and redaction.
 - **Duplicate detection** (`data/tools/DuplicateScanner`, `domain/tools/DuplicateFinder`): first
   page bytes hashed with SHA-256, groups ordered oldest first; pure grouping covered by JVM tests.
 - **Repository additions**: `movePage`, `duplicatePage`, `ShareManager.shareFiles`.
+- **Capture modes** (`domain/scanner/CaptureMode.kt`): Document, ID card, Receipt and Whiteboard
+  each get a dashed guide sized to their shape, their own starting enhancement and document
+  title; the guide geometry is pure and unit-tested, and the ID card mode says on screen that it
+  does not verify identity.
 
 **Known gaps**
 
-- No ID/passport/business-card/receipt/invoice/whiteboard capture presets, no measurement, object
-  counting or maths recognition: these need calibration and an honest accuracy statement first.
+- No passport, business-card or invoice capture presets, no measurement, object counting or
+  maths recognition: those need calibration and an honest accuracy statement first.
 - Barcode reading works on still images only; there is no live camera barcode mode.
 - The API 34 emulator job does not exercise Android 10–12 behaviour; lint's `NewApi` check is what
   guards the floor, and that is stated in `BUILD_AND_RELEASE.md`.

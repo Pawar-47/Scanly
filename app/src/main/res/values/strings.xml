@@ -221,6 +221,7 @@
     <string name="tools_pdf_shared">PDF ready — the share sheet is open</string>
     <string name="tools_pdf_failed">The PDF could not be created.</string>
     <string name="tools_duplicates_scanned">Duplicates found after scanning %1$d documents</string>
+    <string name="tools_found_duplicates">%1$d groups of duplicate documents</string>
     <string name="tools_no_duplicates">%1$d documents scanned — no duplicates found</string>
     <string name="tools_duplicates_group">%1$d copies</string>
     <string name="tools_trash_extras">Keep the oldest, trash the rest</string>
@@ -261,4 +262,9 @@
     <string name="scanner_keep_pages">Keep pages</string>
     <string name="scanner_discard_pages">Discard scan</string>
     <string name="scanner_zoom">Zoom</string>
+    <string name="scanner_mode_document">Document</string>
+    <string name="scanner_mode_id">ID card</string>
+    <string name="scanner_mode_receipt">Receipt</string>
+    <string name="scanner_mode_whiteboard">Whiteboard</string>
+    <string name="scanner_id_note">Capture guide only — Scanly does not verify identity documents.</string>
 </resources>

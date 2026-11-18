@@ -63,6 +63,8 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.pawar47.scanly.R
+import com.pawar47.scanly.domain.scanner.CaptureGuide
+import com.pawar47.scanly.domain.scanner.CaptureMode
 import com.pawar47.scanly.core.designsystem.ScanlyTheme
 import com.pawar47.scanly.core.designsystem.components.Glyph
 import com.pawar47.scanly.core.designsystem.components.SAlertDialog
@@ -196,6 +198,11 @@ fun ScannerScreen(
                 aspect = state.frameAspect,
                 modifier = Modifier.fillMaxSize(),
             )
+            ModeGuide(
+                mode = state.mode,
+                aspect = state.frameAspect,
+                modifier = Modifier.fillMaxSize(),
+            )
             GridGuides(modifier = Modifier.fillMaxSize())
         } else {
             CameraPermissionPanel(
@@ -264,6 +271,35 @@ fun ScannerScreen(
                 .padding(bottom = ScanlyTheme.spacing.lg),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
+            if (hasPermission) {
+                LazyRow(
+                    modifier = Modifier.fillMaxWidth(),
+                    contentPadding = androidx.compose.foundation.layout.PaddingValues(
+                        horizontal = ScanlyTheme.spacing.xl,
+                    ),
+                    horizontalArrangement = Arrangement.spacedBy(ScanlyTheme.spacing.sm),
+                ) {
+                    items(CaptureMode.entries.size) { index ->
+                        val mode = CaptureMode.entries[index]
+                        SPill(
+                            text = modeLabel(mode),
+                            selected = state.mode == mode,
+                            onClick = { viewModel.setMode(mode) },
+                        )
+                    }
+                }
+                if (state.mode == CaptureMode.IdCard) {
+                    Spacer(Modifier.height(ScanlyTheme.spacing.xs))
+                    SText(
+                        text = stringResource(R.string.scanner_id_note),
+                        style = ScanlyTheme.typography.caption,
+                        color = Color.White.copy(alpha = 0.8f),
+                        modifier = Modifier.padding(horizontal = ScanlyTheme.spacing.xl),
+                    )
+                }
+                Spacer(Modifier.height(ScanlyTheme.spacing.sm))
+            }
+
             if (state.pages.isNotEmpty()) {
                 LazyRow(
                     modifier = Modifier.fillMaxWidth(),
@@ -584,3 +620,64 @@ private fun CameraPermissionPanel(
         )
     }
 }
+
+
+/** Dashed outline for the current capture mode; the plain document mode draws none. */
+@Composable
+private fun ModeGuide(mode: CaptureMode, aspect: Float, modifier: Modifier = Modifier) {
+    if (mode == CaptureMode.Document) return
+    val accent = ScanlyTheme.colors.accent
+    Canvas(modifier = modifier) {
+        val frame = modeFrameRect(size, aspect)
+        if (frame.width <= 0f || frame.height <= 0f) return@Canvas
+        val guide = CaptureGuide.box(mode, aspect)
+        drawRoundRect(
+            color = accent.copy(alpha = 0.9f),
+            topLeft = androidx.compose.ui.geometry.Offset(
+                frame.left + guide.left * frame.width,
+                frame.top + guide.top * frame.height,
+            ),
+            size = androidx.compose.ui.geometry.Size(
+                guide.width * frame.width,
+                guide.height * frame.height,
+            ),
+            cornerRadius = androidx.compose.ui.geometry.CornerRadius(14.dp.toPx()),
+            style = androidx.compose.ui.graphics.drawscope.Stroke(
+                width = 2.dp.toPx(),
+                pathEffect = androidx.compose.ui.graphics.PathEffect.dashPathEffect(
+                    floatArrayOf(16f, 12f),
+                ),
+            ),
+        )
+    }
+}
+
+/** Where the camera frame lands inside the preview box, matching FILL_CENTER cropping. */
+private fun modeFrameRect(
+    size: androidx.compose.ui.geometry.Size,
+    aspect: Float,
+): androidx.compose.ui.geometry.Rect {
+    if (size.width <= 0f || size.height <= 0f || aspect <= 0f) {
+        return androidx.compose.ui.geometry.Rect.Zero
+    }
+    val viewAspect = size.width / size.height
+    return if (aspect > viewAspect) {
+        val height = size.width / aspect
+        val top = (size.height - height) / 2f
+        androidx.compose.ui.geometry.Rect(0f, top, size.width, top + height)
+    } else {
+        val width = size.height * aspect
+        val left = (size.width - width) / 2f
+        androidx.compose.ui.geometry.Rect(left, 0f, left + width, size.height)
+    }
+}
+
+@Composable
+private fun modeLabel(mode: CaptureMode): String = stringResource(
+    when (mode) {
+        CaptureMode.Document -> R.string.scanner_mode_document
+        CaptureMode.IdCard -> R.string.scanner_mode_id
+        CaptureMode.Receipt -> R.string.scanner_mode_receipt
+        CaptureMode.Whiteboard -> R.string.scanner_mode_whiteboard
+    },
+)

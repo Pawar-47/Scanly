@@ -13,6 +13,7 @@ import com.pawar47.scanly.di.AppContainer
 import com.pawar47.scanly.domain.imaging.DocumentDetector
 import com.pawar47.scanly.domain.model.DocumentSource
 import com.pawar47.scanly.domain.model.Quad
+import com.pawar47.scanly.domain.scanner.CaptureMode
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -36,6 +37,7 @@ data class ScannerUiState(
     val busy: Boolean = false,
     val error: String? = null,
     val flashAt: Long = 0L,
+    val mode: CaptureMode = CaptureMode.Document,
 )
 
 /**
@@ -111,6 +113,12 @@ class ScannerViewModel(
 
     fun setFlash(on: Boolean) = _state.update { it.copy(flashOn = on) }
 
+    /** Switches what is being scanned; the guide, the starting preset and the title follow it. */
+    fun setMode(mode: CaptureMode) {
+        if (_state.value.mode == mode) return
+        _state.update { it.copy(mode = mode) }
+    }
+
     fun onFlashFeedback() = _state.update { it.copy(flashAt = System.currentTimeMillis()) }
 
     fun onCameraError(message: String) = _state.update { it.copy(error = message) }
@@ -124,6 +132,7 @@ class ScannerViewModel(
         _state.update { it.copy(busy = true, error = null) }
 
         val captureQuad = _state.value.detection?.quad
+        val mode = _state.value.mode
         val outcome = withContext(Dispatchers.IO) {
             runCatching {
                 val documentId = _state.value.documentId ?: createSessionDocument()
@@ -132,12 +141,17 @@ class ScannerViewModel(
                 tempFile.delete()
 
                 val current = settings.settings.first()
+                val preset = if (mode == CaptureMode.Document) {
+                    current.defaultFilter
+                } else {
+                    mode.defaultPreset
+                }
                 val processed = processor.processCapture(
                     documentId = documentId,
                     originalFile = files.original,
                     processedFile = files.processed,
                     quad = captureQuad,
-                    preset = current.defaultFilter,
+                    preset = preset,
                     quality = current.jpegQuality,
                 )
                 if (processed == null) {
@@ -192,7 +206,7 @@ class ScannerViewModel(
 
     private suspend fun createSessionDocument(): Long {
         val id = documents.createDocument(
-            title = documents.suggestedTitle("Scan"),
+            title = documents.suggestedTitle(_state.value.mode.titlePrefix),
             source = DocumentSource.Scanned,
         )
         _state.update { it.copy(documentId = id) }
