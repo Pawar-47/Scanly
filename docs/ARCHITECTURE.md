@@ -16,10 +16,13 @@ com.pawar47.scanly
 │   └── ui/              composables shared across features (bitmap loading)
 ├── data/
 │   ├── db/              Room entities, DAOs, database, mappers
+│   ├── export/          JPEG/PNG/ZIP writers
+│   ├── ocr/             ML Kit recognisers + document OCR
 │   ├── pdf/             PDF writer + PDF rasteriser (platform engines)
 │   ├── prefs/           DataStore settings
 │   ├── repo/            repositories + import manager
 │   ├── scan/            capture processing pipeline
+│   ├── security/        Keystore cipher, PIN store, biometric unlock
 │   ├── storage/         on-disk document layout
 │   └── tools/           barcode reading, duplicate scanning
 ├── di/AppContainer      manual dependency container
@@ -28,8 +31,10 @@ com.pawar47.scanly
 │   ├── model/           documents, pages, edits, sort/filter logic
 │   ├── ocr/             script support and text rules (Pure Kotlin)
 │   ├── pdf/             page geometry and quality levels (Pure Kotlin)
+│   ├── scanner/         capture modes and guide geometry (Pure Kotlin)
+│   ├── security/        PIN rules and PBKDF2 derivation (Pure Kotlin)
 │   └── tools/           duplicate grouping (Pure Kotlin)
-└── feature/             home, library, tools, scanner, editor, viewer, settings
+└── feature/             home, library, tools, scanner, editor, viewer, lock, settings
 ```
 
 Dependency direction: `feature → data/domain → core`. `domain` never imports `data`, and
@@ -99,6 +104,13 @@ more go through compat paths (`enableEdgeToEdge`, `WindowCompat`, a guarded
 **Tools as pipelines.** `feature/tools` holds only entry points; the work lives in
 `data/tools` (barcode reading through ML Kit, duplicate scanning through SHA-256 of first-page
 bytes) with the pure parts in `domain/tools`, which is what is unit-tested.
+
+**Security boundary.** The app lock is the only place a credential exists: `PinPolicy` and
+`PinHasher` are pure Kotlin and unit-tested, `LockStore` writes only a derivation record, and
+`KeystoreCipher` seals it with a non-exportable Android Keystore key. `BiometricPrompt` needs a
+`FragmentActivity`, which is the only reason `MainActivity` is not a plain `ComponentActivity`.
+The gate is composed in `ScanlyRoot` before anything else, so no document title or thumbnail is
+drawn while locked.
 
 ## Threading
 

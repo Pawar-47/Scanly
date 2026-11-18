@@ -22,8 +22,10 @@ built with Kotlin and Jetpack Compose on a design system written for this app â€
   per page, becomes searchable in the library, and can be copied or shared. Urdu and Arabic are
   reported as unsupported rather than guessed at.
 - **Organise** a local library: search across names, tags and recognised text, filter,
-  sort, grid/list, multi-select with bulk favourite / move / duplicate / trash / **export PDF**,
+  sort, grid/list, multi-select with bulk favourite / move / duplicate / trash / **export**,
   folders, and duplicate-document detection by first-page bytes.
+- **Export** what you need: PDF per document, JPEG or lossless PNG pages, or one ZIP of the
+  selection â€” all staged in the export cache, never in the document directory.
 - **Tools** that do real work on device: import files, one PDF from many photos, QR and barcode
   reading from a still image, and duplicate detection with "keep the oldest, trash the rest".
 - **Read** documents in a pager with pinch zoom; rename, favourite, share pages, delete
@@ -37,8 +39,9 @@ built with Kotlin and Jetpack Compose on a design system written for this app â€
   backups are excluded, and documents live in app-private storage.
 
 See [docs/MASTER_WORK_PLAN.md](docs/MASTER_WORK_PLAN.md) for the exact status of every
-planned feature, including what is **not** built yet (PDF text layer, redaction, signatures,
-annotations, the AI assistant, app lock and localisation).
+planned feature, including what is **not** built yet (PDF text layer, redaction, annotations and
+signatures, the AI assistant, encryption at rest) and what is only partial (Arabic and Urdu
+translations, instrumented tests).
 
 ## Install
 
