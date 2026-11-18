@@ -17,7 +17,7 @@
     <string name="home_scan_headline">Scan a document</string>
     <string name="home_scan_subtitle">Auto edge detection, instant cleanup</string>
     <string name="home_import">Import</string>
-    <string name="home_import_subtitle">Images from this device</string>
+    <string name="home_import_subtitle">Photos and PDF files from this device</string>
     <string name="home_importing">Importing…</string>
     <string name="home_import_failed">Import failed: %1$s</string>
     <string name="home_recent">Recent</string>
@@ -160,8 +160,7 @@
     <string name="count_documents">%1$d documents</string>
     <string name="count_documents_one">1 document</string>
 
-    <!-- PDF -->
-    <string name="settings_pdf">PDF</string>
+    <!-- PDF export and import -->
     <string name="settings_pdf_page_size">Page size</string>
     <string name="settings_pdf_quality">Compression</string>
     <string name="settings_pdf_quality_body">Higher quality keeps more detail and makes a larger file. Pages are rebuilt on this device at the level you choose — nothing is uploaded.</string>

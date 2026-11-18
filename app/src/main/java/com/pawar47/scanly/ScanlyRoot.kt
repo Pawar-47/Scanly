@@ -73,7 +73,7 @@ fun ScanlyRoot(
 
         LaunchedEffect(sharedImage) {
             val uri = sharedImage ?: return@LaunchedEffect
-            val outcome = container.imports.importImages(listOf(uri), titlePrefix = "Shared")
+            val outcome = container.imports.importSelection(listOf(uri), titlePrefix = "Shared")
             if (outcome is ImportManager.Outcome.Imported) {
                 navigator.switchTo(Dest.Library)
             }

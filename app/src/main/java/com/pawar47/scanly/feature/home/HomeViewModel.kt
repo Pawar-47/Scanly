@@ -67,7 +67,7 @@ class HomeViewModel(
         viewModelScope.launch {
             importing.value = true
             message.value = null
-            when (val outcome = imports.importImages(uris)) {
+            when (val outcome = imports.importSelection(uris)) {
                 is ImportManager.Outcome.Imported -> Unit
                 is ImportManager.Outcome.Failed -> message.value = outcome.reason
             }

@@ -141,7 +141,7 @@ fun HomeScreen(
         Spacer(Modifier.height(spacing.md))
 
         SCard(
-            onClick = { importLauncher.launch(arrayOf("image/*")) },
+            onClick = { importLauncher.launch(arrayOf("image/*", "application/pdf")) },
             contentPadding = PaddingValues(spacing.lg),
             modifier = Modifier.fillMaxWidth(),
         ) {
@@ -212,7 +212,7 @@ fun HomeScreen(
                 actionLabel = stringResource(R.string.home_scan_headline),
                 onAction = onScan,
                 secondaryActionLabel = stringResource(R.string.home_import),
-                onSecondaryAction = { importLauncher.launch(arrayOf("image/*")) },
+                onSecondaryAction = { importLauncher.launch(arrayOf("image/*", "application/pdf")) },
             )
         } else {
             state.recent.chunked(2).forEach { row ->

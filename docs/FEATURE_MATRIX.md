@@ -68,9 +68,9 @@ from CamScanner, iScanner or Adobe Scan are used.
 | Capability | Status | Notes |
 |---|---|---|
 | Import images via system picker | Implemented | `ImportManager`, multi-select becomes one document |
-| Receive shared images | Implemented | `ACTION_SEND` filter + `MainActivity` |
+| Receive shared images | Implemented | `ACTION_SEND` filter for images and PDFs + `MainActivity` |
 | Share page images | Implemented | `ShareManager` via FileProvider |
-| Import PDF | Not started | Needs `PdfRenderer`-based import; next milestone |
+| Import PDF | Implemented | `data/pdf/PdfRasterizer.kt` — pages rendered on device with `PdfRenderer` and stored as images, so an imported PDF can be viewed, edited and re-exported |
 | Export PDF | Implemented | `data/pdf/PdfExporter.kt` — A4/Letter/Fit-to-page, margins, three compression levels, measured size, share sheet |
 | Export JPEG/PNG/ZIP, export text | Not started | — |
 | Google Drive / Dropbox / OneDrive | Not started | Not claimed anywhere in the UI |
@@ -82,7 +82,7 @@ from CamScanner, iScanner or Adobe Scan are used.
 | Images → PDF, multi-page | Implemented | Platform `PdfDocument`; write-to-scratch then move |
 | Page size, orientation, margins | Implemented | `PdfLayout.geometry`, unit-tested; orientation follows the capture |
 | Compression levels with reported size | Implemented | High / Balanced / Small map to render dimension + JPEG quality; size is reported after writing |
-| PDF viewing | Not started | The document viewer still shows page images, not PDF files |
+| PDF viewing | Implemented for imported PDFs | An imported PDF is rasterised into pages and read in the page viewer; there is no PDF-file viewer for files outside the library |
 | Merge, split, extract, insert, rotate pages | Not started | Needs a PDF reading path first |
 | Annotations, text, shapes, signatures | Not started | — |
 | Real redaction | Not started | Planned with PDFBox; a drawn rectangle will never be called redaction here |

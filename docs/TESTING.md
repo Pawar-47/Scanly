@@ -74,6 +74,8 @@ Run before every release and record the result in `CHANGELOG.md`.
 17. Export a PDF at each page size and compression level; confirm the file opens in another
     reader with the expected page count, orientation and readable text, and that the reported
     size matches the shared file.
+18. Import a PDF from the picker and share a PDF into the app from another app; confirm the page
+    count matches, the orientation is right and the pages open in the viewer.
 
 ## Performance targets (not yet measured)
 

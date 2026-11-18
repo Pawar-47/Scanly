@@ -3,6 +3,7 @@ package com.pawar47.scanly.data.repo
 import android.content.Context
 import android.net.Uri
 import com.pawar47.scanly.core.imaging.BitmapIo
+import com.pawar47.scanly.data.pdf.PdfRasterizer
 import com.pawar47.scanly.data.prefs.SettingsRepository
 import com.pawar47.scanly.data.storage.DocumentStorage
 import com.pawar47.scanly.domain.model.DocumentSource
@@ -13,21 +14,96 @@ import kotlinx.coroutines.withContext
 import java.io.File
 
 /**
- * Brings images from the system picker (or a share intent) into the library.
+ * Brings images and PDFs from the system picker (or a share intent) into the library.
  *
  * Several selected images become one multi-page document, which is what users expect when
- * they pick a batch of photos of the same paperwork.
+ * they pick a batch of photos of the same paperwork. Each PDF becomes its own document, because
+ * two PDFs are almost never pages of one another.
  */
 class ImportManager(
     private val context: Context,
     private val documents: DocumentRepository,
     private val storage: DocumentStorage,
     private val settings: SettingsRepository,
+    private val pdfs: PdfRasterizer,
 ) {
 
     sealed interface Outcome {
         data class Imported(val documentId: Long, val pageCount: Int) : Outcome
         data class Failed(val reason: String) : Outcome
+    }
+
+    /**
+     * Imports a picker result that may mix images and PDFs.
+     *
+     * Images are grouped into one document; every PDF gets its own. Returns the first document
+     * that was created so the caller can open something useful.
+     */
+    suspend fun importSelection(uris: List<Uri>, titlePrefix: String = "Imported"): Outcome =
+        withContext(Dispatchers.IO) {
+            if (uris.isEmpty()) return@withContext Outcome.Failed("No files were selected.")
+
+            val imageUris = mutableListOf<Uri>()
+            val pdfUris = mutableListOf<Uri>()
+            uris.forEach { uri -> if (isPdf(uri)) pdfUris += uri else imageUris += uri }
+
+            var firstDocument: Long? = null
+            var totalPages = 0
+            var failure: String? = null
+
+            if (imageUris.isNotEmpty()) {
+                when (val outcome = importImages(imageUris, titlePrefix)) {
+                    is Outcome.Imported -> {
+                        if (firstDocument == null) firstDocument = outcome.documentId
+                        totalPages += outcome.pageCount
+                    }
+                    is Outcome.Failed -> failure = outcome.reason
+                }
+            }
+
+            pdfUris.forEach { uri ->
+                when (val outcome = importPdf(uri, titlePrefix)) {
+                    is Outcome.Imported -> {
+                        if (firstDocument == null) firstDocument = outcome.documentId
+                        totalPages += outcome.pageCount
+                    }
+                    is Outcome.Failed -> failure = outcome.reason
+                }
+            }
+
+            val created = firstDocument
+                ?: return@withContext Outcome.Failed(failure ?: "No readable files were found.")
+            Outcome.Imported(documentId = created, pageCount = totalPages)
+        }
+
+    /** Rasterises a PDF into pages and stores it as one document. */
+    suspend fun importPdf(uri: Uri, titlePrefix: String = "Imported"): Outcome =
+        withContext(Dispatchers.IO) {
+            val quality = settings.settings.first().jpegQuality
+            val documentId = documents.createDocument(
+                title = documents.suggestedTitle(titlePrefix),
+                source = DocumentSource.Imported,
+            )
+
+            when (val rasterised = pdfs.rasterise(uri, documentId, quality = quality)) {
+                is PdfRasterizer.Outcome.Rasterised -> {
+                    documents.appendPages(documentId, rasterised.pages)
+                    rasterised.firstPage?.let { file ->
+                        documents.setThumbnail(documentId, storage.writeThumbnail(documentId, file))
+                    }
+                    Outcome.Imported(documentId = documentId, pageCount = rasterised.pages.size)
+                }
+                PdfRasterizer.Outcome.Failed -> {
+                    documents.deleteForever(documentId)
+                    Outcome.Failed("That PDF could not be opened.")
+                }
+            }
+        }
+
+    private fun isPdf(uri: Uri): Boolean {
+        val type = runCatching { context.contentResolver.getType(uri) }.getOrNull()
+        if (type != null) return type == "application/pdf" || type == "application/x-pdf"
+        return uri.toString().lowercase().endsWith(".pdf")
     }
 
     suspend fun importImages(uris: List<Uri>, titlePrefix: String = "Imported"): Outcome =

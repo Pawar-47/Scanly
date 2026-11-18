@@ -14,6 +14,9 @@ Engineering milestone. Not a store release.
   the sheet orientation following the capture, centred margins, high/balanced/small compression,
   scratch-file write then move, recorded `pdfPath`, share sheet on success, non-blocking failure
   notice.
+- **PDF import** (`data/pdf/PdfRasterizer`): a picked or shared PDF is rendered page by page with
+  the platform `PdfRenderer` and stored as a normal document, so it can be viewed, cropped,
+  enhanced and exported again. The picker and the `ACTION_SEND` filter now accept PDFs.
 - **PDF settings** in Settings: default page size and compression.
 - **Tests**: `ImageOpsRotateTest` (non-square ARGB rotation) and `PdfLayoutTest` (page geometry and
   compression levels).

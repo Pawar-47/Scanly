@@ -4,6 +4,7 @@ import android.content.Context
 import com.pawar47.scanly.core.share.ShareManager
 import com.pawar47.scanly.data.db.ScanlyDatabase
 import com.pawar47.scanly.data.pdf.PdfExporter
+import com.pawar47.scanly.data.pdf.PdfRasterizer
 import com.pawar47.scanly.data.prefs.SettingsRepository
 import com.pawar47.scanly.data.repo.DocumentRepository
 import com.pawar47.scanly.data.repo.FolderRepository
@@ -50,12 +51,15 @@ class AppContainer(context: Context) {
 
     val pdfExporter: PdfExporter by lazy { PdfExporter(storage) }
 
+    val pdfRasterizer: PdfRasterizer by lazy { PdfRasterizer(appContext, storage) }
+
     val imports: ImportManager by lazy {
         ImportManager(
             context = appContext,
             documents = documents,
             storage = storage,
             settings = settings,
+            pdfs = pdfRasterizer,
         )
     }
 

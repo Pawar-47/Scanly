@@ -80,6 +80,11 @@ undo/redo) — it is the gate for every remaining image task — then the PDF en
   quality, write-to-scratch-then-move so an interrupted export never leaves a truncated file, the
   resulting path recorded on the document, the share sheet offered on success and a non-blocking
   failure notice.
+- **PDF import** (`data/pdf/PdfRasterizer`): a picked or shared PDF is copied to the cache, opened
+  with the platform `PdfRenderer`, rendered page by page to JPEGs inside the document directory
+  and stored as a normal document, so it can be viewed, cropped, enhanced and exported again. The
+  picker and the `ACTION_SEND` filter accept `application/pdf` alongside images; a selection that
+  mixes images and PDFs imports the images as one document and each PDF as its own.
 - **PDF settings**: page size and compression in Settings; `PdfPageSize` and `PdfQuality` moved
   to `domain/pdf` so layout logic does not depend on the data layer.
 - **CI fix**: `CameraSession` no longer touches the experimental `ImageProxy.image` accessor
@@ -87,10 +92,12 @@ undo/redo) — it is the gate for every remaining image task — then the PDF en
 
 **Files changed:** `feature/editor/*`, `data/scan/ScanProcessor.kt`, `core/imaging/ImageOps.kt`,
 `data/storage/DocumentStorage.kt`, `core/navigation/Navigator.kt`, `ScanlyRoot.kt`,
-`domain/pdf/PdfLayout.kt`, `data/pdf/PdfExporter.kt`, `core/share/ShareManager.kt`,
-`feature/viewer/*`, `feature/settings/*`, `data/prefs/SettingsRepository.kt`, `di/AppContainer.kt`,
-`feature/scanner/CameraSession.kt`, `res/values/strings.xml`,
-`app/src/test/.../ImageOpsRotateTest.kt`, `app/src/test/.../PdfLayoutTest.kt`.
+`domain/pdf/PdfLayout.kt`, `data/pdf/PdfExporter.kt`, `data/pdf/PdfRasterizer.kt`,
+`data/repo/ImportManager.kt`, `core/share/ShareManager.kt`,
+`feature/viewer/*`, `feature/settings/*`, `feature/home/*`, `data/prefs/SettingsRepository.kt`,
+`di/AppContainer.kt`, `feature/scanner/CameraSession.kt`, `AndroidManifest.xml`,
+`res/values/strings.xml`, `app/src/test/.../ImageOpsRotateTest.kt`,
+`app/src/test/.../PdfLayoutTest.kt`.
 
 **Tests executed:** `:app:testDebugUnitTest` (now 7 classes, including the new
 `ImageOpsRotateTest` and `PdfLayoutTest`), plus the full CI job.
@@ -100,15 +107,19 @@ undo/redo) — it is the gate for every remaining image task — then the PDF en
 **Known defects / gaps**
 
 - The crop canvas does not zoom or pan yet; on a small phone a tightly cropped corner is fiddly.
-- PDF support is creation only: no PDF viewer, no page operations on an imported PDF, no text
-  layer, no redaction, no annotations or signatures.
+- PDF import rasterises pages, so an imported PDF loses its text layer, vector fidelity and any
+  forms; the app does not keep the original file. There is no PDF-file viewer for files outside
+  the library, no page operations on a PDF as a PDF, no text layer and no redaction.
+- Imported PDF pages are rendered at 2200 px on the long edge and stored as JPEGs, so a very
+  large PDF takes time and disk space; import runs without progress feedback beyond the Home
+  spinner.
 - `pdfPath` is not invalidated when pages change after an export, so a stale PDF can be shared
   until the document is exported again.
 - Book-curvature correction, object removal and duplicate detection remain unimplemented.
 
-**Next implementation task:** PDF reading (`android.graphics.pdf.PdfRenderer`) so imported PDFs
-can be viewed, rasterised into pages and edited — it unlocks the PDF viewer, PDF import and the
-page operations; OCR follows.
+**Next implementation task:** OCR (ML Kit is already on the classpath) — page text extraction,
+search over recognised text and an honest report of which scripts actually work, with Urdu and
+Arabic evaluated separately. It is the last P0 item before the specialised tools.
 
 ## Work items
 
@@ -136,7 +147,7 @@ page operations; OCR follows.
 | 20 | Settings screen | P1 | Implemented | `feature/settings` | Theme, scan defaults, storage, licences | Manual |
 | 21 | On-screen editor (crop, filters, compare, undo/redo) | P0 | Implemented | `feature/editor` | Drag corner handles, live filter preview, undo/redo, extreme points guarded to the frame, back asks before losing changes | Unit + instrumented |
 | 22 | PDF creation (images → PDF) | P0 | Implemented | `domain/pdf`, `data/pdf` | Page size, margins, compression levels, measured size | Unit |
-| 23 | PDF viewer | P0 | **Planned** | `feature/pdfviewer` | Page navigation, zoom, search, text selection where possible | Instrumented |
+| 23 | PDF viewer | P0 | In progress | `feature/viewer`, `data/pdf/PdfRasterizer.kt` | Imported PDFs are rasterised and read in the page viewer; a PDF-file viewer for files outside the library is not built | Instrumented |
 | 24 | PDF editing (reorder/rotate/delete/extract/insert/merge/split) | P0 | **Planned** | `domain/pdf` | Each page operation unit-tested on sample PDFs | Unit |
 | 25 | PDF compression with quality levels | P1 | **Planned** | `domain/pdf` | Reports before/after size, never below readable quality | Unit |
 | 26 | Annotations, signatures | P1 | **Planned** | `domain/pdf`, `feature/signature` | Drawn/typed signatures, placement, saved library | Instrumented |
@@ -152,6 +163,7 @@ page operations; OCR follows.
 | 36 | Accessibility audit | P1 | **In progress** | all features | TalkBack labels, 48 dp targets, dynamic type, contrast audit | Manual |
 | 37 | Instrumented UI test suite | P1 | **Not started** | `app/src/androidTest` | Navigation, empty states, RTL, dark mode | CI emulator |
 | 38 | Detection accuracy benchmark | P2 | **Not started** | `docs/TESTING.md` | Precision/recall on a labelled set, reported honestly | Manual |
+| 39 | PDF import (rasterise a PDF into pages) | P0 | Implemented | `data/pdf/PdfRasterizer.kt` | Picker and share intent accept PDFs; page count and orientation correct; an unreadable PDF reports a failure, not a crash | Manual |
 
 ## Risks and blockers
 
