@@ -6,6 +6,7 @@ import com.pawar47.scanly.core.imaging.BitmapIo
 import com.pawar47.scanly.core.imaging.Bitmaps
 import com.pawar47.scanly.core.imaging.ImageOps
 import com.pawar47.scanly.data.storage.DocumentStorage
+import com.pawar47.scanly.domain.imaging.AnnotationStamp
 import com.pawar47.scanly.domain.imaging.Enhancer
 import com.pawar47.scanly.domain.imaging.PerspectiveTransform
 import com.pawar47.scanly.domain.imaging.SignatureStamp
@@ -15,6 +16,7 @@ import com.pawar47.scanly.domain.model.NewPage
 import com.pawar47.scanly.domain.model.PageEdits
 import com.pawar47.scanly.domain.model.Quad
 import com.pawar47.scanly.domain.model.SignaturePlacement
+import com.pawar47.scanly.domain.model.TextNote
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -182,7 +184,50 @@ class ScanProcessor(private val storage: DocumentStorage) {
             pixels = stampSignatures(pixels, width, height, edits.signatures, signatureFiles)
         }
 
+        if (edits.highlights.isNotEmpty()) {
+            pixels = AnnotationStamp.applyHighlights(pixels, width, height, edits.highlights)
+        }
+
+        if (edits.ink.isNotEmpty()) {
+            pixels = AnnotationStamp.applyInk(pixels, width, height, edits.ink)
+        }
+
+        if (edits.notes.isNotEmpty()) {
+            pixels = stampNotes(pixels, width, height, edits.notes)
+        }
+
         return Pixels(pixels, width, height)
+    }
+
+    /**
+     * Draws text notes with the platform's text rasteriser, sized relative to the page so a
+     * note keeps its proportions whether the page is 1200 px or 2400 px wide.
+     */
+    private fun stampNotes(
+        pixels: IntArray,
+        width: Int,
+        height: Int,
+        notes: List<TextNote>,
+    ): IntArray {
+        if (width <= 0 || height <= 0) return pixels
+        if (pixels.size < width * height) return pixels
+
+        val source = Bitmap.createBitmap(pixels, width, height, Bitmap.Config.ARGB_8888)
+        val mutable = source.copy(Bitmap.Config.ARGB_8888, true) ?: return pixels
+        val canvas = android.graphics.Canvas(mutable)
+        val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+            color = android.graphics.Color.BLACK
+        }
+        notes.forEach { note ->
+            val clamped = note.clamped()
+            paint.textSize = (clamped.size * height).coerceAtLeast(8f)
+            canvas.drawText(clamped.text, clamped.left * width, clamped.top * height, paint)
+        }
+        val out = IntArray(width * height)
+        mutable.getPixels(out, 0, width, 0, 0, width, height)
+        mutable.recycle()
+        source.recycle()
+        return out
     }
 
     /**

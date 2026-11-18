@@ -163,6 +163,16 @@
     <string name="editor_delete_page">Delete page</string>
     <string name="editor_sign">Sign</string>
 
+    <!-- Annotations -->
+    <string name="editor_annotate">Mark</string>
+    <string name="annotate_highlight">Highlight</string>
+    <string name="annotate_pen">Pen</string>
+    <string name="annotate_text">Text</string>
+    <string name="annotate_add_note">Add a note</string>
+    <string name="annotate_note_hint">Note text</string>
+    <string name="annotate_remove">Remove last mark</string>
+    <string name="annotate_hint">Drag to highlight or draw · marks are baked in when you save, and the original stays untouched</string>
+
     <!-- Signatures -->
     <string name="signature_title">Signature</string>
     <string name="signature_pad_hint">Draw with your finger</string>

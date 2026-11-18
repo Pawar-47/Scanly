@@ -6,6 +6,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -23,6 +24,7 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
@@ -72,15 +74,21 @@ import com.pawar47.scanly.core.ui.FileImage
 import com.pawar47.scanly.core.ui.rememberFileBitmap
 import com.pawar47.scanly.di.AppContainer
 import com.pawar47.scanly.domain.model.FilterPreset
+import com.pawar47.scanly.domain.model.Highlight
+import com.pawar47.scanly.domain.model.InkStroke
 import com.pawar47.scanly.domain.model.PointF2
 import com.pawar47.scanly.domain.model.Quad
 import com.pawar47.scanly.domain.model.SignaturePlacement
+import com.pawar47.scanly.domain.model.TextNote
 import com.pawar47.scanly.feature.signature.SignaturePadScreen
 import kotlinx.coroutines.launch
 import kotlin.math.hypot
 import kotlin.math.roundToInt
 
-private enum class EditorMode { Crop, Enhance, Sign }
+private enum class EditorMode { Crop, Enhance, Sign, Annotate }
+
+/** What a drag on the annotate surface produces. */
+private enum class AnnotationTool { Highlight, Pen, Text }
 
 /**
  * The document editor.
@@ -111,6 +119,8 @@ fun EditorScreen(
     var confirmDeletePage by remember { mutableStateOf(false) }
     var showSignatures by remember { mutableStateOf(false) }
     var showPad by remember { mutableStateOf(false) }
+    var annotationTool by remember { mutableStateOf(AnnotationTool.Highlight) }
+    var showTextNote by remember { mutableStateOf(false) }
 
     if (showPad) {
         SignaturePadScreen(
@@ -250,6 +260,16 @@ fun EditorScreen(
                     onCommit = viewModel::onCropCommit,
                     modifier = Modifier.fillMaxSize(),
                 )
+                mode == EditorMode.Annotate -> AnnotateSurface(
+                    previewPath = state.previewPath,
+                    highlights = state.draft.highlights,
+                    ink = state.draft.ink,
+                    notes = state.draft.notes,
+                    tool = annotationTool,
+                    onHighlight = viewModel::addHighlight,
+                    onInk = viewModel::addInkStroke,
+                    modifier = Modifier.fillMaxSize(),
+                )
                 mode == EditorMode.Sign -> SignatureSurface(
                     previewPath = state.previewPath,
                     placement = state.placedSignature,
@@ -287,6 +307,7 @@ fun EditorScreen(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
+                .horizontalScroll(rememberScrollState())
                 .padding(horizontal = spacing.page, vertical = spacing.sm),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(spacing.sm),
@@ -302,11 +323,15 @@ fun EditorScreen(
                 onClick = { mode = EditorMode.Enhance },
             )
             SPill(
+                text = stringResource(R.string.editor_annotate),
+                selected = mode == EditorMode.Annotate,
+                onClick = { mode = EditorMode.Annotate },
+            )
+            SPill(
                 text = stringResource(R.string.editor_sign),
                 selected = mode == EditorMode.Sign,
                 onClick = { mode = EditorMode.Sign },
             )
-            Spacer(Modifier.weight(1f))
             SIconButton(
                 glyph = Glyph.Rotate,
                 contentDescription = stringResource(R.string.editor_rotate),
@@ -319,7 +344,60 @@ fun EditorScreen(
             )
         }
 
-        if (mode == EditorMode.Sign) {
+        if (mode == EditorMode.Annotate) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState())
+                    .padding(horizontal = spacing.page, vertical = spacing.sm),
+                horizontalArrangement = Arrangement.spacedBy(spacing.sm),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                SPill(
+                    text = stringResource(R.string.annotate_highlight),
+                    selected = annotationTool == AnnotationTool.Highlight,
+                    onClick = { annotationTool = AnnotationTool.Highlight },
+                )
+                SPill(
+                    text = stringResource(R.string.annotate_pen),
+                    selected = annotationTool == AnnotationTool.Pen,
+                    onClick = { annotationTool = AnnotationTool.Pen },
+                )
+                SPill(
+                    text = stringResource(R.string.annotate_text),
+                    selected = annotationTool == AnnotationTool.Text,
+                    onClick = { annotationTool = AnnotationTool.Text },
+                )
+            }
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = spacing.page),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(spacing.md),
+            ) {
+                if (annotationTool == AnnotationTool.Text) {
+                    SGhostButton(
+                        text = stringResource(R.string.annotate_add_note),
+                        onClick = { showTextNote = true },
+                        tint = colors.accent,
+                    )
+                }
+                Spacer(Modifier.weight(1f))
+                SGhostButton(
+                    text = stringResource(R.string.annotate_remove),
+                    onClick = viewModel::removeLastAnnotation,
+                    tint = colors.inkSecondary,
+                )
+            }
+            SText(
+                text = stringResource(R.string.annotate_hint),
+                style = ScanlyTheme.typography.caption,
+                color = colors.inkSecondary,
+                modifier = Modifier.padding(horizontal = spacing.page, vertical = spacing.xs),
+            )
+            Spacer(Modifier.height(spacing.sm))
+        } else if (mode == EditorMode.Sign) {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -407,6 +485,16 @@ fun EditorScreen(
         }
 
         Spacer(Modifier.navigationBarsPadding().height(spacing.sm))
+    }
+
+    if (showTextNote) {
+        SInputDialog(
+            title = stringResource(R.string.annotate_add_note),
+            confirmLabel = stringResource(R.string.action_save),
+            placeholder = stringResource(R.string.annotate_note_hint),
+            onConfirm = { text -> viewModel.addTextNote(text) },
+            onDismiss = { showTextNote = false },
+        )
     }
 
     if (showSignatures) {
@@ -869,4 +957,173 @@ private fun SignatureSurface(
             }
         }
     }
+}
+
+
+/**
+ * Annotate surface: the live preview with the page's highlights, ink and note markers on top.
+ *
+ * Highlights and ink are parameters of the page, so they are drawn from the draft rather than
+ * painted into the image; the preview updates when the page is re-rendered. A drag draws a new
+ * highlight rectangle or collects a pen stroke, and a text tool leaves the drags to the button.
+ */
+@Composable
+private fun AnnotateSurface(
+    previewPath: String?,
+    highlights: List<Highlight>,
+    ink: List<InkStroke>,
+    notes: List<TextNote>,
+    tool: AnnotationTool,
+    onHighlight: (Highlight) -> Unit,
+    onInk: (List<PointF2>) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val accent = ScanlyTheme.colors.accent
+    val bitmap = rememberFileBitmap(previewPath, 1400)
+    val aspect = bitmap?.let { it.width.toFloat() / it.height.toFloat() } ?: 0.707f
+    var boxSize by remember { mutableStateOf(IntSize.Zero) }
+    var dragStart by remember { mutableStateOf<Offset?>(null) }
+    var dragCurrent by remember { mutableStateOf<Offset?>(null) }
+    var strokePoints by remember { mutableStateOf<List<Offset>>(emptyList()) }
+
+    Box(modifier = modifier.onSizeChanged { boxSize = it }) {
+        FileImage(
+            path = previewPath,
+            contentDescription = null,
+            modifier = Modifier.fillMaxSize(),
+            maxDimension = 1400,
+            contentScale = ContentScale.Fit,
+        )
+
+        Canvas(
+            modifier = Modifier
+                .fillMaxSize()
+                .pointerInput(tool, aspect, boxSize) {
+                    if (tool == AnnotationTool.Text) return@pointerInput
+                    if (boxSize.width <= 0 || boxSize.height <= 0) return@pointerInput
+                    val fit = fitRect(
+                        Size(boxSize.width.toFloat(), boxSize.height.toFloat()),
+                        aspect,
+                    )
+                    if (fit.width <= 0f || fit.height <= 0f) return@pointerInput
+                    detectDragGestures(
+                        onDragStart = { position ->
+                            dragStart = position
+                            dragCurrent = position
+                            strokePoints = listOf(position)
+                        },
+                        onDragEnd = {
+                            val start = dragStart
+                            val end = dragCurrent
+                            dragStart = null
+                            dragCurrent = null
+                            if (start != null && end != null) {
+                                when (tool) {
+                                    AnnotationTool.Highlight -> onHighlight(rectBetween(start, end, fit))
+                                    AnnotationTool.Pen -> onInk(strokePoints.map { toNormalised(it, fit) })
+                                    AnnotationTool.Text -> Unit
+                                }
+                            }
+                            strokePoints = emptyList()
+                        },
+                        onDragCancel = {
+                            dragStart = null
+                            dragCurrent = null
+                            strokePoints = emptyList()
+                        },
+                        onDrag = { change, _ ->
+                            change.consume()
+                            dragCurrent = change.position
+                            if (tool == AnnotationTool.Pen) {
+                                strokePoints = strokePoints + change.position
+                            }
+                        },
+                    )
+                },
+        ) {
+            val fit = fitRect(size, aspect)
+            if (fit.width <= 0f || fit.height <= 0f) return@Canvas
+
+            highlights.forEach { highlight ->
+                drawRect(
+                    color = Color(0x6600A0C0),
+                    topLeft = Offset(
+                        fit.left + highlight.left * fit.width,
+                        fit.top + highlight.top * fit.height,
+                    ),
+                    size = Size(highlight.width * fit.width, highlight.height * fit.height),
+                )
+            }
+            ink.forEach { stroke ->
+                if (stroke.points.size < 2) return@forEach
+                val path = Path().apply {
+                    moveTo(
+                        fit.left + stroke.points.first().x * fit.width,
+                        fit.top + stroke.points.first().y * fit.height,
+                    )
+                    stroke.points.drop(1).forEach { point ->
+                        lineTo(fit.left + point.x * fit.width, fit.top + point.y * fit.height)
+                    }
+                }
+                drawPath(
+                    path = path,
+                    color = accent,
+                    style = Stroke(width = 3.dp.toPx(), cap = StrokeCap.Round),
+                )
+            }
+            notes.forEach { note ->
+                drawCircle(
+                    color = accent,
+                    radius = 6.dp.toPx(),
+                    center = Offset(
+                        fit.left + note.left * fit.width,
+                        fit.top + note.top * fit.height,
+                    ),
+                )
+            }
+
+            val start = dragStart
+            val current = dragCurrent
+            if (start != null && current != null && tool == AnnotationTool.Highlight) {
+                drawRect(
+                    color = Color(0xAA00A0C0),
+                    topLeft = Offset(minOf(start.x, current.x), minOf(start.y, current.y)),
+                    size = Size(
+                        kotlin.math.abs(current.x - start.x),
+                        kotlin.math.abs(current.y - start.y),
+                    ),
+                    style = Stroke(width = 2.dp.toPx()),
+                )
+            }
+            if (tool == AnnotationTool.Pen && strokePoints.size > 1) {
+                val path = Path().apply {
+                    moveTo(strokePoints.first().x, strokePoints.first().y)
+                    strokePoints.drop(1).forEach { point -> lineTo(point.x, point.y) }
+                }
+                drawPath(
+                    path = path,
+                    color = accent,
+                    style = Stroke(width = 3.dp.toPx(), cap = StrokeCap.Round),
+                )
+            }
+        }
+    }
+}
+
+private fun toNormalised(position: Offset, fit: Rect): PointF2 = PointF2(
+    ((position.x - fit.left) / fit.width).coerceIn(0f, 1f),
+    ((position.y - fit.top) / fit.height).coerceIn(0f, 1f),
+)
+
+private fun rectBetween(start: Offset, end: Offset, fit: Rect): Highlight {
+    val first = toNormalised(start, fit)
+    val second = toNormalised(end, fit)
+    val left = minOf(first.x, second.x)
+    val top = minOf(first.y, second.y)
+    return Highlight(
+        left = left,
+        top = top,
+        width = maxOf(first.x, second.x) - left,
+        height = maxOf(first.y, second.y) - top,
+    )
 }

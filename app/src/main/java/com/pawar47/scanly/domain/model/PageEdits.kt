@@ -92,11 +92,69 @@ data class SignaturePlacement(
 }
 
 /**
+ * A translucent highlight over part of a page, in normalised page coordinates.
+ *
+ * A parameter like the crop, so it is undoable and re-applied from the original on every save.
+ */
+data class Highlight(
+    val left: Float,
+    val top: Float,
+    val width: Float,
+    val height: Float,
+) {
+    fun clamped(): Highlight {
+        val safeWidth = width.coerceIn(MIN_SIZE, 1f)
+        val safeHeight = height.coerceIn(MIN_SIZE, 1f)
+        return Highlight(
+            left = left.coerceIn(0f, 1f - safeWidth),
+            top = top.coerceIn(0f, 1f - safeHeight),
+            width = safeWidth,
+            height = safeHeight,
+        )
+    }
+
+    companion object {
+        const val MIN_SIZE = 0.01f
+    }
+}
+
+/** A pen stroke drawn on a page, as normalised points with a relative stroke width. */
+data class InkStroke(
+    val points: List<PointF2>,
+    val width: Float = 0.004f,
+) {
+    fun clamped(): InkStroke = InkStroke(
+        points = points.map { it.clamped() },
+        width = width.coerceIn(0.001f, 0.05f),
+    )
+}
+
+/** A short text note placed on a page, with its position and relative text size. */
+data class TextNote(
+    val text: String,
+    val left: Float,
+    val top: Float,
+    val size: Float = 0.04f,
+) {
+    fun clamped(): TextNote = TextNote(
+        text = text,
+        left = left.coerceIn(0f, 1f),
+        top = top.coerceIn(0f, 1f),
+        size = size.coerceIn(MIN_SIZE, MAX_SIZE),
+    )
+
+    companion object {
+        const val MIN_SIZE = 0.015f
+        const val MAX_SIZE = 0.2f
+    }
+}
+
+/**
  * Everything needed to rebuild a page from its original capture.
  *
  * The pipeline is always: original -> crop/perspective -> rotation -> preset -> adjustments ->
- * signature placements. Because these are parameters rather than pixels, undo/redo, re-editing
- * and "compare with original" all work without ever touching the source file.
+ * signatures -> highlights -> ink -> text notes. Because these are parameters rather than pixels,
+ * undo/redo, re-editing and "compare with original" all work without ever touching the source.
  */
 data class PageEdits(
     val rotationDegrees: Int = 0,
@@ -105,12 +163,16 @@ data class PageEdits(
     val filter: FilterPreset = FilterPreset.Original,
     val adjustments: Adjustments = Adjustments(),
     val signatures: List<SignaturePlacement> = emptyList(),
+    val highlights: List<Highlight> = emptyList(),
+    val ink: List<InkStroke> = emptyList(),
+    val notes: List<TextNote> = emptyList(),
 ) {
     val hasCrop: Boolean get() = !crop.isFullFrame
 
     val isNeutral: Boolean
         get() = rotationDegrees % 360 == 0 && !hasCrop && filter == FilterPreset.Original &&
-            adjustments.isNeutral && signatures.isEmpty()
+            adjustments.isNeutral && signatures.isEmpty() && highlights.isEmpty() &&
+            ink.isEmpty() && notes.isEmpty()
 
     fun rotatedBy(delta: Int): PageEdits = copy(rotationDegrees = ((rotationDegrees + delta) % 360 + 360) % 360)
 
@@ -153,6 +215,9 @@ object PageEditsCodec {
             "crop=$cropValue",
             "adj=$adjustments",
             "sig=${encodeSignatures(edits.signatures)}",
+            "hl=${encodeHighlights(edits.highlights)}",
+            "ink=${encodeInk(edits.ink)}",
+            "note=${encodeNotes(edits.notes)}",
         ).joinToString("|")
     }
 
@@ -176,7 +241,105 @@ object PageEditsCodec {
             filter = filter,
             adjustments = adjustments,
             signatures = values["sig"]?.let(::decodeSignatures) ?: emptyList(),
+            highlights = values["hl"]?.let(::decodeHighlights) ?: emptyList(),
+            ink = values["ink"]?.let(::decodeInk) ?: emptyList(),
+            notes = values["note"]?.let(::decodeNotes) ?: emptyList(),
         )
+    }
+
+    private fun encodeHighlights(highlights: List<Highlight>): String =
+        highlights.joinToString(";") { highlight ->
+            "${highlight.left.round()},${highlight.top.round()}," +
+                "${highlight.width.round()},${highlight.height.round()}"
+        }
+
+    private fun decodeHighlights(value: String): List<Highlight> {
+        if (value.isBlank()) return emptyList()
+        return value.split(";").mapNotNull { entry ->
+            val parts = entry.split(",")
+            if (parts.size != 4) return@mapNotNull null
+            val left = parts[0].toFloatOrNull() ?: return@mapNotNull null
+            val top = parts[1].toFloatOrNull() ?: return@mapNotNull null
+            val width = parts[2].toFloatOrNull() ?: return@mapNotNull null
+            val height = parts[3].toFloatOrNull() ?: return@mapNotNull null
+            Highlight(left, top, width, height).clamped()
+        }
+    }
+
+    private fun encodeInk(strokes: List<InkStroke>): String =
+        strokes.joinToString(";") { stroke ->
+            stroke.points.joinToString(",") { point -> "${point.x.round()}:${point.y.round()}" }
+        }
+
+    private fun decodeInk(value: String): List<InkStroke> {
+        if (value.isBlank()) return emptyList()
+        return value.split(";").mapNotNull { entry ->
+            val points = entry.split(",").mapNotNull { pair ->
+                val xy = pair.split(":")
+                if (xy.size != 2) return@mapNotNull null
+                val x = xy[0].toFloatOrNull() ?: return@mapNotNull null
+                val y = xy[1].toFloatOrNull() ?: return@mapNotNull null
+                PointF2(x, y).clamped()
+            }
+            if (points.size < 2) return@mapNotNull null
+            InkStroke(points).clamped()
+        }
+    }
+
+    private fun encodeNotes(notes: List<TextNote>): String =
+        notes.joinToString(";") { note ->
+            "${encodeText(note.text)}:${note.left.round()},${note.top.round()}," +
+                "${note.size.round()}"
+        }
+
+    private fun decodeNotes(value: String): List<TextNote> {
+        if (value.isBlank()) return emptyList()
+        return value.split(";").mapNotNull { entry ->
+            val separator = entry.indexOf(':')
+            if (separator <= 0) return@mapNotNull null
+            val text = decodeText(entry.substring(0, separator))
+            if (text.isBlank()) return@mapNotNull null
+            val parts = entry.substring(separator + 1).split(",")
+            if (parts.size != 3) return@mapNotNull null
+            val left = parts[0].toFloatOrNull() ?: return@mapNotNull null
+            val top = parts[1].toFloatOrNull() ?: return@mapNotNull null
+            val size = parts[2].toFloatOrNull() ?: return@mapNotNull null
+            TextNote(text, left, top, size).clamped()
+        }
+    }
+
+    /** Percent-encodes the characters that the codec's separators would otherwise eat. */
+    private fun encodeText(text: String): String {
+        val builder = StringBuilder(text.length)
+        text.forEach { char ->
+            when (char) {
+                '%', '|', ';', ':', ',' -> builder.append('%')
+                    .append(char.code.toString(16).padStart(2, '0'))
+                '\n' -> builder.append("%0a")
+                '\r' -> Unit
+                else -> builder.append(char)
+            }
+        }
+        return builder.toString()
+    }
+
+    private fun decodeText(value: String): String {
+        val builder = StringBuilder(value.length)
+        var index = 0
+        while (index < value.length) {
+            val char = value[index]
+            if (char == '%' && index + 2 < value.length) {
+                val code = value.substring(index + 1, index + 3).toIntOrNull(16)
+                if (code != null) {
+                    builder.append(code.toChar())
+                    index += 3
+                    continue
+                }
+            }
+            builder.append(char)
+            index++
+        }
+        return builder.toString()
     }
 
     private fun encodeSignatures(placements: List<SignaturePlacement>): String =

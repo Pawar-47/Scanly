@@ -14,10 +14,14 @@ import com.pawar47.scanly.di.AppContainer
 import com.pawar47.scanly.domain.model.Document
 import com.pawar47.scanly.domain.model.DocumentPage
 import com.pawar47.scanly.domain.model.FilterPreset
+import com.pawar47.scanly.domain.model.Highlight
+import com.pawar47.scanly.domain.model.InkStroke
 import com.pawar47.scanly.domain.model.PageEdits
+import com.pawar47.scanly.domain.model.PointF2
 import com.pawar47.scanly.domain.model.Quad
 import com.pawar47.scanly.domain.model.Signature
 import com.pawar47.scanly.domain.model.SignaturePlacement
+import com.pawar47.scanly.domain.model.TextNote
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -192,6 +196,38 @@ class EditorViewModel(
             val list = withContext(Dispatchers.IO) { signatories.signatures() }
             _state.update { it.copy(signatures = list) }
         }
+    }
+
+    /** Adds a text note near the top-left, where it can then be read in the preview. */
+    fun addTextNote(text: String) {
+        val trimmed = text.trim()
+        if (trimmed.isEmpty()) return
+        val note = TextNote(trimmed, left = 0.1f, top = 0.12f).clamped()
+        commit(_state.value.draft.copy(notes = _state.value.draft.notes + note))
+    }
+
+    fun addHighlight(highlight: Highlight) {
+        val clamped = highlight.clamped()
+        if (clamped.width < Highlight.MIN_SIZE || clamped.height < Highlight.MIN_SIZE) return
+        commit(_state.value.draft.copy(highlights = _state.value.draft.highlights + clamped))
+    }
+
+    fun addInkStroke(points: List<PointF2>) {
+        if (points.size < 2) return
+        val stroke = InkStroke(points).clamped()
+        commit(_state.value.draft.copy(ink = _state.value.draft.ink + stroke))
+    }
+
+    /** Removes the most recent mark: a note first, then ink, then a highlight. */
+    fun removeLastAnnotation() {
+        val draft = _state.value.draft
+        val next = when {
+            draft.notes.isNotEmpty() -> draft.copy(notes = draft.notes.dropLast(1))
+            draft.ink.isNotEmpty() -> draft.copy(ink = draft.ink.dropLast(1))
+            draft.highlights.isNotEmpty() -> draft.copy(highlights = draft.highlights.dropLast(1))
+            else -> return
+        }
+        commit(next)
     }
 
     /** Placed as a parameter, so a signature can be moved, resized, undone and re-saved. */
