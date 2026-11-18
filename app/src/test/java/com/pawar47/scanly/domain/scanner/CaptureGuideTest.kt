@@ -54,9 +54,24 @@ class CaptureGuideTest {
 
     @Test
     fun `coverage limits the guide in the tighter direction`() {
-        val box = CaptureGuide.box(CaptureMode.Whiteboard, landscapeFrame, coverage = 0.5f)
-        assertEquals(0.5f, box.width, 0.001f)
-        assertEquals(0.5f / CaptureMode.Whiteboard.guideAspect, box.height, 0.001f)
+        // A wider-than-tall guide in a tall frame: width is the limiting dimension.
+        // The box is normalised to the frame, so a width fraction is in units of frame width.
+        val wide = CaptureGuide.box(CaptureMode.Whiteboard, frameAspect = 0.75f, coverage = 0.5f)
+        assertEquals(0.5f, wide.width, 0.001f)
+        assertEquals(
+            0.5f * 0.75f / CaptureMode.Whiteboard.guideAspect,
+            wide.height,
+            0.001f,
+        )
+
+        // A taller-than-wide guide in a wide frame: height is the limiting dimension.
+        val tall = CaptureGuide.box(CaptureMode.Receipt, frameAspect = 4f / 3f, coverage = 0.5f)
+        assertEquals(0.5f, tall.height, 0.001f)
+        assertEquals(
+            0.5f * CaptureMode.Receipt.guideAspect / (4f / 3f),
+            tall.width,
+            0.001f,
+        )
     }
 
     @Test
