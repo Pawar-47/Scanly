@@ -132,7 +132,3 @@ class PdfBoxExporter(
             if (scratch.exists()) scratch.delete()
         }
     }
-
-    /** Helvetica cannot encode anything outside Latin-1, so such a line is left out. */
-    private fun String.isLatin(): Boolean = all { it.code in 32..255 }
-}
