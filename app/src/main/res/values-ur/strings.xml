@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-  Partial Urdu translation: the navigation labels and the common document actions only.
-  Strings that are not listed here fall back to English, which Android resolves per string.
-  A native review is required before this is called complete; see docs/TESTING.md.
+  Partial Urdu translation: navigation, common actions, states, the library, the home screen
+  and the top of Settings. Strings that are not listed fall back to English per string, which
+  Android resolves itself. A native review is still required; see docs/TESTING.md.
 -->
 <resources>
     <string name="nav_home">ہوم</string>
@@ -10,11 +10,80 @@
     <string name="nav_tools">ٹولز</string>
     <string name="nav_settings">ترتیبات</string>
     <string name="nav_scan">اسکین</string>
+
+    <string name="home_greeting_morning">صبح بخیر</string>
+    <string name="home_greeting_afternoon">دوپہر بخیر</string>
+    <string name="home_greeting_evening">شام بخیر</string>
+    <string name="home_scan_headline">دستاویز اسکین کریں</string>
+    <string name="home_import">درآمد کریں</string>
+    <string name="home_recent">حالیہ</string>
+    <string name="home_see_all">سب دیکھیں</string>
+    <string name="home_empty_title">ابھی کوئی دستاویز نہیں</string>
+    <string name="home_empty_body">اپنا پہلا صفحہ اسکین کریں یا فائل درآمد کریں۔ سب کچھ اسی ڈیوائس پر رہتا ہے۔</string>
+
     <string name="documents_title">دستاویزات</string>
     <string name="documents_search_hint">دستاویزات اور متن میں تلاش کریں</string>
-    <string name="home_import">درآمد کریں</string>
-    <string name="action_share">شیئر کریں</string>
-    <string name="action_copy">کاپی کریں</string>
+    <string name="documents_empty_title">آپ کی لائبریری خالی ہے</string>
+    <string name="documents_empty_body">اسکین شدہ اور درآمد شدہ دستاویزات یہاں ظاہر ہوں گی۔</string>
+    <string name="documents_no_results_title">کوئی نتیجہ نہیں</string>
+    <string name="documents_sort">ترتیب</string>
+    <string name="documents_filter">فلٹر</string>
+    <string name="documents_layout_grid">گرڈ</string>
+    <string name="documents_layout_list">فہرست</string>
+    <string name="documents_selected">%1$d منتخب</string>
+
+    <string name="sort_date_newest">نئے پہلے</string>
+    <string name="sort_date_oldest">پرانے پہلے</string>
+    <string name="sort_name_az">نام ا–ی</string>
+    <string name="sort_size_large">بڑے پہلے</string>
+    <string name="sort_size_small">چھوٹے پہلے</string>
+    <string name="filter_all">تمام دستاویزات</string>
+    <string name="filter_favourites">پسندیدہ</string>
+    <string name="filter_scanned">اسکین شدہ</string>
+    <string name="filter_imported">درآمد شدہ</string>
+    <string name="filter_trash">ردی کی ٹوکری</string>
+
+    <string name="action_cancel">منسوخ کریں</string>
     <string name="action_save">محفوظ کریں</string>
+    <string name="action_done">ہو گیا</string>
     <string name="action_delete">حذف کریں</string>
+    <string name="action_rename">نام تبدیل کریں</string>
+    <string name="action_duplicate">کاپی بنائیں</string>
+    <string name="action_move">منتقل کریں</string>
+    <string name="action_share">شیئر کریں</string>
+    <string name="action_export">برآمد کریں</string>
+    <string name="action_favourite">پسندیدہ میں شامل کریں</string>
+    <string name="action_unfavourite">پسندیدہ سے ہٹائیں</string>
+    <string name="action_restore">بحال کریں</string>
+    <string name="action_retry">دوبارہ کوشش کریں</string>
+    <string name="action_open">کھولیں</string>
+    <string name="action_back">واپس</string>
+    <string name="action_close">بند کریں</string>
+    <string name="action_more">مزید</string>
+    <string name="action_select_all">سب منتخب کریں</string>
+    <string name="action_confirm">تصدیق کریں</string>
+    <string name="action_discard">رد کریں</string>
+    <string name="action_copy">کاپی کریں</string>
+
+    <string name="state_loading">لوڈ ہو رہا ہے…</string>
+    <string name="state_error_title">کچھ غلط ہو گیا</string>
+    <string name="state_offline">آپ آف لائن ہیں۔ اسکین اور تدوین پھر بھی کام کرتی ہیں۔</string>
+
+    <string name="settings_title">ترتیبات</string>
+    <string name="settings_appearance">ظاہری شکل</string>
+    <string name="settings_theme">تھیم</string>
+    <string name="settings_theme_system">سسٹم کے مطابق</string>
+    <string name="settings_theme_light">روشن</string>
+    <string name="settings_theme_dark">تاریک</string>
+    <string name="settings_scan">اسکیننگ</string>
+    <string name="settings_storage">اسٹوریج</string>
+    <string name="settings_privacy">رازداری اور سیکیورٹی</string>
+    <string name="settings_about">کے بارے میں</string>
+
+    <string name="cd_scan">دستاویز اسکین کریں</string>
+    <string name="cd_back">واپس</string>
+    <string name="cd_close">بند کریں</string>
+    <string name="cd_more">مزید اختیارات</string>
+    <string name="cd_search">تلاش</string>
+    <string name="cd_document_thumbnail">دستاویز کی تصویر</string>
 </resources>

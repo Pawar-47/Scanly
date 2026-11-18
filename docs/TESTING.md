@@ -116,10 +116,12 @@ Run before every release and record the result in `CHANGELOG.md`.
 
 ## Translation review status
 
-`res/values-ar` and `res/values-ur` are **partial and not reviewed by a native speaker**:
-they cover the navigation labels and the common document actions, and Android falls back to
-the English string for everything else. They must not be described as complete localisation
-until a native review has checked terminology, plurals and RTL layout on a device.
+`res/values-ar` and `res/values-ur` are **partial and not reviewed by a native speaker**. They
+cover the navigation, common actions, states, the library, the home screen and the top of Settings
+— about 70 strings each — and Android falls back to the English string for everything else. They
+must not be described as complete localisation until a native review has checked terminology,
+plurals and RTL layout on a device. `RtlAndDarkThemeTest` proves the components compose in RTL
+with Arabic and Urdu text in the dark palette; it cannot judge whether the wording is right.
 
 ## Performance targets (not yet measured)
 

@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-  Partial Arabic translation: the navigation labels and the common document actions only.
-  Strings that are not listed here fall back to English, which Android resolves per string.
-  A native review is required before this is called complete; see docs/TESTING.md.
+  Partial Arabic translation: navigation, common actions, states, the library, the home screen
+  and the top of Settings. Strings that are not listed fall back to English per string, which
+  Android resolves itself. A native review is still required; see docs/TESTING.md.
 -->
 <resources>
     <string name="nav_home">الرئيسية</string>
@@ -10,11 +10,80 @@
     <string name="nav_tools">الأدوات</string>
     <string name="nav_settings">الإعدادات</string>
     <string name="nav_scan">مسح</string>
+
+    <string name="home_greeting_morning">صباح الخير</string>
+    <string name="home_greeting_afternoon">مساء الخير</string>
+    <string name="home_greeting_evening">مساء الخير</string>
+    <string name="home_scan_headline">امسح مستندًا</string>
+    <string name="home_import">استيراد</string>
+    <string name="home_recent">الأخيرة</string>
+    <string name="home_see_all">عرض الكل</string>
+    <string name="home_empty_title">لا توجد مستندات بعد</string>
+    <string name="home_empty_body">امسح صفحتك الأولى أو استورد ملفًا. كل شيء يبقى على هذا الجهاز.</string>
+
     <string name="documents_title">المستندات</string>
     <string name="documents_search_hint">ابحث في المستندات والنصوص</string>
-    <string name="home_import">استيراد</string>
-    <string name="action_share">مشاركة</string>
-    <string name="action_copy">نسخ</string>
+    <string name="documents_empty_title">مكتبتك فارغة</string>
+    <string name="documents_empty_body">ستظهر المستندات الممسوحة والمستوردة هنا.</string>
+    <string name="documents_no_results_title">لا توجد نتائج</string>
+    <string name="documents_sort">ترتيب</string>
+    <string name="documents_filter">تصفية</string>
+    <string name="documents_layout_grid">شبكة</string>
+    <string name="documents_layout_list">قائمة</string>
+    <string name="documents_selected">%1$d محدد</string>
+
+    <string name="sort_date_newest">الأحدث أولًا</string>
+    <string name="sort_date_oldest">الأقدم أولًا</string>
+    <string name="sort_name_az">الاسم أ–ي</string>
+    <string name="sort_size_large">الأكبر أولًا</string>
+    <string name="sort_size_small">الأصغر أولًا</string>
+    <string name="filter_all">كل المستندات</string>
+    <string name="filter_favourites">المفضلة</string>
+    <string name="filter_scanned">الممسوحة</string>
+    <string name="filter_imported">المستوردة</string>
+    <string name="filter_trash">سلة المهملات</string>
+
+    <string name="action_cancel">إلغاء</string>
     <string name="action_save">حفظ</string>
+    <string name="action_done">تم</string>
     <string name="action_delete">حذف</string>
+    <string name="action_rename">إعادة تسمية</string>
+    <string name="action_duplicate">إنشاء نسخة</string>
+    <string name="action_move">نقل</string>
+    <string name="action_share">مشاركة</string>
+    <string name="action_export">تصدير</string>
+    <string name="action_favourite">إضافة إلى المفضلة</string>
+    <string name="action_unfavourite">إزالة من المفضلة</string>
+    <string name="action_restore">استعادة</string>
+    <string name="action_retry">إعادة المحاولة</string>
+    <string name="action_open">فتح</string>
+    <string name="action_back">رجوع</string>
+    <string name="action_close">إغلاق</string>
+    <string name="action_more">المزيد</string>
+    <string name="action_select_all">تحديد الكل</string>
+    <string name="action_confirm">تأكيد</string>
+    <string name="action_discard">تجاهل</string>
+    <string name="action_copy">نسخ</string>
+
+    <string name="state_loading">جارٍ التحميل…</string>
+    <string name="state_error_title">حدث خطأ ما</string>
+    <string name="state_offline">أنت غير متصل. المسح والتحرير ما زالا يعملان.</string>
+
+    <string name="settings_title">الإعدادات</string>
+    <string name="settings_appearance">المظهر</string>
+    <string name="settings_theme">السمة</string>
+    <string name="settings_theme_system">مطابقة النظام</string>
+    <string name="settings_theme_light">فاتح</string>
+    <string name="settings_theme_dark">داكن</string>
+    <string name="settings_scan">المسح</string>
+    <string name="settings_storage">التخزين</string>
+    <string name="settings_privacy">الخصوصية والأمان</string>
+    <string name="settings_about">حول</string>
+
+    <string name="cd_scan">امسح مستندًا</string>
+    <string name="cd_back">رجوع</string>
+    <string name="cd_close">إغلاق</string>
+    <string name="cd_more">خيارات أخرى</string>
+    <string name="cd_search">بحث</string>
+    <string name="cd_document_thumbnail">صورة مصغرة للمستند</string>
 </resources>

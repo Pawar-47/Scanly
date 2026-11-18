@@ -270,6 +270,16 @@ followed by app lock (PIN + biometric) and the PDF text layer.
   accuracy figure; publishing them without one would be dishonest.
 - **Benchmark figures** — need representative devices; the emulator and a CI runner are not ones.
 - **Complete Arabic and Urdu** — the translations are partial and await native review.
+- **Broadened Arabic and Urdu**: about 70 strings each now cover navigation, common actions,
+  states, the library, the home screen and the top of Settings, with per-string English fallback.
+  Native review is still outstanding, so this is progress, not completion.
+
+**Blocker summary.** Each remaining item needs something this environment cannot provide: a
+device to validate PDF-file editing, redaction, encryption and measurements; camera-calibrated
+fixtures for measurement and counting; representative hardware for benchmark figures; and a
+native speaker for the Arabic and Urdu review. Building them without that validation would break
+the brief's own rule against claiming unverified features, so they stay unimplemented and
+documented rather than shipped as plausible-looking placeholders.
 - **Capture path fix**: the capture call site now passes the (empty) signature map that the
   pipeline gained, which is what failed the previous compile.
 

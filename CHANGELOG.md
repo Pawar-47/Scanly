@@ -51,6 +51,9 @@ Engineering milestone. Not a store release.
   (`InvoiceParserTest`).
 - **`RtlAndDarkThemeTest`**: components compose in RTL with Arabic and Urdu text in the dark
   palette.
+- **Arabic and Urdu, still partial but wider**: navigation, common actions, states, the library,
+  the home screen and the top of Settings (about 70 strings each), with per-string English
+  fallback. **Still not native-reviewed**, and `RtlAndDarkThemeTest` now composes in RTL.
 - `DuplicateFinderTest`.
 
 ### Changed

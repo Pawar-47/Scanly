@@ -123,7 +123,7 @@ from CamScanner, iScanner or Adobe Scan are used.
 | AI assistant (provider-agnostic, opt-in) | Not started | Settings keys are modelled; no network code exists |
 | App lock (PIN + biometric) | Implemented | PIN stored as a salted PBKDF2 hash sealed by an Android Keystore AES-GCM key (`data/security`); unlock by PIN or the platform biometric/device-credential prompt; the gate is composed before any screen. `PinPolicyTest` covers the PIN rules. Not yet exercised on a device |
 | Encrypted document storage | Not started | — |
-| Localisation (en, ur, ar) + RTL | In progress | All UI text is externalised and `supportsRtl` is on; `values-ar` and `values-ur` cover the navigation labels and common document actions, with English filling in the rest per string. Needs native review |
+| Localisation (en, ur, ar) + RTL | In progress | All UI text is externalised and `supportsRtl` is on; `values-ar` and `values-ur` now cover navigation, common actions, states, the library, the home screen and the top of Settings (about 70 strings each), with English filling in the rest per string. `RtlAndDarkThemeTest` composes in RTL. **Not native-reviewed yet** |
 | Accessibility pass (TalkBack labels, dynamic type) | Partially implemented — content descriptions and 48 dp targets exist; full audit pending |
 
 ## Compatibility
