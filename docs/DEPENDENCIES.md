@@ -14,7 +14,7 @@ CI fails if a coordinate in `gradle/libs.versions.toml` is missing from that inv
 | `androidx.room:*` | 2.8.5 | Document/page/folder metadata with compile-time query checking | Raw SQLite (error-prone, no migrations framework) |
 | `androidx.datastore:datastore-preferences` | 1.3.0 | Typed settings with corruption tolerance | SharedPreferences (no Flow, no transactional writes) |
 | `androidx.work:work-runtime-ktx` | 2.10.1 | Reserved for deferrable OCR/export jobs | Foreground services for every job |
-| `androidx.biometric:biometric` | 1.1.0 | App lock (planned) | Custom fingerprint API (deprecated) |
+| `androidx.biometric:biometric` | 1.1.0 | App lock: BiometricPrompt for biometric and device-credential unlock | Custom fingerprint API (deprecated) |
 | CameraX (`camera-core`, `camera-camera2`, `camera-lifecycle`, `camera-view`) | 1.4.2 | Preview, analysis and capture with lifecycle binding | Camera2 directly (large surface area) |
 | ML Kit text recognition (Latin, Devanagari, Chinese, Japanese) | 16.0.0 | On-device OCR, bundled models | Tesseract only (weaker Latin accuracy, needs traineddata); cloud OCR (violates local-first) |
 | ML Kit barcode scanning | 17.3.0 | QR and barcode tools | ZXing (older maintenance) |
@@ -30,6 +30,12 @@ CI fails if a coordinate in `gradle/libs.versions.toml` is missing from that inv
 | `androidx.test.ext:junit`, `androidx.test:runner`, espresso-core | 1.2.1 / 1.6.2 / 3.6.1 | Instrumented tests |
 | `androidx.compose.ui:ui-test-junit4` | BOM | Compose UI tests |
 | `androidx.compose.ui:ui-tooling` | BOM | Layout inspector in debug builds |
+
+## Transitive, not declared here
+
+| Library | Comes in via | Used for |
+|---|---|---|
+| `androidx.fragment:fragment` | `androidx.biometric:biometric` (its public API takes a `FragmentActivity`) | `MainActivity` extends `FragmentActivity` so `BiometricPrompt` can be shown. It is not added as a direct dependency; if `biometric` ever stops exposing it, CI fails to compile and it must be declared and inventoried |
 
 ## Deliberately absent
 
