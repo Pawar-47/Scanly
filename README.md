@@ -25,8 +25,9 @@ built with Kotlin and Jetpack Compose on a design system written for this app â€
 - **Organise** a local library: search across names, tags and recognised text, filter,
   sort, grid/list, multi-select with bulk favourite / move / duplicate / trash / **export**,
   folders, and duplicate-document detection by first-page bytes.
-- **Export** what you need: PDF per document, JPEG or lossless PNG pages, one `.txt` of recognised
-  text, or a single ZIP of the selection â€” all staged in the export cache, never in the document
+- **Export** what you need: PDF per document, a **searchable** PDF whose invisible text layer
+  carries the recognised Latin text, JPEG or lossless PNG pages, one `.txt` of recognised text, or
+  a single ZIP of the selection â€” all staged in the export cache, never in the document
   directory.
 - **Tools** that do real work on device: import files, one PDF from many photos, QR and barcode
   reading from a photo or from the camera, and duplicate detection with "keep the oldest, trash
@@ -50,10 +51,10 @@ built with Kotlin and Jetpack Compose on a design system written for this app â€
   backups are excluded, and documents live in app-private storage.
 
 See [docs/MASTER_WORK_PLAN.md](docs/MASTER_WORK_PLAN.md) for the exact status of every
-planned feature, including what is **not** built and why (PDF-file annotations, text layer and real
-redaction need a PDF-file editor and device validation; encryption at rest, measurement, counting
-and maths recognition need device validation or calibration), and what is only partial (Arabic and
-Urdu translations, instrumented tests).
+planned feature, including what is **not** built and why (PDF-file annotations and forms need a
+PDF-file editor; redaction of a PDF's own text is not offered because PdfBox has no such API;
+measurement, counting and maths recognition need calibration; benchmark figures need devices), and
+what is only partial (Arabic and Urdu translations, Latin-only text layers).
 
 ## Install
 

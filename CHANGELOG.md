@@ -61,6 +61,13 @@ Engineering milestone. Not a store release.
   region to black; the saved page is an image with no text layer, so nothing under it survives. The
   editor's Mark mode gained a Redact tool. **PDF-file redaction is still not built** — research
   through DeepWiki confirmed PdfBox 2.0 has no rectangle-redaction API, and the app does not claim it.
+- **Searchable PDF export**: `PdfBoxExporter` writes each page's recognised text as an invisible,
+  selectable layer (`RenderingMode.NEITHER`), with `PdfTextLayer` deciding what the built-in font
+  can encode (Latin only, unit-tested); a non-Latin page keeps its image without a layer rather
+  than writing mojibake. Offered from the library export sheet.
+- **Lint policy**: `app/lint.xml` treats `MissingTranslation` as a warning while Arabic and Urdu
+  are partial, and `app_name` is marked non-translatable. It must be tightened once they are
+  native-reviewed.
 - `DuplicateFinderTest`.
 
 ### Changed

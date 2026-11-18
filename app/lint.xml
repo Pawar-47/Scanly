@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Arabic and Urdu are deliberately partial while they await native review (docs/TESTING.md):
+  Android falls back to the English string per string, which is the designed behaviour.
+  MissingTranslation is therefore a warning, not an error, until the translations are
+  complete — at which point this file must tighten it back to "error".
+-->
+<lint>
+    <issue id="MissingTranslation" severity="warning" />
+</lint>

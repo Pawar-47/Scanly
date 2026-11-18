@@ -1,0 +1,138 @@
+package com.pawar47.scanly.data.pdf
+
+import android.content.Context
+import com.pawar47.scanly.core.imaging.BitmapIo
+import com.pawar47.scanly.data.storage.DocumentStorage
+import com.pawar47.scanly.domain.model.Document
+import com.pawar47.scanly.domain.model.DocumentPage
+import com.pawar47.scanly.domain.pdf.PdfLayout
+import com.pawar47.scanly.domain.pdf.PdfPageSize
+import com.pawar47.scanly.domain.pdf.PdfQuality
+import com.pawar47.scanly.domain.pdf.PdfTextLayer
+import com.tom_roush.pdfbox.android.PDFBoxResourceLoader
+import com.tom_roush.pdfbox.pdmodel.PDDocument
+import com.tom_roush.pdfbox.pdmodel.PDPage
+import com.tom_roush.pdfbox.pdmodel.PDPageContentStream
+import com.tom_roush.pdfbox.pdmodel.common.PDRectangle
+import com.tom_roush.pdfbox.pdmodel.font.PDType1Font
+import com.tom_roush.pdfbox.pdmodel.graphics.image.PDImageXObject
+import com.tom_roush.pdfbox.pdmodel.graphics.state.RenderingMode
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import java.io.File
+import java.io.FileOutputStream
+
+/**
+ * Writes a PDF with an invisible, selectable text layer.
+ *
+ * `PdfDocument` cannot draw text at all, so this uses PdfBox — the same engine the app already
+ * reads with — and writes each page's OCR text with [RenderingMode.NEITHER]: nothing is painted,
+ * yet a reader can select and search the words.
+ *
+ * Honest limits, stated rather than hidden: the built-in Helvetica font only encodes Latin-1, so
+ * a page whose recognised text is not Latin (Urdu, Devanagari, CJK) keeps its image **without**
+ * a layer instead of writing mojibake; and each line is placed on its own row down the page, so
+ * the words are searchable but not laid over the pixels they came from.
+ */
+class PdfBoxExporter(
+    private val context: Context,
+    private val storage: DocumentStorage,
+    private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
+) {
+
+    data class Result(
+        val file: File,
+        val pageCount: Int,
+        val sizeBytes: Long,
+        val layeredPages: Int,
+    )
+
+    suspend fun exportWithTextLayer(
+        document: Document,
+        pages: List<DocumentPage>,
+        pageSize: PdfPageSize = PdfPageSize.A4,
+        quality: PdfQuality = PdfQuality.Balanced,
+    ): Result? = withContext(ioDispatcher) {
+        if (pages.isEmpty()) return@withContext null
+
+        val profile = PdfLayout.renderProfile(quality)
+        val target = storage.exportFile(document.id, "${document.title} text", "pdf")
+        val scratch = File(target.parentFile, "tmp_${target.name}")
+
+        PDFBoxResourceLoader.init(context.applicationContext)
+        val pdf = PDDocument()
+        var layered = 0
+
+        try {
+            pages.forEach { page ->
+                val source = File(page.displayPath)
+                if (!source.exists()) return@forEach
+                val bitmap = BitmapIo.decodeFile(source, profile.renderDimension) ?: return@forEach
+                val geometry = PdfLayout.geometry(bitmap.width, bitmap.height, pageSize)
+                bitmap.recycle()
+
+                val pdPage = PDPage(
+                    PDRectangle(
+                        geometry.pageWidth.toFloat(),
+                        geometry.pageHeight.toFloat(),
+                    ),
+                )
+                pdf.addPage(pdPage)
+
+                val image = PDImageXObject.createFromFile(source.absolutePath, pdf)
+                PDPageContentStream(pdf, pdPage).use { stream ->
+                    stream.drawImage(
+                        image,
+                        0f,
+                        0f,
+                        pdPage.mediaBox.width,
+                        pdPage.mediaBox.height,
+                    )
+                }
+
+                val lines = PdfTextLayer.lines(page.ocrText)
+                if (lines.isNotEmpty()) {
+                    val pageHeight = pdPage.mediaBox.height
+                    val lineHeight = (pageHeight / (lines.size + 2f)).coerceIn(6f, 18f)
+                    PDPageContentStream(pdf, pdPage, PDPageContentStream.AppendMode.APPEND, true, true)
+                        .use { stream ->
+                            stream.setRenderingMode(RenderingMode.NEITHER)
+                            stream.setFont(PDType1Font.HELVETICA, lineHeight)
+                            lines.forEachIndexed { index, line ->
+                                stream.beginText()
+                                stream.newLineAtOffset(
+                                    lineHeight,
+                                    pageHeight - (index + 2) * lineHeight,
+                                )
+                                stream.showText(line)
+                                stream.endText()
+                            }
+                        }
+                    layered++
+                }
+            }
+
+            if (pdf.numberOfPages == 0) return@withContext null
+            pdf.save(scratch)
+            if (target.exists()) target.delete()
+            if (!scratch.renameTo(target)) {
+                scratch.copyTo(target, overwrite = true)
+            }
+            Result(
+                file = target,
+                pageCount = pdf.numberOfPages,
+                sizeBytes = target.length(),
+                layeredPages = layered,
+            )
+        } catch (error: Exception) {
+            null
+        } finally {
+            runCatching { pdf.close() }
+            if (scratch.exists()) scratch.delete()
+        }
+    }
+
+    /** Helvetica cannot encode anything outside Latin-1, so such a line is left out. */
+    private fun String.isLatin(): Boolean = all { it.code in 32..255 }
+}

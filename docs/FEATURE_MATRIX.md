@@ -74,7 +74,7 @@ from CamScanner, iScanner or Adobe Scan are used.
 | Import PDF | Implemented | `data/pdf/PdfRasterizer.kt` — pages rendered on device with `PdfRenderer` and stored as images, so an imported PDF can be viewed, edited and re-exported. The text already embedded in each page is read with PdfBox `PDFTextStripper` (after `PDFBoxResourceLoader.init`) and stored as the page's recognised text, so an import is searchable without an OCR run |
 | Real redaction on a page | Implemented | `Redaction` is a `PageEdits` parameter and `AnnotationStamp.applyRedactions` burns the region to solid black (unit-tested). The saved derivative is a JPEG with no text layer, so nothing under the rectangle survives in the file. This is redaction of a page image; redaction of a PDF that still carries its text is **not** built, and the app does not present a rectangle over a PDF as secure |
 | Redaction of a PDF file | Not started | PdfBox 2.0 has no rectangle-redaction API (confirmed in its docs through the project's MCP research); doing it by hand needs content-stream surgery and device validation |
-| Export PDF | Implemented | `data/pdf/PdfExporter.kt` — A4/Letter/Fit-to-page, margins, three compression levels, measured size, share sheet |
+| Export PDF | Implemented | `data/pdf/PdfExporter.kt` — A4/Letter/Fit-to-page, margins, three compression levels, measured size, share sheet. A **searchable PDF** with an invisible text layer is a separate export (`PdfBoxExporter`) and is Latin-only |
 | Export JPEG, PNG and ZIP | Implemented | `data/export/DocumentExporter.kt` — JPEG copies the processed page, PNG re-encodes losslessly, ZIP packs the selection |
 | Export recognised text | Implemented | The viewer's OCR sheet shares plain text, and the library export sheet writes one `.txt` per selected document that has recognised text |
 | Google Drive / Dropbox / OneDrive | Not started | Not claimed anywhere in the UI |
@@ -105,7 +105,7 @@ from CamScanner, iScanner or Adobe Scan are used.
 | Search over recognised text | Implemented | The library already queries `PageDao.documentIdsMatching`; OCR is what fills that column |
 | Copy and share extracted text | Implemented | Text sheet with Copy (system clipboard) and Share (plain text) |
 | Urdu and Arabic | **Blocked, stated honestly** | ML Kit text recognition v2 has no Urdu or Arabic model. `OcrLanguage.Urdu`/`Arabic` exist with `supported = false`, the UI does not offer them, and Settings says why. A bundled Tesseract `ara`/`urd` model is the candidate, not yet evaluated |
-| Searchable PDF text layer | Not started | Needs the PDF text layer, which depends on the PDFBox path that is not built |
+| Searchable PDF text layer | Implemented, Latin only | `data/pdf/PdfBoxExporter` writes each page's recognised text with PdfBox `RenderingMode.NEITHER` (invisible but selectable), and `domain/pdf/PdfTextLayer` decides what Helvetica can encode — a page whose text is not Latin keeps its image without a layer instead of writing mojibake. Lines are laid out on their own rows, so words are searchable but not overlaid on their pixels |
 | Word-error-rate benchmark | Not started | **No accuracy figure is claimed.** A fixture set with fonts, resolutions and conditions must be measured before any number is published |
 
 ## Tools, AI, security

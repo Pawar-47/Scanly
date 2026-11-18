@@ -347,6 +347,16 @@ fun LibraryScreen(
                 },
             )
             SListItem(
+                title = stringResource(R.string.export_searchable),
+                subtitle = stringResource(R.string.export_searchable_body),
+                glyph = Glyph.TextScan,
+                enabled = !state.busy,
+                onClick = {
+                    showExportSheet = false
+                    viewModel.exportSearchablePdf(state.selection)
+                },
+            )
+            SListItem(
                 title = stringResource(R.string.export_jpeg),
                 subtitle = stringResource(R.string.export_image_body),
                 glyph = Glyph.ImageText,

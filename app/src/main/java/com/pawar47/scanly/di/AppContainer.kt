@@ -7,6 +7,7 @@ import com.pawar47.scanly.data.export.DocumentExporter
 import com.pawar47.scanly.data.ocr.MlKitOcrEngine
 import com.pawar47.scanly.data.ocr.OcrProcessor
 import com.pawar47.scanly.data.ocr.TextOcrEngine
+import com.pawar47.scanly.data.pdf.PdfBoxExporter
 import com.pawar47.scanly.data.pdf.PdfExporter
 import com.pawar47.scanly.data.pdf.PdfRasterizer
 import com.pawar47.scanly.data.prefs.SettingsRepository
@@ -67,6 +68,8 @@ class AppContainer(context: Context) {
     val documentExporter: DocumentExporter by lazy { DocumentExporter(storage) }
 
     val pdfExporter: PdfExporter by lazy { PdfExporter(storage) }
+
+    val pdfBoxExporter: PdfBoxExporter by lazy { PdfBoxExporter(appContext, storage) }
 
     val pdfRasterizer: PdfRasterizer by lazy { PdfRasterizer(appContext, storage) }
 

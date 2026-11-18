@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">Scanly</string>
+    <string name="app_name" translatable="false">Scanly</string>
 
     <!-- Primary navigation -->
     <string name="nav_home">Home</string>
@@ -290,6 +290,8 @@
     <string name="export_title">Export</string>
     <string name="export_pdf">PDF</string>
     <string name="export_pdf_body">One PDF per document, with your page size and compression</string>
+    <string name="export_searchable">Searchable PDF</string>
+    <string name="export_searchable_body">PDF with an invisible, selectable text layer (Latin text)</string>
     <string name="export_jpeg">JPEG pages</string>
     <string name="export_image_body">The processed page exactly as it is stored</string>
     <string name="export_png">PNG pages</string>

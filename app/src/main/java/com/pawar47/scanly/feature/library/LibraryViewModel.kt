@@ -7,6 +7,7 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.pawar47.scanly.core.share.ShareManager
 import com.pawar47.scanly.data.export.DocumentExporter
+import com.pawar47.scanly.data.pdf.PdfBoxExporter
 import com.pawar47.scanly.data.pdf.PdfExporter
 import com.pawar47.scanly.data.prefs.SettingsRepository
 import com.pawar47.scanly.data.repo.DocumentRepository
@@ -57,6 +58,7 @@ class LibraryViewModel(
     private val settings: SettingsRepository,
     private val exporter: PdfExporter,
     private val exporterFiles: DocumentExporter,
+    private val textLayers: PdfBoxExporter,
     private val share: ShareManager,
 ) : ViewModel() {
 
@@ -292,6 +294,33 @@ class LibraryViewModel(
         }
     }
 
+    /**
+     * Writes one searchable PDF per selected document: each page carries its recognised text as an
+     * invisible layer, so another reader can select and search the words.
+     */
+    fun exportSearchablePdf(ids: Set<Long>) {
+        if (ids.isEmpty()) return
+        viewModelScope.launch {
+            busy.value = true
+            val preferences = settings.settings.first()
+            val files = withContext(Dispatchers.IO) {
+                ids.mapNotNull { id ->
+                    val document = documents.document(id) ?: return@mapNotNull null
+                    val pages = documents.pages(id)
+                    textLayers.exportWithTextLayer(
+                        document = document,
+                        pages = pages,
+                        pageSize = preferences.pdfPageSize,
+                        quality = preferences.pdfQuality,
+                    )?.file
+                }
+            }
+            busy.value = false
+            selection.value = emptySet()
+            if (files.isNotEmpty()) share.shareFiles(files, "application/pdf", "Searchable PDFs")
+        }
+    }
+
     /** Shares the recognised text of the selected documents as plain-text files. */
     fun exportText(ids: Set<Long>) {
         if (ids.isEmpty()) return
@@ -334,6 +363,7 @@ class LibraryViewModel(
                     settings = container.settings,
                     exporter = container.pdfExporter,
                     exporterFiles = container.documentExporter,
+                    textLayers = container.pdfBoxExporter,
                     share = container.share,
                 )
             }

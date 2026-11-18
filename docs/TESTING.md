@@ -20,6 +20,10 @@ Job **Licence inventory and secret checks** enforces two policies:
   `docs/OPEN_SOURCE_RESOURCES.md`;
 - no keystore, `local.properties`, `.env` or high-signal API key pattern is committed.
 
+`app/lint.xml` downgrades `MissingTranslation` to a warning while `values-ar` and `values-ur` are
+partial and await native review; a missing translation falls back to English per string, which is
+the designed behaviour. It must be tightened back to an error once the translations are complete.
+
 Job **Instrumented UI tests (API 34 emulator)** runs `connectedDebugAndroidTest` on `main` and
 on manual dispatch.
 
@@ -42,6 +46,7 @@ on manual dispatch.
 | `SignaturePlacementCodecTest` | Placements round-trip through the page codec, a signed page is not neutral, malformed entries are dropped, placements clamp on decode, older pages still decode |
 | `AnnotationStampTest` | A highlight tints exactly its rectangle, zero alpha changes nothing, ink lands on the stroke and not beside it, one-point strokes draw nothing, a redaction turns its rectangle solid black and clamps, buffers are never modified |
 | `AnnotationCodecTest` | Highlights, ink and notes round-trip; note text with separators and newlines survives; any annotation makes a page non-neutral; malformed entries are dropped; older pages still decode |
+| `PdfTextLayerTest` | Latin text is encodable by the built-in font; Urdu, Devanagari and CJK are not; lines keep order and drop blanks and non-Latin lines; missing text yields none |
 | `InvoiceParserTest` | Number, date, total and currency from a typical invoice; the grand total wins over a subtotal; a symbol is reported; an unlabelled date is found; missing fields stay null |
 
 All of these run on the JVM with no Android dependencies, which is why the imaging pipeline is
