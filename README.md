@@ -35,6 +35,10 @@ built with Kotlin and Jetpack Compose on a design system written for this app â€
 - **Sign** a page: draw a signature once, then place it as a parameter that moves, resizes,
   undoes and re-saves with the page. It is a visual mark, not a cryptographic signature, and the
   app says so.
+- **Mark** a page: highlight, pen and text notes are parameters too, so they undo and re-stamp
+  from the original capture rather than being painted in.
+- **Read an invoice**: an Invoice capture mode, and number, date, total and currency extracted
+  from recognised text â€” missing fields are shown as missing, never guessed.
 - **Non-destructive by construction:** every page keeps its original capture; edits are
   stored as parameters (`PageEdits`) and re-applied on demand.
 - **Lock it** with a PIN or the device's biometrics: the PIN is kept as a salted PBKDF2 hash
@@ -44,9 +48,10 @@ built with Kotlin and Jetpack Compose on a design system written for this app â€
   backups are excluded, and documents live in app-private storage.
 
 See [docs/MASTER_WORK_PLAN.md](docs/MASTER_WORK_PLAN.md) for the exact status of every
-planned feature, including what is **not** built yet (PDF text layer, redaction, annotations and
-signatures, the AI assistant, encryption at rest) and what is only partial (Arabic and Urdu
-translations, instrumented tests).
+planned feature, including what is **not** built and why (PDF-file annotations, text layer and real
+redaction need a PDF-file editor and device validation; encryption at rest, measurement, counting
+and maths recognition need device validation or calibration), and what is only partial (Arabic and
+Urdu translations, instrumented tests).
 
 ## Install
 

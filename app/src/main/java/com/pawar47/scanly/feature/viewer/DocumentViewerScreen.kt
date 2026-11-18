@@ -323,6 +323,16 @@ fun DocumentViewerScreen(
                 },
             )
             SListItem(
+                title = stringResource(R.string.viewer_invoice),
+                subtitle = stringResource(R.string.viewer_invoice_body),
+                glyph = Glyph.Receipt,
+                enabled = state.pages.isNotEmpty(),
+                onClick = {
+                    showActions = false
+                    viewModel.showInvoiceFields()
+                },
+            )
+            SListItem(
                 title = stringResource(R.string.action_rename),
                 glyph = Glyph.Rename,
                 onClick = {
@@ -410,6 +420,34 @@ fun DocumentViewerScreen(
             },
             onDismiss = { deletePageId = null },
         )
+    }
+
+    val invoice = state.invoice
+    if (invoice != null) {
+        SSheet(onDismiss = viewModel::clearInvoiceFields) {
+            SText(
+                text = stringResource(R.string.viewer_invoice_title),
+                style = ScanlyTheme.typography.section,
+                modifier = Modifier.padding(horizontal = spacing.xl),
+            )
+            Spacer(Modifier.height(spacing.sm))
+            if (invoice.isEmpty) {
+                SText(
+                    text = stringResource(R.string.viewer_invoice_empty),
+                    style = ScanlyTheme.typography.caption,
+                    color = colors.inkSecondary,
+                    modifier = Modifier.padding(horizontal = spacing.xl),
+                )
+            } else {
+                InvoiceRow(stringResource(R.string.invoice_number), invoice.number)
+                InvoiceRow(stringResource(R.string.invoice_date), invoice.date)
+                InvoiceRow(
+                    stringResource(R.string.invoice_total),
+                    listOfNotNull(invoice.currency, invoice.total).joinToString(" "),
+                )
+            }
+            Spacer(Modifier.height(spacing.lg))
+        }
     }
 
     val recognisedText = state.recognisedText
@@ -501,6 +539,33 @@ private fun ZoomablePage(page: DocumentPage, onLongPress: () -> Unit) {
             maxDimension = 2048,
             contentScale = ContentScale.Fit,
             shape = shape,
+        )
+    }
+}
+
+
+@Composable
+private fun InvoiceRow(label: String, value: String?) {
+    if (value == null) return
+    val colors = ScanlyTheme.colors
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(
+                horizontal = ScanlyTheme.spacing.xl,
+                vertical = ScanlyTheme.spacing.xs,
+            ),
+        horizontalArrangement = Arrangement.SpaceBetween,
+    ) {
+        SText(
+            text = label,
+            style = ScanlyTheme.typography.caption,
+            color = colors.inkSecondary,
+        )
+        SText(
+            text = value,
+            style = ScanlyTheme.typography.bodyStrong,
+            color = colors.ink,
         )
     }
 }

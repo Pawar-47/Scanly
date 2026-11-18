@@ -40,6 +40,9 @@ on manual dispatch.
 | `PinPolicyTest` | Length, digits and guessable-pattern rules; derivation determinism per salt, salt sensitivity, iteration sensitivity, verification, short-salt rejection |
 | `SignatureStampTest` | Opaque placement covers exactly its rectangle, transparency leaves the page untouched, half alpha blends, the caller's buffer is never modified, out-of-page placements clamp |
 | `SignaturePlacementCodecTest` | Placements round-trip through the page codec, a signed page is not neutral, malformed entries are dropped, placements clamp on decode, older pages still decode |
+| `AnnotationStampTest` | A highlight tints exactly its rectangle, zero alpha changes nothing, ink lands on the stroke and not beside it, one-point strokes draw nothing, buffers are never modified |
+| `AnnotationCodecTest` | Highlights, ink and notes round-trip; note text with separators and newlines survives; any annotation makes a page non-neutral; malformed entries are dropped; older pages still decode |
+| `InvoiceParserTest` | Number, date, total and currency from a typical invoice; the grand total wins over a subtotal; a symbol is reported; an unlabelled date is found; missing fields stay null |
 
 All of these run on the JVM with no Android dependencies, which is why the imaging pipeline is
 written against `IntArray`/`ByteArray` rather than `Bitmap`.
@@ -47,11 +50,11 @@ written against `IntArray`/`ByteArray` rather than `Bitmap`.
 ## Not yet automated
 
 - Camera capture → processed page (needs a device; an emulator has no usable camera).
-- Screen-level Compose tests (navigation, empty states, RTL). The suite has two classes:
-  `DesignSystemTest` composes single components (no database, camera or files) and
-  `AppNavigationTest` launches the real app and checks the four destinations, tab switching and
-  the Documents empty state. RTL, dark mode and the scan flow are still covered only by the
-  manual checklist below.
+- Screen-level Compose tests (navigation, empty states, RTL). The suite has three classes:
+  `DesignSystemTest` composes single components (no database, camera or files), `AppNavigationTest`
+  launches the real app and checks the four destinations, tab switching and the Documents empty
+  state, and `RtlAndDarkThemeTest` composes components in RTL with Arabic and Urdu text in the dark
+  palette. The scan flow and the lock screen are still covered only by the manual checklist below.
 - PDF output assertions: the writer needs an instrumented test that opens the produced file and
   checks page count and size (the geometry it is built from is unit-tested).
 - Detection accuracy benchmark. **No accuracy figure is claimed anywhere in this project**,

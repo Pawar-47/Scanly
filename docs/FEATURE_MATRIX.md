@@ -87,7 +87,8 @@ from CamScanner, iScanner or Adobe Scan are used.
 | PDF viewing | Implemented for imported PDFs | An imported PDF is rasterised into pages and read in the page viewer; there is no PDF-file viewer for files outside the library |
 | Merge, split, extract, insert, rotate pages | Not started | Needs a PDF reading path first |
 | Signatures on a page | Implemented (page editor) | A drawn signature saved as a transparent PNG, placed as a `SignaturePlacement` parameter so it is draggable, resizable, undoable and re-stamped from the original on save. `SignatureStamp` is unit-tested. The UI says it is a visual mark, not a cryptographic signature |
-| Annotations, text boxes, shapes, form fields | Not started | — |
+| Highlights, pen ink and text notes on a page | Implemented (page editor) | `Highlight`, `InkStroke` and `TextNote` are `PageEdits` parameters; highlights and ink are pure IntArray blending (`AnnotationStamp`, unit-tested), notes use the platform text rasteriser. All are undoable and re-stamped from the original |
+| Annotation editors on a PDF file, and form fields | Not started | The app has no PDF-file editor; fields and PDF annotations need that first |
 | Real redaction | Not started | Planned with PDFBox; a drawn rectangle will never be called redaction here |
 | Searchable PDF text layer | Not started | Depends on OCR |
 
@@ -117,7 +118,7 @@ from CamScanner, iScanner or Adobe Scan are used.
 | Bulk PDF export | Implemented | Library multi-select → PDF for each document, paths recorded, files shared |
 | ID card, receipt and whiteboard capture modes | Implemented | `domain/scanner/CaptureMode.kt` — a dashed guide sized to the mode, its starting preset (Auto, Shadow-free, Magic colour) and its document title; geometry unit-tested. The ID card mode states on screen that it does not verify identity |
 | Passport and business-card capture modes | Implemented | `CaptureMode` entries with their own guides and titles; the same pipeline as every other capture |
-| Invoice scanner, measurement, object counting, maths recognition | Not started | Need calibration and an honest accuracy statement first |
+| Invoice capture mode and field extraction | Implemented | `CaptureMode.Invoice` plus `domain/tools/InvoiceParser.kt`: number, date, total and currency read from recognised text, shown in the viewer; missing fields stay null rather than guessed |
 | Page measurement, object counting, maths recognition | Not started | Needs calibration and an honest accuracy statement; not claimed |
 | AI assistant (provider-agnostic, opt-in) | Not started | Settings keys are modelled; no network code exists |
 | App lock (PIN + biometric) | Implemented | PIN stored as a salted PBKDF2 hash sealed by an Android Keystore AES-GCM key (`data/security`); unlock by PIN or the platform biometric/device-credential prompt; the gate is composed before any screen. `PinPolicyTest` covers the PIN rules. Not yet exercised on a device |

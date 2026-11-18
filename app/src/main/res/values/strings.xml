@@ -133,6 +133,13 @@
     <string name="viewer_add_tag">Add a tag</string>
     <string name="viewer_tag_hint">Tap a tag to remove it</string>
     <string name="viewer_tag_placeholder">Tag name</string>
+    <string name="viewer_invoice">Invoice details</string>
+    <string name="viewer_invoice_body">Number, date and total from recognised text</string>
+    <string name="viewer_invoice_title">Invoice details</string>
+    <string name="viewer_invoice_empty">No invoice fields were found. Recognise text first, then try again.</string>
+    <string name="invoice_number">Number</string>
+    <string name="invoice_date">Date</string>
+    <string name="invoice_total">Total</string>
 
     <!-- Editor -->
     <string name="editor_title">Edit</string>
@@ -328,6 +335,7 @@
     <string name="scanner_mode_passport">Passport</string>
     <string name="scanner_mode_card">Business card</string>
     <string name="scanner_mode_receipt">Receipt</string>
+    <string name="scanner_mode_invoice">Invoice</string>
     <string name="scanner_mode_whiteboard">Whiteboard</string>
     <string name="scanner_id_note">Capture guide only — Scanly does not verify identity documents.</string>
 </resources>

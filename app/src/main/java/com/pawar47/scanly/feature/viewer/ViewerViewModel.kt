@@ -16,6 +16,9 @@ import com.pawar47.scanly.di.AppContainer
 import com.pawar47.scanly.domain.model.Document
 import com.pawar47.scanly.domain.model.DocumentPage
 import com.pawar47.scanly.domain.ocr.OcrLanguage
+import com.pawar47.scanly.domain.ocr.OcrText
+import com.pawar47.scanly.domain.tools.InvoiceFields
+import com.pawar47.scanly.domain.tools.InvoiceParser
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -39,6 +42,7 @@ data class ViewerUiState(
     val pdfBytes: Long = 0L,
     val recognising: Boolean = false,
     val recognisedText: String = "",
+    val invoice: InvoiceFields? = null,
 )
 
 class ViewerViewModel(
@@ -65,13 +69,15 @@ class ViewerViewModel(
 
     private val exportState = MutableStateFlow(ExportState())
     private val ocrState = MutableStateFlow(OcrState())
+    private val invoiceState = MutableStateFlow<InvoiceFields?>(null)
 
     val state: StateFlow<ViewerUiState> = combine(
         documents.observeDocument(documentId),
         documents.observePages(documentId),
         exportState,
         ocrState,
-    ) { document, pages, export, text ->
+        invoiceState,
+    ) { document, pages, export, text, invoice ->
         ViewerUiState(
             document = document,
             pages = pages,
@@ -81,6 +87,7 @@ class ViewerViewModel(
             pdfBytes = export.bytes,
             recognising = text.running,
             recognisedText = text.text,
+            invoice = invoice,
         )
     }.stateIn(
         scope = viewModelScope,
@@ -208,6 +215,20 @@ class ViewerViewModel(
 
     fun closeText() {
         ocrState.update { it.copy(text = "") }
+    }
+
+    /** Reads the invoice fields from the text already recognised on the pages. */
+    fun showInvoiceFields() {
+        if (state.value.pages.isEmpty()) return
+        viewModelScope.launch {
+            val pages = withContext(Dispatchers.IO) { documents.pages(documentId) }
+            val text = OcrText.join(pages.mapNotNull { page -> page.ocrText })
+            invoiceState.value = InvoiceParser.parse(text)
+        }
+    }
+
+    fun clearInvoiceFields() {
+        invoiceState.value = null
     }
 
     fun clearNotice() {

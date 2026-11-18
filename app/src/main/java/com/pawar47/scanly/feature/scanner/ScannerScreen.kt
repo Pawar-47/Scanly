@@ -680,6 +680,7 @@ private fun modeLabel(mode: CaptureMode): String = stringResource(
         CaptureMode.Passport -> R.string.scanner_mode_passport
         CaptureMode.BusinessCard -> R.string.scanner_mode_card
         CaptureMode.Receipt -> R.string.scanner_mode_receipt
+        CaptureMode.Invoice -> R.string.scanner_mode_invoice
         CaptureMode.Whiteboard -> R.string.scanner_mode_whiteboard
     },
 )

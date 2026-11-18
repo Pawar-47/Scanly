@@ -42,6 +42,15 @@ Engineering milestone. Not a store release.
   tab switching and the Documents empty state.
 - **Tags**: add and remove a document's tags in the viewer's actions sheet; trimmed,
   de-duplicated, capped at 24, and matched by the library search.
+- **Page marks**: highlights, pen ink and text notes as `PageEdits` parameters, drawn on the live
+  preview in a new Mark mode, undoable and re-stamped from the original. Highlights and ink are pure
+  IntArray blending (`AnnotationStamp`, `AnnotationStampTest`), notes use the platform text
+  rasteriser, and `AnnotationCodecTest` covers the new codec fields.
+- **Invoice capture and field extraction**: an Invoice capture mode, and `InvoiceParser` reading
+  number, date, total and currency from recognised text shown in the viewer
+  (`InvoiceParserTest`).
+- **`RtlAndDarkThemeTest`**: components compose in RTL with Arabic and Urdu text in the dark
+  palette.
 - `DuplicateFinderTest`.
 
 ### Changed

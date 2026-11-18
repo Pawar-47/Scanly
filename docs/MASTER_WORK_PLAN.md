@@ -239,6 +239,37 @@ followed by app lock (PIN + biometric) and the PDF text layer.
   four destinations, switching to Tools and Settings, and the Documents empty state.
 - **Document tags**: added and removed from the viewer's actions sheet, trimmed, de-duplicated
   case-insensitively and capped, which is what makes the existing tag search usable.
+
+### Checkpoint 7 — page marks, invoice fields, RTL and dark tests
+
+**Completed**
+
+- **Highlight, pen and text-note marks** (`PageEdits.highlights`/`ink`/`notes`,
+  `domain/imaging/AnnotationStamp`): parameters like the crop, so they undo and re-stamp from the
+  original. Highlights and ink are pure IntArray blending with unit tests; notes use the platform
+  text rasteriser and are sized relative to the page. The codec gained `hl=`, `ink=` and `note=`
+  with a tolerant parse and percent-encoded note text. The editor gained a Mark mode.
+- **Invoice capture and fields** (`CaptureMode.Invoice`, `domain/tools/InvoiceParser`): number,
+  date, total and currency read from recognised text and shown in the viewer; missing fields stay
+  null instead of being invented. Seven unit tests cover the rules.
+- **RTL and dark composition tests** (`RtlAndDarkThemeTest`): the components compose in RTL with
+  Arabic and Urdu text in the dark palette, which catches a crash or blank surface that an English
+  device never shows.
+- **`AnnotationStampTest`** and **`AnnotationCodecTest`** added to the unit suite.
+
+**Still not built, with the reason**
+
+- **PDF annotations, text layer, real redaction** — these act on a PDF file, and the app has no
+  PDF-file editor; PDFBox's runtime behaviour on Android is unverified here, so implementing them
+  would be a claim the brief forbids until they can be validated on a device.
+- **Form fields** — depend on the same PDF-file editor.
+- **Encryption at rest** — retrofitting AES-GCM under every reader (bitmaps, PDF, share, OCR) cannot
+  be validated without a device, and a mistake would make documents unreadable. The app-lock record
+  is sealed by the Keystore; page files are protected by the app sandbox only.
+- **Measurement, object counting, maths recognition** — all need camera calibration and a measured
+  accuracy figure; publishing them without one would be dishonest.
+- **Benchmark figures** — need representative devices; the emulator and a CI runner are not ones.
+- **Complete Arabic and Urdu** — the translations are partial and await native review.
 - **Capture path fix**: the capture call site now passes the (empty) signature map that the
   pipeline gained, which is what failed the previous compile.
 

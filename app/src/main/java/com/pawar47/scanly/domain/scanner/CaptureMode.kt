@@ -22,6 +22,7 @@ enum class CaptureMode(
     Passport(titlePrefix = "Passport", defaultPreset = FilterPreset.Auto, guideAspect = 125f / 88f),
     BusinessCard(titlePrefix = "Business card", defaultPreset = FilterPreset.Auto, guideAspect = 3.5f / 2f),
     Receipt(titlePrefix = "Receipt", defaultPreset = FilterPreset.ShadowFree, guideAspect = 1f / 3.2f),
+    Invoice(titlePrefix = "Invoice", defaultPreset = FilterPreset.Auto, guideAspect = 1f / 1.4142f),
     Whiteboard(titlePrefix = "Whiteboard", defaultPreset = FilterPreset.MagicColor, guideAspect = 4f / 3f),
 }
 
