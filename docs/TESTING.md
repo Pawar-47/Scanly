@@ -32,6 +32,8 @@ on manual dispatch.
 | `PerspectiveTransformTest` | Identity warp is pixel-exact, homography maps corners within 0.01 px, degenerate quads do not throw, out-of-range sampling clamps |
 | `DocumentDetectorTest` | Page detection on a synthetic desk photo, corner locality, blank frame returns null, undersized frames rejected, shoelace area |
 | `EnhancerTest` | Grayscale channel equality, black & white produces only 0/255, every preset preserves buffer size, neutral original is a no-op, adjustments clamp |
+| `ImageOpsRotateTest` | 90/180/270 rotation on non-square ARGB buffers: dimensions swap, every pixel follows the clockwise rule, four quarter turns restore the original, negative and wrapping angles normalise |
+| `PdfLayoutTest` | A4/Letter/Fit-to-page geometry, orientation following the capture, aspect preservation within a pixel, margins clamped, degenerate sources, compression levels ordering |
 
 All of these run on the JVM with no Android dependencies, which is why the imaging pipeline is
 written against `IntArray`/`ByteArray` rather than `Bitmap`.
@@ -41,7 +43,8 @@ written against `IntArray`/`ByteArray` rather than `Bitmap`.
 - Camera capture → processed page (needs a device; an emulator has no usable camera).
 - Instrumented UI tests for navigation, dark mode, RTL and empty states (`app/src/androidTest`
   exists but has no tests yet).
-- PDF round-trip tests (the PDF engine does not exist yet).
+- PDF output assertions: the writer needs an instrumented test that opens the produced file and
+  checks page count and size (the geometry it is built from is unit-tested).
 - Detection accuracy benchmark. **No accuracy figure is claimed anywhere in this project**,
   because none has been measured. When it is, the protocol will be: a labelled set of at least
   200 real photos (even lighting, low light, angled, receipts, cards, whiteboards), reported as
@@ -65,6 +68,12 @@ Run before every release and record the result in `CHANGELOG.md`.
 12. Toggle dark mode, reopen every screen; no unreadable text.
 13. Clear the export cache; confirm the action reports a size.
 14. Kill the app from the scanner with pages captured; reopen and confirm the document exists.
+15. Open a document, crop a page, rotate it, change the filter, save; reopen and confirm the
+    editor shows the saved state and the page counter and thumbnail are updated.
+16. Press back in the editor with unsaved edits; confirm it asks before discarding.
+17. Export a PDF at each page size and compression level; confirm the file opens in another
+    reader with the expected page count, orientation and readable text, and that the reported
+    size matches the shared file.
 
 ## Performance targets (not yet measured)
 

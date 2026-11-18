@@ -197,6 +197,53 @@ object ImageOps {
         return scaled.coerceIn(0, 255)
     }
 
+    /** An ARGB buffer with its dimensions, returned by geometric operations. */
+    data class ArgbImage(val width: Int, val height: Int, val pixels: IntArray)
+
+    /**
+     * Rotates an ARGB buffer clockwise by a multiple of 90 degrees.
+     *
+     * Used by the editor for the rotate control: rotation is a pixel operation on the already
+     * perspective-corrected page, so it must not go through the bitmap layer.
+     */
+    fun rotateArgb(pixels: IntArray, width: Int, height: Int, degrees: Int): ArgbImage {
+        val normalised = ((degrees % 360) + 360) % 360
+        if (normalised == 0) return ArgbImage(width, height, pixels)
+        return when (normalised) {
+            90 -> {
+                // dst(x, y) = src(x = y, y = height - 1 - x); the output is height wide.
+                val outWidth = height
+                val out = IntArray(width * height)
+                for (y in 0 until height) {
+                    for (x in 0 until width) {
+                        out[x * outWidth + (height - 1 - y)] = pixels[y * width + x]
+                    }
+                }
+                ArgbImage(width = outWidth, height = width, pixels = out)
+            }
+            180 -> {
+                val out = IntArray(width * height)
+                for (y in 0 until height) {
+                    for (x in 0 until width) {
+                        out[(height - 1 - y) * width + (width - 1 - x)] = pixels[y * width + x]
+                    }
+                }
+                ArgbImage(width, height, out)
+            }
+            else -> {
+                // dst(x, y) = src(x = width - 1 - y, y = x); the output is height wide.
+                val outWidth = height
+                val out = IntArray(width * height)
+                for (y in 0 until height) {
+                    for (x in 0 until width) {
+                        out[(width - 1 - x) * outWidth + y] = pixels[y * width + x]
+                    }
+                }
+                ArgbImage(width = outWidth, height = width, pixels = out)
+            }
+        }
+    }
+
     /**
      * Rotates a greyscale plane by a multiple of 90 degrees (clockwise).
      *

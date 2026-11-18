@@ -1,0 +1,89 @@
+package com.pawar47.scanly.data.pdf
+
+import android.graphics.Color
+import android.graphics.Paint
+import android.graphics.Rect
+import android.graphics.pdf.PdfDocument
+import com.pawar47.scanly.core.imaging.BitmapIo
+import com.pawar47.scanly.data.storage.DocumentStorage
+import com.pawar47.scanly.domain.model.Document
+import com.pawar47.scanly.domain.model.DocumentPage
+import com.pawar47.scanly.domain.pdf.PdfLayout
+import com.pawar47.scanly.domain.pdf.PdfPageSize
+import com.pawar47.scanly.domain.pdf.PdfQuality
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import java.io.File
+import java.io.FileOutputStream
+
+/**
+ * Writes a document's pages into a real PDF with the platform [PdfDocument] engine.
+ *
+ * Deliberately dependency-free: the app only needs image pages here, which the platform does
+ * perfectly, and it keeps the offline-first promise. Writing happens to a scratch file first
+ * and is moved into place only once every page has been embedded, so an interrupted export
+ * never leaves a truncated PDF where the user expects a readable one.
+ *
+ * Compression is honest about what it does: pages are downsampled to the level's render
+ * dimension before embedding, which is what reduces the file size. Text is not recompressed
+ * and nothing is dropped silently.
+ */
+class PdfExporter(
+    private val storage: DocumentStorage,
+    private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
+) {
+
+    data class Result(val file: File, val pageCount: Int, val sizeBytes: Long)
+
+    suspend fun export(
+        document: Document,
+        pages: List<DocumentPage>,
+        pageSize: PdfPageSize = PdfPageSize.A4,
+        quality: PdfQuality = PdfQuality.Balanced,
+    ): Result? = withContext(ioDispatcher) {
+        if (pages.isEmpty()) return@withContext null
+
+        val profile = PdfLayout.renderProfile(quality)
+        val pdf = PdfDocument()
+        val target = storage.exportFile(document.id, document.title, "pdf")
+        val scratch = File(target.parentFile, "tmp_${target.name}")
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+
+        try {
+            pages.forEachIndexed { index, page ->
+                val bitmap = BitmapIo.decodeFile(File(page.displayPath), profile.renderDimension)
+                    ?: throw IllegalStateException("Page ${index + 1} could not be decoded")
+                try {
+                    val geometry = PdfLayout.geometry(bitmap.width, bitmap.height, pageSize)
+                    val info = PdfDocument.PageInfo
+                        .Builder(geometry.pageWidth, geometry.pageHeight, index + 1)
+                        .create()
+                    val pdfPage = pdf.startPage(info)
+                    pdfPage.canvas.drawColor(Color.WHITE)
+                    pdfPage.canvas.drawBitmap(
+                        bitmap,
+                        null,
+                        Rect(geometry.left, geometry.top, geometry.right, geometry.bottom),
+                        paint,
+                    )
+                    pdf.finishPage(pdfPage)
+                } finally {
+                    bitmap.recycle()
+                }
+            }
+
+            FileOutputStream(scratch).use { output -> pdf.writeTo(output) }
+            if (target.exists()) target.delete()
+            if (!scratch.renameTo(target)) {
+                scratch.copyTo(target, overwrite = true)
+            }
+            Result(file = target, pageCount = pages.size, sizeBytes = target.length())
+        } catch (error: Exception) {
+            null
+        } finally {
+            pdf.close()
+            storage.deleteFile(scratch.absolutePath)
+        }
+    }
+}

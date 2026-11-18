@@ -49,6 +49,7 @@ import com.pawar47.scanly.data.prefs.AppSettings
 import com.pawar47.scanly.data.repo.ImportManager
 import com.pawar47.scanly.di.AppContainer
 import com.pawar47.scanly.feature.home.HomeScreen
+import com.pawar47.scanly.feature.editor.EditorScreen
 import com.pawar47.scanly.feature.library.LibraryScreen
 import com.pawar47.scanly.feature.scanner.ScannerScreen
 import com.pawar47.scanly.feature.settings.SettingsScreen
@@ -130,6 +131,13 @@ fun ScanlyRoot(
                         documentId = dest.documentId,
                         onBack = { navigator.pop() },
                         onOpenLibrary = { navigator.switchTo(Dest.Library) },
+                        onOpenEditor = { navigator.push(Dest.Editor(dest.documentId)) },
+                    )
+
+                    is Dest.Editor -> EditorScreen(
+                        container = container,
+                        documentId = dest.documentId,
+                        onBack = { navigator.pop() },
                     )
                 }
             }

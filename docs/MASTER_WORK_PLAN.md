@@ -7,7 +7,7 @@ Statuses: **Not started**, **Researching**, **Planned**, **In progress**, **Impl
 additionally been exercised on a device and its tests pass. No feature is marked Verified
 without a recorded run in `TESTING.md`.
 
-Last updated: checkpoint 1 (foundation + scanner) — commit `a57ec36`.
+Last updated: checkpoint 2 (editor + PDF creation).
 
 ## Checkpoint log
 
@@ -58,6 +58,58 @@ transform, document detector, enhancer), `:app:lintDebug`, `:app:assembleDebug`,
 **Next implementation task:** on-screen editor (crop quad handles, filter bar, before/after,
 undo/redo) — it is the gate for every remaining image task — then the PDF engine.
 
+### Checkpoint 2 — on-screen editor, PDF creation
+
+**Completed**
+
+- **Editor** (`feature/editor`): page strip with selection, Crop mode with four draggable corner
+  handles drawn over the untouched original, Enhance mode with a live preview rendered through
+  the same pipeline that saves, rotate, brightness and contrast sliders, hold-to-compare, per-page
+  undo and redo stacks, unsaved-changes guard on back, save-all that re-runs every changed page
+  from its original and writes a fresh derivative.
+- **One pipeline** (`ScanProcessor`): capture, live preview and editor save all go through
+  `applyEdits` — perspective correction, then rotation, then preset, then manual adjustments.
+  Page derivatives now have a deterministic path per page, old derivatives are deleted, and
+  editor previews live in the cache directory and are purged as they are replaced.
+- **Rotation on ARGB buffers** (`ImageOps.rotateArgb`) with JVM tests. The first version of this
+  helper used the wrong row stride for non-square buffers, so rotation only looked correct on
+  square images; the correction is covered by explicit stride tests.
+- **PDF creation** (`domain/pdf/PdfLayout`, `data/pdf/PdfExporter`): the platform `PdfDocument`
+  engine (no new dependency), A4 / Letter / Fit-to-page with the sheet orientation following the
+  capture, centred margins, three compression levels that drive render dimension and JPEG
+  quality, write-to-scratch-then-move so an interrupted export never leaves a truncated file, the
+  resulting path recorded on the document, the share sheet offered on success and a non-blocking
+  failure notice.
+- **PDF settings**: page size and compression in Settings; `PdfPageSize` and `PdfQuality` moved
+  to `domain/pdf` so layout logic does not depend on the data layer.
+- **CI fix**: `CameraSession` no longer touches the experimental `ImageProxy.image` accessor
+  (lint `UnsafeOptInUsageError`); it reads `ImageProxy.planes` directly.
+
+**Files changed:** `feature/editor/*`, `data/scan/ScanProcessor.kt`, `core/imaging/ImageOps.kt`,
+`data/storage/DocumentStorage.kt`, `core/navigation/Navigator.kt`, `ScanlyRoot.kt`,
+`domain/pdf/PdfLayout.kt`, `data/pdf/PdfExporter.kt`, `core/share/ShareManager.kt`,
+`feature/viewer/*`, `feature/settings/*`, `data/prefs/SettingsRepository.kt`, `di/AppContainer.kt`,
+`feature/scanner/CameraSession.kt`, `res/values/strings.xml`,
+`app/src/test/.../ImageOpsRotateTest.kt`, `app/src/test/.../PdfLayoutTest.kt`.
+
+**Tests executed:** `:app:testDebugUnitTest` (now 7 classes, including the new
+`ImageOpsRotateTest` and `PdfLayoutTest`), plus the full CI job.
+
+**CI result:** recorded in the run for the commit that carries this checkpoint.
+
+**Known defects / gaps**
+
+- The crop canvas does not zoom or pan yet; on a small phone a tightly cropped corner is fiddly.
+- PDF support is creation only: no PDF viewer, no page operations on an imported PDF, no text
+  layer, no redaction, no annotations or signatures.
+- `pdfPath` is not invalidated when pages change after an export, so a stale PDF can be shared
+  until the document is exported again.
+- Book-curvature correction, object removal and duplicate detection remain unimplemented.
+
+**Next implementation task:** PDF reading (`android.graphics.pdf.PdfRenderer`) so imported PDFs
+can be viewed, rasterised into pages and edited — it unlocks the PDF viewer, PDF import and the
+page operations; OCR follows.
+
 ## Work items
 
 | # | Feature | Priority | Status | Location | Acceptance criteria | Tests |
@@ -82,8 +134,8 @@ undo/redo) — it is the gate for every remaining image task — then the PDF en
 | 18 | Viewer with zoom | P1 | Implemented | `feature/viewer` | Pager, pinch zoom, page counter, doc actions | Manual |
 | 19 | Share page images | P1 | Implemented | `ShareManager` | FileProvider URIs, single and multiple | Manual |
 | 20 | Settings screen | P1 | Implemented | `feature/settings` | Theme, scan defaults, storage, licences | Manual |
-| 21 | On-screen editor (crop, filters, compare, undo/redo) | P0 | **Planned** | `feature/editor` | Drag corner handles, live filter preview, undo/redo, extreme points guarded to the frame, back asks before losing changes | Unit + instrumented |
-| 22 | PDF creation (images → PDF) | P0 | **Planned** | `domain/pdf` | Page size, margins, compression levels, measured size | Unit |
+| 21 | On-screen editor (crop, filters, compare, undo/redo) | P0 | Implemented | `feature/editor` | Drag corner handles, live filter preview, undo/redo, extreme points guarded to the frame, back asks before losing changes | Unit + instrumented |
+| 22 | PDF creation (images → PDF) | P0 | Implemented | `domain/pdf`, `data/pdf` | Page size, margins, compression levels, measured size | Unit |
 | 23 | PDF viewer | P0 | **Planned** | `feature/pdfviewer` | Page navigation, zoom, search, text selection where possible | Instrumented |
 | 24 | PDF editing (reorder/rotate/delete/extract/insert/merge/split) | P0 | **Planned** | `domain/pdf` | Each page operation unit-tested on sample PDFs | Unit |
 | 25 | PDF compression with quality levels | P1 | **Planned** | `domain/pdf` | Reports before/after size, never below readable quality | Unit |

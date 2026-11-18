@@ -1,5 +1,49 @@
 # Changelog
 
+## [0.2.0] — editor + PDF creation (checkpoint 2)
+
+Engineering milestone. Not a store release.
+
+### Added
+
+- **On-screen editor** (`feature/editor`): page strip, crop with four draggable corner handles
+  over the untouched original, live enhancement preview rendered through the same pipeline that
+  saves, rotate, brightness/contrast sliders, hold-to-compare, per-page undo/redo, unsaved-change
+  guard, and a save that rebuilds each changed page from its original.
+- **PDF export** (`domain/pdf/PdfLayout`, `data/pdf/PdfExporter`): A4, Letter and Fit-to-page with
+  the sheet orientation following the capture, centred margins, high/balanced/small compression,
+  scratch-file write then move, recorded `pdfPath`, share sheet on success, non-blocking failure
+  notice.
+- **PDF settings** in Settings: default page size and compression.
+- **Tests**: `ImageOpsRotateTest` (non-square ARGB rotation) and `PdfLayoutTest` (page geometry and
+  compression levels).
+
+### Changed
+
+- `ScanProcessor` is now one pipeline for capture, preview and editor saves; page derivatives have
+  deterministic paths and stale derivatives are deleted.
+- `PdfPageSize` and `PdfQuality` moved from `data/prefs` to `domain/pdf`.
+- `ViewerViewModel` gained PDF export state; the viewer exposes export in the toolbar and the
+  actions sheet.
+
+### Fixed
+
+- CI static analysis failed on `CameraSession` because it read the experimental
+  `ImageProxy.image` accessor; it now reads `ImageProxy.planes`.
+- `ImageOps.rotateArgb` used the source row stride for rotated output, which corrupted rotation of
+  any non-square image; the mapping and stride are corrected and covered by tests.
+
+### Known limitations
+
+- Camera behaviour has not been validated on a physical device.
+- PDF support is creation only: no PDF viewer, import, page operations, text layer, annotations,
+  signatures or redaction yet.
+- An exported PDF is not invalidated automatically when its pages change later.
+- No OCR, specialised tools, AI assistant, app lock or encryption at rest.
+- English only; Urdu and Arabic translations are pending.
+- No detection-accuracy, performance or crash-free-session measurements have been taken, and
+  none are claimed.
+
 ## [0.1.0] — foundation + scanner (checkpoint 1)
 
 First engineering milestone. Not a store release.

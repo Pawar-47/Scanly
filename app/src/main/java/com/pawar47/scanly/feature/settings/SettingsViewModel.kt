@@ -7,7 +7,6 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.pawar47.scanly.core.share.ShareManager
 import com.pawar47.scanly.data.prefs.AppSettings
-import com.pawar47.scanly.data.prefs.PdfQuality
 import com.pawar47.scanly.data.prefs.SettingsRepository
 import com.pawar47.scanly.data.prefs.ThemePreference
 import com.pawar47.scanly.data.repo.DocumentRepository
@@ -15,6 +14,8 @@ import com.pawar47.scanly.di.AppContainer
 import com.pawar47.scanly.domain.model.DocumentFilter
 import com.pawar47.scanly.domain.model.FilterPreset
 import com.pawar47.scanly.domain.model.LibraryQuery
+import com.pawar47.scanly.domain.pdf.PdfPageSize
+import com.pawar47.scanly.domain.pdf.PdfQuality
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -62,6 +63,7 @@ class SettingsViewModel(
     fun setDefaultFilter(value: FilterPreset) = launch { settings.setDefaultFilter(value) }
     fun setJpegQuality(value: Int) = launch { settings.setJpegQuality(value) }
     fun setGridLayout(value: Boolean) = launch { settings.setGridLayout(value) }
+    fun setPdfPageSize(value: PdfPageSize) = launch { settings.setPdfPageSize(value) }
     fun setPdfQuality(value: PdfQuality) = launch { settings.setPdfQuality(value) }
 
     fun clearExportCache() {

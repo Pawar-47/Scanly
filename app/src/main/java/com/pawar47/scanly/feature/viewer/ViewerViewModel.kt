@@ -5,34 +5,67 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
+import com.pawar47.scanly.core.share.ShareManager
+import com.pawar47.scanly.data.pdf.PdfExporter
+import com.pawar47.scanly.data.prefs.SettingsRepository
 import com.pawar47.scanly.data.repo.DocumentRepository
+import com.pawar47.scanly.data.storage.DocumentStorage
 import com.pawar47.scanly.di.AppContainer
 import com.pawar47.scanly.domain.model.Document
 import com.pawar47.scanly.domain.model.DocumentPage
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+
+/** Transient feedback shown under the viewer header; never blocks the page. */
+enum class ViewerNotice { PdfReady, PdfFailed }
 
 data class ViewerUiState(
     val document: Document? = null,
     val pages: List<DocumentPage> = emptyList(),
     val loading: Boolean = true,
+    val exportingPdf: Boolean = false,
+    val notice: ViewerNotice? = null,
+    val pdfBytes: Long = 0L,
 )
 
 class ViewerViewModel(
     private val documents: DocumentRepository,
+    private val storage: DocumentStorage,
+    private val settings: SettingsRepository,
+    private val exporter: PdfExporter,
+    private val share: ShareManager,
     private val documentId: Long,
 ) : ViewModel() {
+
+    private data class ExportState(
+        val running: Boolean = false,
+        val notice: ViewerNotice? = null,
+        val bytes: Long = 0L,
+    )
+
+    private val exportState = MutableStateFlow(ExportState())
 
     val state: StateFlow<ViewerUiState> = combine(
         documents.observeDocument(documentId),
         documents.observePages(documentId),
-    ) { document, pages ->
-        ViewerUiState(document = document, pages = pages, loading = false)
+        exportState,
+    ) { document, pages, export ->
+        ViewerUiState(
+            document = document,
+            pages = pages,
+            loading = false,
+            exportingPdf = export.running,
+            notice = export.notice,
+            pdfBytes = export.bytes,
+        )
     }.stateIn(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(5_000),
@@ -65,10 +98,62 @@ class ViewerViewModel(
         viewModelScope.launch(Dispatchers.IO) { documents.deletePage(pageId) }
     }
 
+    /**
+     * Writes the document to a PDF with the user's page-size and compression defaults, records
+     * the path so the library can show it as PDF-ready, then offers it through the share sheet.
+     */
+    fun exportPdf() {
+        val current = state.value
+        val document = current.document ?: return
+        if (current.pages.isEmpty() || exportState.value.running) return
+
+        viewModelScope.launch {
+            exportState.update { it.copy(running = true, notice = null) }
+            val preferences = settings.settings.first()
+            val result = exporter.export(
+                document = document,
+                pages = current.pages,
+                pageSize = preferences.pdfPageSize,
+                quality = preferences.pdfQuality,
+            )
+
+            if (result == null) {
+                exportState.update { it.copy(running = false, notice = ViewerNotice.PdfFailed) }
+                return@launch
+            }
+
+            withContext(Dispatchers.IO) {
+                documents.setPdfPath(documentId, result.file.absolutePath)
+                val previous = document.pdfPath
+                if (previous != null && previous != result.file.absolutePath) {
+                    // A rename or a fresh export can leave the older PDF behind; drop it.
+                    storage.deleteFile(previous)
+                }
+            }
+            exportState.update {
+                ExportState(running = false, notice = ViewerNotice.PdfReady, bytes = result.sizeBytes)
+            }
+            share.shareFile(result.file, "application/pdf", document.title)
+        }
+    }
+
+    fun clearNotice() {
+        exportState.update { it.copy(notice = null) }
+    }
+
     companion object {
         fun factory(container: AppContainer, documentId: Long): ViewModelProvider.Factory =
             viewModelFactory {
-                initializer { ViewerViewModel(container.documents, documentId) }
+                initializer {
+                    ViewerViewModel(
+                        documents = container.documents,
+                        storage = container.storage,
+                        settings = container.settings,
+                        exporter = container.pdfExporter,
+                        share = container.share,
+                        documentId = documentId,
+                    )
+                }
             }
     }
 }

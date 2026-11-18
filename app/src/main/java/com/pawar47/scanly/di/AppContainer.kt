@@ -3,6 +3,7 @@ package com.pawar47.scanly.di
 import android.content.Context
 import com.pawar47.scanly.core.share.ShareManager
 import com.pawar47.scanly.data.db.ScanlyDatabase
+import com.pawar47.scanly.data.pdf.PdfExporter
 import com.pawar47.scanly.data.prefs.SettingsRepository
 import com.pawar47.scanly.data.repo.DocumentRepository
 import com.pawar47.scanly.data.repo.FolderRepository
@@ -46,6 +47,8 @@ class AppContainer(context: Context) {
     }
 
     val scanProcessor: ScanProcessor by lazy { ScanProcessor(storage) }
+
+    val pdfExporter: PdfExporter by lazy { PdfExporter(storage) }
 
     val imports: ImportManager by lazy {
         ImportManager(

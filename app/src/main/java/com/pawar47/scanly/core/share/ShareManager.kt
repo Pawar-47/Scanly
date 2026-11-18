@@ -52,6 +52,33 @@ class ShareManager(
             true
         }
 
+    /**
+     * Shares one finished file — a generated PDF — from app-private storage.
+     *
+     * The file already lives under `documents/`, which the app's FileProvider exposes, so no
+     * copy is staged and the bytes the user sees are the bytes that were written.
+     */
+    suspend fun shareFile(file: File, mimeType: String, title: String): Boolean =
+        withContext(Dispatchers.IO) {
+            if (!file.exists()) return@withContext false
+            val uri = runCatching {
+                FileProvider.getUriForFile(
+                    context,
+                    "${context.packageName}.fileprovider",
+                    file,
+                )
+            }.getOrNull() ?: return@withContext false
+
+            val intent = Intent(Intent.ACTION_SEND)
+                .putExtra(Intent.EXTRA_STREAM, uri)
+                .setType(mimeType)
+                .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            val chooser = Intent.createChooser(intent, title)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            context.startActivity(chooser)
+            true
+        }
+
     /** Removes staged export files. */
     suspend fun clearCache(): Long = withContext(Dispatchers.IO) {
         var freed = 0L

@@ -44,6 +44,8 @@ import com.pawar47.scanly.data.prefs.ThemePreference
 import com.pawar47.scanly.di.AppContainer
 import com.pawar47.scanly.domain.model.FilterPreset
 import com.pawar47.scanly.domain.model.Formatting
+import com.pawar47.scanly.domain.pdf.PdfPageSize
+import com.pawar47.scanly.domain.pdf.PdfQuality
 
 @Composable
 fun SettingsScreen(
@@ -175,6 +177,67 @@ fun SettingsScreen(
                             )
                         }
                     }
+                }
+            }
+
+            Spacer(Modifier.height(spacing.lg))
+
+            SectionTitle(stringResource(R.string.settings_pdf))
+            SCard(contentPadding = PaddingValues(vertical = spacing.sm), modifier = Modifier.fillMaxWidth()) {
+                Column(modifier = Modifier.padding(horizontal = spacing.lg, vertical = spacing.md)) {
+                    SText(
+                        text = stringResource(R.string.settings_pdf_page_size),
+                        style = ScanlyTheme.typography.bodyStrong,
+                        color = colors.ink,
+                    )
+                    Spacer(Modifier.height(spacing.sm))
+                    Row(
+                        modifier = Modifier.horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(spacing.sm),
+                    ) {
+                        listOf(
+                            PdfPageSize.A4 to R.string.pdf_size_a4,
+                            PdfPageSize.Letter to R.string.pdf_size_letter,
+                            PdfPageSize.FitToImage to R.string.pdf_size_fit,
+                        ).forEach { (size, labelRes) ->
+                            ThemePill(
+                                label = stringResource(labelRes),
+                                selected = state.settings.pdfPageSize == size,
+                                onClick = { viewModel.setPdfPageSize(size) },
+                            )
+                        }
+                    }
+                }
+                SHairline(modifier = Modifier.padding(horizontal = spacing.lg))
+                Column(modifier = Modifier.padding(horizontal = spacing.lg, vertical = spacing.md)) {
+                    SText(
+                        text = stringResource(R.string.settings_pdf_quality),
+                        style = ScanlyTheme.typography.bodyStrong,
+                        color = colors.ink,
+                    )
+                    Spacer(Modifier.height(spacing.sm))
+                    Row(
+                        modifier = Modifier.horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(spacing.sm),
+                    ) {
+                        listOf(
+                            PdfQuality.High to R.string.pdf_quality_high,
+                            PdfQuality.Balanced to R.string.pdf_quality_balanced,
+                            PdfQuality.Small to R.string.pdf_quality_small,
+                        ).forEach { (quality, labelRes) ->
+                            ThemePill(
+                                label = stringResource(labelRes),
+                                selected = state.settings.pdfQuality == quality,
+                                onClick = { viewModel.setPdfQuality(quality) },
+                            )
+                        }
+                    }
+                    Spacer(Modifier.height(spacing.xs))
+                    SText(
+                        text = stringResource(R.string.settings_pdf_quality_body),
+                        style = ScanlyTheme.typography.caption,
+                        color = colors.inkSecondary,
+                    )
                 }
             }
 

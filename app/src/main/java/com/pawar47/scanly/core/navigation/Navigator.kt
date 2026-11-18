@@ -14,6 +14,7 @@ sealed interface Dest {
     data object Settings : Dest
     data object Scanner : Dest
     data class Viewer(val documentId: Long) : Dest
+    data class Editor(val documentId: Long) : Dest
 }
 
 /**

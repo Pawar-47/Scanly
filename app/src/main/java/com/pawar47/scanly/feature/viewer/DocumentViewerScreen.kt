@@ -47,6 +47,7 @@ import com.pawar47.scanly.core.designsystem.components.SEmptyState
 import com.pawar47.scanly.core.designsystem.components.SIconButton
 import com.pawar47.scanly.core.designsystem.components.SInputDialog
 import com.pawar47.scanly.core.designsystem.components.SListItem
+import com.pawar47.scanly.core.designsystem.components.SLoadingRing
 import com.pawar47.scanly.core.designsystem.components.SLoadingState
 import com.pawar47.scanly.core.designsystem.components.SSheet
 import com.pawar47.scanly.core.designsystem.components.SText
@@ -67,6 +68,7 @@ fun DocumentViewerScreen(
     documentId: Long,
     onBack: () -> Unit,
     onOpenLibrary: () -> Unit,
+    onOpenEditor: () -> Unit,
     viewModel: ViewerViewModel = viewModel(
         key = "viewer-$documentId",
         factory = ViewerViewModel.factory(container, documentId),
@@ -120,6 +122,25 @@ fun DocumentViewerScreen(
             )
         }
 
+        val notice = state.notice
+        if (notice != null) {
+            SText(
+                text = when (notice) {
+                    ViewerNotice.PdfReady -> stringResource(
+                        R.string.viewer_pdf_ready,
+                        Formatting.fileSize(state.pdfBytes),
+                    )
+                    ViewerNotice.PdfFailed -> stringResource(R.string.viewer_pdf_failed)
+                },
+                style = ScanlyTheme.typography.caption,
+                color = if (notice == ViewerNotice.PdfFailed) colors.danger else colors.accent,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = spacing.page, vertical = spacing.xxs)
+                    .pointerInput(notice) { detectTapGestures { viewModel.clearNotice() } },
+            )
+        }
+
         when {
             state.loading -> SLoadingState()
             document == null -> SEmptyState(
@@ -168,6 +189,22 @@ fun DocumentViewerScreen(
                         ),
                     )
                     Row(verticalAlignment = Alignment.CenterVertically) {
+                        if (state.exportingPdf) {
+                            SLoadingRing(size = 18.dp, modifier = Modifier.padding(end = spacing.sm))
+                        }
+                        SIconButton(
+                            glyph = Glyph.Pdf,
+                            contentDescription = stringResource(R.string.viewer_export_pdf),
+                            enabled = !state.exportingPdf,
+                            onClick = viewModel::exportPdf,
+                        )
+                        Spacer(Modifier.width(spacing.xs))
+                        SIconButton(
+                            glyph = Glyph.Crop,
+                            contentDescription = stringResource(R.string.editor_open),
+                            onClick = onOpenEditor,
+                        )
+                        Spacer(Modifier.width(spacing.xs))
                         SIconButton(
                             glyph = if (document.favourite) Glyph.StarFilled else Glyph.Star,
                             contentDescription = stringResource(
@@ -196,6 +233,28 @@ fun DocumentViewerScreen(
                 modifier = Modifier.padding(horizontal = ScanlyTheme.spacing.xl),
             )
             Spacer(Modifier.height(ScanlyTheme.spacing.sm))
+            SListItem(
+                title = stringResource(R.string.editor_open),
+                glyph = Glyph.Crop,
+                onClick = {
+                    showActions = false
+                    onOpenEditor()
+                },
+            )
+            SListItem(
+                title = stringResource(R.string.viewer_export_pdf),
+                subtitle = when {
+                    state.exportingPdf -> stringResource(R.string.viewer_exporting)
+                    document.pdfPath != null -> stringResource(R.string.viewer_pdf_exists)
+                    else -> null
+                },
+                glyph = Glyph.Pdf,
+                enabled = state.pages.isNotEmpty() && !state.exportingPdf,
+                onClick = {
+                    showActions = false
+                    viewModel.exportPdf()
+                },
+            )
             SListItem(
                 title = stringResource(R.string.action_rename),
                 glyph = Glyph.Rename,

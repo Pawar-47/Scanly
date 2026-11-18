@@ -39,8 +39,9 @@ from CamScanner, iScanner or Adobe Scan are used.
 | Magic colour / Auto | Implemented | `Enhancer.magicColor` | Grey-world balance + percentile stretch + saturation |
 | Shadow removal | Implemented | `Enhancer.shadowFree` | Divide by large-radius blur |
 | Brightness / contrast / exposure / sharpness | Implemented | `Enhancer.applyAdjustments` | Exposure in stops, unsharp mask sharpening, clamped |
-| Before/after comparison | Not started | — | Planned with the editor |
-| Undo / redo | Not started | — | Model is ready (`PageEdits`), UI pending |
+| On-screen editor | Implemented | `feature/editor` | Crop handles, preset bar, brightness/contrast sliders, rotate, save-all; needs device validation |
+| Before/after comparison | Implemented | `EditorScreen` "Hold to compare" | Shows the untouched original while pressed |
+| Undo / redo | Implemented | `EditorViewModel` per-page stacks | One drag is one undo step; stacks are per page |
 | Finger / object removal, book curvature | Not started | — | Requires inpainting work; not claimed |
 
 ## Documents and library
@@ -69,17 +70,23 @@ from CamScanner, iScanner or Adobe Scan are used.
 | Import images via system picker | Implemented | `ImportManager`, multi-select becomes one document |
 | Receive shared images | Implemented | `ACTION_SEND` filter + `MainActivity` |
 | Share page images | Implemented | `ShareManager` via FileProvider |
-| Import PDF | Not started | Needs the PDF engine to rasterise pages |
-| Export PDF | Not started | Next milestone |
+| Import PDF | Not started | Needs `PdfRenderer`-based import; next milestone |
+| Export PDF | Implemented | `data/pdf/PdfExporter.kt` — A4/Letter/Fit-to-page, margins, three compression levels, measured size, share sheet |
 | Export JPEG/PNG/ZIP, export text | Not started | — |
 | Google Drive / Dropbox / OneDrive | Not started | Not claimed anywhere in the UI |
 
 ## PDF
 
-All PDF capabilities are **not started** except dependency selection (PDFBox-Android,
-Apache-2.0). Creation, viewing, editing, merge/split, compression, annotation, signatures,
-redaction and searchable PDFs are planned; see `MASTER_WORK_PLAN.md`. The viewer currently
-renders page images, not PDF documents.
+| Capability | Status | Notes |
+|---|---|---|
+| Images → PDF, multi-page | Implemented | Platform `PdfDocument`; write-to-scratch then move |
+| Page size, orientation, margins | Implemented | `PdfLayout.geometry`, unit-tested; orientation follows the capture |
+| Compression levels with reported size | Implemented | High / Balanced / Small map to render dimension + JPEG quality; size is reported after writing |
+| PDF viewing | Not started | The document viewer still shows page images, not PDF files |
+| Merge, split, extract, insert, rotate pages | Not started | Needs a PDF reading path first |
+| Annotations, text, shapes, signatures | Not started | — |
+| Real redaction | Not started | Planned with PDFBox; a drawn rectangle will never be called redaction here |
+| Searchable PDF text layer | Not started | Depends on OCR |
 
 ## OCR
 

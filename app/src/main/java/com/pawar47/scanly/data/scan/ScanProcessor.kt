@@ -1,10 +1,13 @@
 package com.pawar47.scanly.data.scan
 
+import android.graphics.Bitmap
 import com.pawar47.scanly.core.imaging.BitmapIo
 import com.pawar47.scanly.core.imaging.Bitmaps
+import com.pawar47.scanly.core.imaging.ImageOps
 import com.pawar47.scanly.data.storage.DocumentStorage
 import com.pawar47.scanly.domain.imaging.Enhancer
 import com.pawar47.scanly.domain.imaging.PerspectiveTransform
+import com.pawar47.scanly.domain.model.DocumentPage
 import com.pawar47.scanly.domain.model.FilterPreset
 import com.pawar47.scanly.domain.model.NewPage
 import com.pawar47.scanly.domain.model.PageEdits
@@ -14,14 +17,21 @@ import kotlinx.coroutines.withContext
 import java.io.File
 
 /**
- * Turns a raw camera capture into a finished page.
+ * The single implementation of the capture pipeline:
  *
- * Pipeline: decode -> perspective correct -> enhance -> write derivative. The captured JPEG
- * is never overwritten, so every later edit re-runs from the untouched original.
+ *     original -> perspective correction -> rotation -> enhancement -> derivative
+ *
+ * The original JPEG is never rewritten, so every edit is reproducible and reversible. Preview
+ * rendering, first-time capture processing and editor re-processing all run through the same
+ * `applyEdits`, which is what keeps a preview identical to the saved result.
  */
 class ScanProcessor(private val storage: DocumentStorage) {
 
     data class Outcome(val page: NewPage, val thumbnailPath: String?)
+
+    data class Rendered(val path: String?, val width: Int, val height: Int)
+
+    private class Pixels(val data: IntArray, val width: Int, val height: Int)
 
     suspend fun processCapture(
         documentId: Long,
@@ -35,53 +45,129 @@ class ScanProcessor(private val storage: DocumentStorage) {
         if (!originalFile.exists()) return@withContext null
 
         val bitmap = BitmapIo.decodeFile(originalFile, maxDimension) ?: return@withContext null
-        val srcWidth = bitmap.width
-        val srcHeight = bitmap.height
-        if (srcWidth < 8 || srcHeight < 8) {
+        if (bitmap.width < 8 || bitmap.height < 8) {
             bitmap.recycle()
             return@withContext null
         }
 
-        var pixels = Bitmaps.toArgb(bitmap)
-        var width = srcWidth
-        var height = srcHeight
-        val crop = quad ?: Quad.FullFrame
+        val edits = PageEdits(
+            crop = quad ?: Quad.FullFrame,
+            filter = preset,
+        )
+        val result = applyEdits(bitmap, edits, maxDimension)
 
-        if (!crop.isFullFrame) {
-            val (outWidth, outHeight) = Enhancer.targetSize(crop, srcWidth, srcHeight, maxDimension)
-            pixels = PerspectiveTransform.warp(pixels, srcWidth, srcHeight, crop, outWidth, outHeight)
+        val processedPath = if (edits.isNeutral) {
+            null
+        } else {
+            val out = Bitmaps.fromArgb(result.data, result.width, result.height)
+            val saved = BitmapIo.saveJpeg(out, processedFile, quality)
+            out.recycle()
+            if (saved) processedFile.absolutePath else null
+        }
+
+        val thumbnailPath = storage.writeThumbnail(
+            documentId,
+            File(processedPath ?: originalFile.absolutePath),
+        )
+
+        if (!bitmap.isRecycled) bitmap.recycle()
+
+        Outcome(
+            page = NewPage(
+                originalPath = originalFile.absolutePath,
+                processedPath = processedPath,
+                edits = edits,
+                width = result.width,
+                height = result.height,
+            ),
+            thumbnailPath = thumbnailPath,
+        )
+    }
+
+    /** Small, fast render for the editor's live preview. */
+    suspend fun renderPreview(
+        page: DocumentPage,
+        edits: PageEdits,
+        maxDimension: Int = 900,
+    ): String? = withContext(Dispatchers.Default) {
+        val original = File(page.originalPath)
+        if (!original.exists()) return@withContext null
+
+        val bitmap = BitmapIo.decodeFile(original, maxDimension) ?: return@withContext null
+        val result = applyEdits(bitmap, edits, maxDimension)
+
+        // Clear first: the new preview shares the same name prefix.
+        storage.clearOldPreviews(page.id)
+        val target = storage.newPreviewFile(page.id)
+        val out = Bitmaps.fromArgb(result.data, result.width, result.height)
+        val saved = BitmapIo.saveJpeg(out, target, 82)
+        out.recycle()
+        if (!bitmap.isRecycled) bitmap.recycle()
+
+        if (saved) target.absolutePath else null
+    }
+
+    /**
+     * Rebuilds a page's derivative from its original at full working resolution.
+     * Returns the new derivative path (null when the page is fully neutral) and its dimensions.
+     */
+    suspend fun reprocess(
+        page: DocumentPage,
+        edits: PageEdits,
+        quality: Int = 88,
+        maxDimension: Int = 2400,
+    ): Rendered? = withContext(Dispatchers.Default) {
+        val original = File(page.originalPath)
+        if (!original.exists()) return@withContext null
+
+        val bitmap = BitmapIo.decodeFile(original, maxDimension) ?: return@withContext null
+        val result = applyEdits(bitmap, edits, maxDimension)
+
+        val target = storage.processedFile(page.documentId, page.id)
+        val newPath = if (edits.isNeutral) {
+            if (target.exists()) target.delete()
+            null
+        } else {
+            val out = Bitmaps.fromArgb(result.data, result.width, result.height)
+            val saved = BitmapIo.saveJpeg(out, target, quality)
+            out.recycle()
+            if (saved) target.absolutePath else null
+        }
+
+        // Drop the capture-time derivative if it is a different file, so storage stays tidy.
+        page.processedPath?.let { previous ->
+            if (previous != newPath && previous != target.absolutePath) {
+                storage.deleteFile(previous)
+            }
+        }
+
+        if (!bitmap.isRecycled) bitmap.recycle()
+        Rendered(path = newPath, width = result.width, height = result.height)
+    }
+
+    private fun applyEdits(bitmap: Bitmap, edits: PageEdits, maxDimension: Int): Pixels {
+        var pixels = Bitmaps.toArgb(bitmap)
+        var width = bitmap.width
+        var height = bitmap.height
+
+        if (!edits.crop.isFullFrame) {
+            val (outWidth, outHeight) = Enhancer.targetSize(edits.crop, width, height, maxDimension)
+            pixels = PerspectiveTransform.warp(pixels, width, height, edits.crop, outWidth, outHeight)
             width = outWidth
             height = outHeight
         }
 
-        val enhanced = Enhancer.apply(pixels, width, height, preset)
-        val neutral = crop.isFullFrame && preset == FilterPreset.Original
-        val processedPath = if (neutral) {
-            null
-        } else {
-            val processedBitmap = Bitmaps.fromArgb(enhanced, width, height)
-            val saved = BitmapIo.saveJpeg(processedBitmap, processedFile, quality)
-            processedBitmap.recycle()
-            if (saved) processedFile.absolutePath else null
+        if (edits.rotationDegrees % 360 != 0) {
+            val rotated = ImageOps.rotateArgb(pixels, width, height, edits.rotationDegrees)
+            pixels = rotated.pixels
+            width = rotated.width
+            height = rotated.height
         }
 
-        val thumbnailSource = File(processedPath ?: originalFile.absolutePath)
-        val thumbnailPath = storage.writeThumbnail(documentId, thumbnailSource)
+        if (edits.filter != FilterPreset.Original || !edits.adjustments.isNeutral) {
+            pixels = Enhancer.apply(pixels, width, height, edits.filter, edits.adjustments)
+        }
 
-        val edits = PageEdits(
-            crop = if (crop.isFullFrame) Quad.FullFrame else crop,
-            filter = preset,
-        )
-
-        val page = NewPage(
-            originalPath = originalFile.absolutePath,
-            processedPath = processedPath,
-            edits = edits,
-            width = width,
-            height = height,
-        )
-
-        if (!bitmap.isRecycled) bitmap.recycle()
-        Outcome(page = page, thumbnailPath = thumbnailPath)
+        return Pixels(pixels, width, height)
     }
 }

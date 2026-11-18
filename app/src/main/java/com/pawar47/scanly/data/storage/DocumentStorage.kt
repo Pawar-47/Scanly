@@ -41,6 +41,25 @@ class DocumentStorage(context: Context) {
 
     fun thumbnailFile(documentId: Long): File = File(documentDir(documentId), "thumb.jpg")
 
+    /** Deterministic derivative path per page, so re-saving never orphans old derivatives. */
+    fun processedFile(documentId: Long, pageId: Long): File =
+        File(documentDir(documentId), "page_${pageId}_processed.jpg")
+
+    /** Scratch space for live editor previews; safe to purge at any time. */
+    val previewDir: File
+        get() = File(appContext.cacheDir, "previews").apply { mkdirs() }
+
+    fun newPreviewFile(pageId: Long): File =
+        File(previewDir, "preview_${pageId}_${System.currentTimeMillis()}.jpg")
+
+    fun clearOldPreviews(pageId: Long) {
+        previewDir.listFiles()?.forEach { file ->
+            if (file.name.startsWith("preview_${pageId}_")) {
+                file.delete()
+            }
+        }
+    }
+
     fun exportFile(documentId: Long, baseName: String, extension: String): File {
         val safeName = baseName.replace(Regex("[^A-Za-z0-9 _.-]"), "_").trim().ifEmpty { "Scanly" }
         return File(documentDir(documentId), "$safeName.$extension")

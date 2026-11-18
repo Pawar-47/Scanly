@@ -142,8 +142,8 @@ class CameraSession(
             if (now - lastAnalysisAt < 220) return
             lastAnalysisAt = now
 
-            val image = proxy.image ?: return
-            val plane = image.planes.firstOrNull() ?: return
+            // `planes` instead of `image`: the same Y plane without the experimental accessor.
+            val plane = proxy.planes.firstOrNull() ?: return
             val buffer = plane.buffer
             val width = proxy.width
             val height = proxy.height

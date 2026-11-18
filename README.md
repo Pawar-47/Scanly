@@ -12,6 +12,12 @@ with Kotlin and Jetpack Compose on a design system written for this app — not 
 - **Correct** captures in pure Kotlin: homography perspective correction with bilinear
   resampling, plus enhancement presets (Auto, Magic colour, Grayscale, Black & white,
   Shadow-free, Brighten) and manual brightness/contrast/exposure/sharpness.
+- **Edit** pages on screen: draggable crop corners over the untouched original, live filter
+  preview through the same pipeline that saves, rotate, hold-to-compare, per-page undo/redo and an
+  unsaved-changes guard.
+- **Export PDF** with the platform PDF engine: A4, Letter or Fit-to-page with the sheet following
+  the capture, three compression levels, the real file size reported, and the share sheet offered
+  on success.
 - **Organise** a local library: search across names, tags and recognised text, filter,
   sort, grid/list, multi-select with bulk favourite / move / duplicate / trash, folders.
 - **Read** documents in a pager with pinch zoom; rename, favourite, share pages, delete
@@ -22,8 +28,8 @@ with Kotlin and Jetpack Compose on a design system written for this app — not 
   backups are excluded, and documents live in app-private storage.
 
 See [docs/MASTER_WORK_PLAN.md](docs/MASTER_WORK_PLAN.md) for the exact status of every
-planned feature, including what is **not** built yet (OCR, the PDF engine, the on-screen
-editor, specialised tools, the AI assistant, app lock and localisation).
+planned feature, including what is **not** built yet (PDF viewing and editing, OCR, specialised
+tools, the AI assistant, app lock and localisation).
 
 ## Install
 

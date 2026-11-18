@@ -11,16 +11,14 @@ import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.pawar47.scanly.domain.model.DocumentSort
 import com.pawar47.scanly.domain.model.FilterPreset
+import com.pawar47.scanly.domain.pdf.PdfPageSize
+import com.pawar47.scanly.domain.pdf.PdfQuality
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.map
 import java.io.IOException
 
 enum class ThemePreference { System, Light, Dark }
-
-enum class PdfPageSize { A4, Letter, FitToImage }
-
-enum class PdfQuality { High, Balanced, Small }
 
 /** Everything the user can change. Immutable so screens can diff cheaply. */
 data class AppSettings(
