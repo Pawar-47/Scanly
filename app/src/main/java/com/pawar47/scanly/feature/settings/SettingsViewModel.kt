@@ -65,6 +65,10 @@ class SettingsViewModel(
     fun setGridLayout(value: Boolean) = launch { settings.setGridLayout(value) }
     fun setPdfPageSize(value: PdfPageSize) = launch { settings.setPdfPageSize(value) }
     fun setPdfQuality(value: PdfQuality) = launch { settings.setPdfQuality(value) }
+    fun setOcrLatin(value: Boolean) = launch { settings.setOcrLatin(value) }
+    fun setOcrDevanagari(value: Boolean) = launch { settings.setOcrDevanagari(value) }
+    fun setOcrChinese(value: Boolean) = launch { settings.setOcrChinese(value) }
+    fun setOcrJapanese(value: Boolean) = launch { settings.setOcrJapanese(value) }
 
     fun clearExportCache() {
         viewModelScope.launch {

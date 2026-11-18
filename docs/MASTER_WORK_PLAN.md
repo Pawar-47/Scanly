@@ -121,6 +121,42 @@ undo/redo) — it is the gate for every remaining image task — then the PDF en
 search over recognised text and an honest report of which scripts actually work, with Urdu and
 Arabic evaluated separately. It is the last P0 item before the specialised tools.
 
+### Checkpoint 3 — on-device OCR
+
+**Completed**
+
+- **OCR engine** (`data/ocr/`): `TextOcrEngine` interface with an `MlKitOcrEngine` implementation;
+  one recogniser per script is created on first use and reused, results are bridged from `Task`
+  to coroutines, and unsupported scripts return "no model" rather than Latin garbage.
+- **Document OCR** (`OcrProcessor`): recognises every page at 2400 px, writes `ocrText` per page,
+  marks pages `Done` or `Failed`, and sets the document's `ocrIndexed` flag — which is what makes
+  the library's existing full-text search find document contents.
+- **Text surface in the viewer**: a "Recognise text" action with a progress state, a text sheet
+  with Copy (system clipboard) and Share (plain text), and notices for "nothing readable" and
+  "no language enabled".
+- **Language selection** in Settings for the four supported scripts, plus a note explaining that
+  Urdu and Arabic have no on-device model in this build.
+- **Pure text rules** (`domain/ocr/OcrText`) with JVM tests: line-ending normalisation, blank-line
+  collapsing, search flattening and preview truncation.
+
+**Files added:** `domain/ocr/OcrText.kt`, `data/ocr/{TextOcrEngine,MlKitOcrEngine,OcrProcessor}.kt`,
+`app/src/test/.../domain/ocr/OcrTextTest.kt`. **Changed:** `ViewerViewModel`,
+`DocumentViewerScreen`, `SettingsScreen`, `SettingsViewModel`, `ShareManager`, `AppContainer`,
+`res/values/strings.xml`.
+
+**Known gaps**
+
+- No word-error-rate measurement: accuracy is unclaimed until a fixture set is measured on device.
+- Urdu and Arabic remain unsupported by the engine; a bundled Tesseract model is the candidate and
+  has not been evaluated.
+- OCR runs over every page each time; there is no "only pages that changed" optimisation, and no
+  background worker, so a long document keeps the viewer busy until it finishes.
+- The script is chosen from Settings; mixed-script documents use a single recogniser.
+
+**Next implementation task:** the specialised tools that need no new engine — QR and barcode
+scanning with the ML Kit barcode library already on the classpath, and a batched image-to-PDF
+flow — then PDFBox for the text layer and redaction.
+
 ## Work items
 
 | # | Feature | Priority | Status | Location | Acceptance criteria | Tests |
@@ -152,8 +188,8 @@ Arabic evaluated separately. It is the last P0 item before the specialised tools
 | 25 | PDF compression with quality levels | P1 | **Planned** | `domain/pdf` | Reports before/after size, never below readable quality | Unit |
 | 26 | Annotations, signatures | P1 | **Planned** | `domain/pdf`, `feature/signature` | Drawn/typed signatures, placement, saved library | Instrumented |
 | 27 | Real redaction | P1 | **Planned** | `domain/pdf` | Verified by re-extracting text and re-rendering the page | Unit |
-| 28 | OCR engine + language selection | P0 | **Planned** | `domain/ocr` | Latin/Devanagari/Chinese/Japanese via ML Kit behind one interface; word error rate reported on a fixture set | Unit + benchmark |
-| 29 | Urdu/Arabic OCR | P0 | **Researching** | `domain/ocr` | Evaluate ML Kit (unsupported) vs Tesseract4Android; report RTL ordering, mixed-script and numeral behaviour honestly | Benchmark |
+| 28 | OCR engine + language selection | P0 | Implemented | `data/ocr`, `domain/ocr` | Latin/Devanagari/Chinese/Japanese via ML Kit behind one interface; word error rate reported on a fixture set | Unit + benchmark |
+| 29 | Urdu/Arabic OCR | P0 | **Blocked** | `domain/ocr` | ML Kit has no model; Tesseract4Android `urd`/`ara` traineddata is the candidate, not evaluated | Benchmark |
 | 30 | Searchable PDF (invisible text layer) | P1 | **Planned** | `domain/pdf` | Text searchable in a third-party reader; positions match page | Unit |
 | 31 | Specialised tools (ID, receipt, whiteboard, QR/barcode, batch) | P1 | **Planned** | `feature/tools` | Each tool has a real pipeline, not a preset button | Instrumented |
 | 32 | AI assistant (provider-agnostic, consent, page references) | P2 | **Planned** | `domain/ai`, `feature/assistant` | Keys never in source; explicit consent before any upload; citations to page numbers | Unit |

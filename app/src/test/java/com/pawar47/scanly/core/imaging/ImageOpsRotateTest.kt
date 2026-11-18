@@ -138,7 +138,16 @@ class ImageOpsRotateTest {
         assertEquals(right.height, left.height)
         assertEquals(right.pixels.toList(), left.pixels.toList())
 
-        val full = ImageOps.rotateArgb(pixels, width, height, 450)
+        // 450 degrees is one quarter turn past a full circle, not a full turn.
+        val quarter = ImageOps.rotateArgb(pixels, width, height, 90)
+        val wrapped = ImageOps.rotateArgb(pixels, width, height, 450)
+        assertEquals(quarter.width, wrapped.width)
+        assertEquals(quarter.height, wrapped.height)
+        assertEquals(quarter.pixels.toList(), wrapped.pixels.toList())
+
+        val full = ImageOps.rotateArgb(pixels, width, height, 720)
+        assertEquals(width, full.width)
+        assertEquals(height, full.height)
         assertEquals(pixels.toList(), full.pixels.toList())
     }
 }

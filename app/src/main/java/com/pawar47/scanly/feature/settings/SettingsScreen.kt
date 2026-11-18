@@ -182,6 +182,47 @@ fun SettingsScreen(
 
             Spacer(Modifier.height(spacing.lg))
 
+            SectionTitle(stringResource(R.string.settings_ocr))
+            SCard(contentPadding = PaddingValues(vertical = spacing.sm), modifier = Modifier.fillMaxWidth()) {
+                SToggleRow(
+                    title = stringResource(R.string.settings_ocr_latin),
+                    subtitle = stringResource(R.string.settings_ocr_latin_body),
+                    checked = state.settings.ocrLatin,
+                    onCheckedChange = viewModel::setOcrLatin,
+                    glyph = Glyph.TextScan,
+                )
+                SHairline(modifier = Modifier.padding(horizontal = spacing.lg))
+                SToggleRow(
+                    title = stringResource(R.string.settings_ocr_devanagari),
+                    checked = state.settings.ocrDevanagari,
+                    onCheckedChange = viewModel::setOcrDevanagari,
+                    glyph = Glyph.TextScan,
+                )
+                SHairline(modifier = Modifier.padding(horizontal = spacing.lg))
+                SToggleRow(
+                    title = stringResource(R.string.settings_ocr_chinese),
+                    checked = state.settings.ocrChinese,
+                    onCheckedChange = viewModel::setOcrChinese,
+                    glyph = Glyph.TextScan,
+                )
+                SHairline(modifier = Modifier.padding(horizontal = spacing.lg))
+                SToggleRow(
+                    title = stringResource(R.string.settings_ocr_japanese),
+                    checked = state.settings.ocrJapanese,
+                    onCheckedChange = viewModel::setOcrJapanese,
+                    glyph = Glyph.TextScan,
+                )
+                SHairline(modifier = Modifier.padding(horizontal = spacing.lg))
+                SText(
+                    text = stringResource(R.string.settings_ocr_unsupported_body),
+                    style = ScanlyTheme.typography.caption,
+                    color = colors.inkSecondary,
+                    modifier = Modifier.padding(horizontal = spacing.lg, vertical = spacing.md),
+                )
+            }
+
+            Spacer(Modifier.height(spacing.lg))
+
             SectionTitle(stringResource(R.string.settings_pdf))
             SCard(contentPadding = PaddingValues(vertical = spacing.sm), modifier = Modifier.fillMaxWidth()) {
                 Column(modifier = Modifier.padding(horizontal = spacing.lg, vertical = spacing.md)) {

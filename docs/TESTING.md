@@ -34,6 +34,7 @@ on manual dispatch.
 | `EnhancerTest` | Grayscale channel equality, black & white produces only 0/255, every preset preserves buffer size, neutral original is a no-op, adjustments clamp |
 | `ImageOpsRotateTest` | 90/180/270 rotation on non-square ARGB buffers: dimensions swap, every pixel follows the clockwise rule, four quarter turns restore the original, negative and wrapping angles normalise |
 | `PdfLayoutTest` | A4/Letter/Fit-to-page geometry, orientation following the capture, aspect preservation within a pixel, margins clamped, degenerate sources, compression levels ordering |
+| `OcrTextTest` | Line-ending and blank-line normalisation, order preserved, page joining that skips empties, search flattening, preview truncation, Urdu/Arabic reported unsupported |
 
 All of these run on the JVM with no Android dependencies, which is why the imaging pipeline is
 written against `IntArray`/`ByteArray` rather than `Bitmap`.
@@ -76,6 +77,11 @@ Run before every release and record the result in `CHANGELOG.md`.
     size matches the shared file.
 18. Import a PDF from the picker and share a PDF into the app from another app; confirm the page
     count matches, the orientation is right and the pages open in the viewer.
+19. Recognise text on a clean printed page; confirm the text sheet content matches the page, copy
+    puts it on the clipboard, sharing reaches a text target, and a library search for a word that
+    only exists inside the document now finds it.
+20. Turn every OCR language off in Settings, run "Recognise text", and confirm the app explains
+    that a language must be enabled instead of returning an empty result.
 
 ## Performance targets (not yet measured)
 

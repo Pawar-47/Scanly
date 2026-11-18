@@ -90,11 +90,17 @@ from CamScanner, iScanner or Adobe Scan are used.
 
 ## OCR
 
-Not started. ML Kit's bundled recognisers (Latin, Devanagari, Chinese, Japanese) are already on
-the classpath and will be wrapped behind a `TextRecognizerEngine` interface. Urdu and Arabic are
-**not** supported by ML Kit text recognition v2; that will be documented and evaluated
-separately (candidate: Tesseract4Android with `urd`/`ara` traineddata). No OCR accuracy claim
-is made yet.
+| Capability | Status | Notes |
+|---|---|---|
+| On-device text recognition | Implemented | `data/ocr/MlKitOcrEngine.kt` behind `TextOcrEngine`; one recogniser per script, created once and reused, no network |
+| Scripts offered | Implemented | Latin (English, French, German, Spanish…), Devanagari, Chinese, Japanese — the four ML Kit text-recognition models on the classpath |
+| Language selection | Implemented | Settings → Text recognition toggles; the first enabled script is used, and OCR refuses to run with none enabled instead of guessing |
+| Page-level and whole-document OCR | Implemented | `data/ocr/OcrProcessor.kt`; writes `ocrText` per page, marks pages `Done`/`Failed`, sets `ocrIndexed` |
+| Search over recognised text | Implemented | The library already queries `PageDao.documentIdsMatching`; OCR is what fills that column |
+| Copy and share extracted text | Implemented | Text sheet with Copy (system clipboard) and Share (plain text) |
+| Urdu and Arabic | **Blocked, stated honestly** | ML Kit text recognition v2 has no Urdu or Arabic model. `OcrLanguage.Urdu`/`Arabic` exist with `supported = false`, the UI does not offer them, and Settings says why. A bundled Tesseract `ara`/`urd` model is the candidate, not yet evaluated |
+| Searchable PDF text layer | Not started | Needs the PDF text layer, which depends on the PDFBox path that is not built |
+| Word-error-rate benchmark | Not started | **No accuracy figure is claimed.** A fixture set with fonts, resolutions and conditions must be measured before any number is published |
 
 ## Tools, AI, security
 

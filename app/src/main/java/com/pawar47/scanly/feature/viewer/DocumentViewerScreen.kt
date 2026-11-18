@@ -1,5 +1,7 @@
 package com.pawar47.scanly.feature.viewer
 
+import android.content.ClipData
+import android.content.ClipboardManager
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.layout.Arrangement
@@ -10,6 +12,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -17,8 +20,10 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -33,6 +38,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -44,11 +50,13 @@ import com.pawar47.scanly.core.designsystem.components.Glyph
 import com.pawar47.scanly.core.designsystem.components.SAlertDialog
 import com.pawar47.scanly.core.designsystem.components.SBadge
 import com.pawar47.scanly.core.designsystem.components.SEmptyState
+import com.pawar47.scanly.core.designsystem.components.SGhostButton
 import com.pawar47.scanly.core.designsystem.components.SIconButton
 import com.pawar47.scanly.core.designsystem.components.SInputDialog
 import com.pawar47.scanly.core.designsystem.components.SListItem
 import com.pawar47.scanly.core.designsystem.components.SLoadingRing
 import com.pawar47.scanly.core.designsystem.components.SLoadingState
+import com.pawar47.scanly.core.designsystem.components.SPrimaryButton
 import com.pawar47.scanly.core.designsystem.components.SSheet
 import com.pawar47.scanly.core.designsystem.components.SText
 import com.pawar47.scanly.core.designsystem.components.ScanlyIcon
@@ -78,6 +86,7 @@ fun DocumentViewerScreen(
     val colors = ScanlyTheme.colors
     val spacing = ScanlyTheme.spacing
     val scope = rememberCoroutineScope()
+    val context = LocalContext.current
 
     var showActions by remember { mutableStateOf(false) }
     var showRename by remember { mutableStateOf(false) }
@@ -124,16 +133,24 @@ fun DocumentViewerScreen(
 
         val notice = state.notice
         if (notice != null) {
+            val noticeText = when (notice) {
+                ViewerNotice.PdfReady -> stringResource(
+                    R.string.viewer_pdf_ready,
+                    Formatting.fileSize(state.pdfBytes),
+                )
+                ViewerNotice.PdfFailed -> stringResource(R.string.viewer_pdf_failed)
+                ViewerNotice.OcrReady -> stringResource(R.string.viewer_ocr_ready)
+                ViewerNotice.OcrEmpty -> stringResource(R.string.viewer_ocr_empty)
+                ViewerNotice.OcrUnsupported -> stringResource(R.string.viewer_ocr_unsupported)
+                ViewerNotice.Copied -> stringResource(R.string.viewer_copied)
+            }
+            val problem = notice == ViewerNotice.PdfFailed ||
+                notice == ViewerNotice.OcrEmpty ||
+                notice == ViewerNotice.OcrUnsupported
             SText(
-                text = when (notice) {
-                    ViewerNotice.PdfReady -> stringResource(
-                        R.string.viewer_pdf_ready,
-                        Formatting.fileSize(state.pdfBytes),
-                    )
-                    ViewerNotice.PdfFailed -> stringResource(R.string.viewer_pdf_failed)
-                },
+                text = noticeText,
                 style = ScanlyTheme.typography.caption,
-                color = if (notice == ViewerNotice.PdfFailed) colors.danger else colors.accent,
+                color = if (problem) colors.danger else colors.accent,
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = spacing.page, vertical = spacing.xxs)
@@ -189,7 +206,7 @@ fun DocumentViewerScreen(
                         ),
                     )
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        if (state.exportingPdf) {
+                        if (state.exportingPdf || state.recognising) {
                             SLoadingRing(size = 18.dp, modifier = Modifier.padding(end = spacing.sm))
                         }
                         SIconButton(
@@ -253,6 +270,20 @@ fun DocumentViewerScreen(
                 onClick = {
                     showActions = false
                     viewModel.exportPdf()
+                },
+            )
+            SListItem(
+                title = stringResource(R.string.viewer_recognise_text),
+                subtitle = if (state.recognising) {
+                    stringResource(R.string.viewer_recognising)
+                } else {
+                    stringResource(R.string.viewer_recognise_text_body)
+                },
+                glyph = Glyph.TextScan,
+                enabled = state.pages.isNotEmpty() && !state.recognising,
+                onClick = {
+                    showActions = false
+                    viewModel.recogniseText()
                 },
             )
             SListItem(
@@ -333,6 +364,57 @@ fun DocumentViewerScreen(
             },
             onDismiss = { deletePageId = null },
         )
+    }
+
+    val recognisedText = state.recognisedText
+    if (recognisedText.isNotEmpty()) {
+        SSheet(onDismiss = viewModel::closeText) {
+            SText(
+                text = stringResource(R.string.ocr_sheet_title),
+                style = ScanlyTheme.typography.section,
+                modifier = Modifier.padding(horizontal = spacing.xl),
+            )
+            Spacer(Modifier.height(spacing.sm))
+            SText(
+                text = recognisedText,
+                style = ScanlyTheme.typography.body,
+                color = colors.inkSecondary,
+                modifier = Modifier
+                    .heightIn(max = 320.dp)
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = spacing.xl),
+            )
+            Spacer(Modifier.height(spacing.lg))
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = spacing.xl),
+                horizontalArrangement = Arrangement.End,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                SGhostButton(
+                    text = stringResource(R.string.ocr_share),
+                    onClick = viewModel::shareText,
+                    tint = colors.inkSecondary,
+                )
+                Spacer(Modifier.width(spacing.sm))
+                SPrimaryButton(
+                    text = stringResource(R.string.ocr_copy),
+                    onClick = {
+                        val clipboard = context.getSystemService(ClipboardManager::class.java)
+                        clipboard?.setPrimaryClip(
+                            ClipData.newPlainText(
+                                context.getString(R.string.ocr_sheet_title),
+                                recognisedText,
+                            ),
+                        )
+                        viewModel.notifyCopied()
+                        viewModel.closeText()
+                    },
+                )
+            }
+            Spacer(Modifier.height(spacing.lg))
+        }
     }
 }
 

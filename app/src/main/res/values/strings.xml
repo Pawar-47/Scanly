@@ -176,6 +176,24 @@
     <string name="viewer_pdf_ready">PDF ready · %1$s · tap to dismiss</string>
     <string name="viewer_pdf_failed">The PDF could not be created. Check that the pages are readable.</string>
 
+    <!-- OCR -->
+    <string name="viewer_recognise_text">Recognise text</string>
+    <string name="viewer_recognise_text_body">Read the text on every page and make it searchable</string>
+    <string name="viewer_recognising">Reading text…</string>
+    <string name="viewer_ocr_ready">Text recognised · open the document actions to copy or share it</string>
+    <string name="viewer_ocr_empty">No text was found in this document.</string>
+    <string name="viewer_ocr_unsupported">Turn on a language under Settings → Text recognition first.</string>
+    <string name="viewer_copied">Text copied to the clipboard</string>
+    <string name="ocr_sheet_title">Recognised text</string>
+    <string name="ocr_copy">Copy</string>
+    <string name="ocr_share">Share</string>
+    <string name="settings_ocr_latin">Latin scripts</string>
+    <string name="settings_ocr_latin_body">English, French, German, Spanish and other Latin-script languages</string>
+    <string name="settings_ocr_devanagari">Devanagari</string>
+    <string name="settings_ocr_chinese">Chinese</string>
+    <string name="settings_ocr_japanese">Japanese</string>
+    <string name="settings_ocr_unsupported_body">Urdu and Arabic are not offered: the on-device engine in this build has no model for them, and a Latin-only guess would be worse than saying so.</string>
+
     <!-- Accessibility -->
     <string name="cd_scan">Scan a document</string>
     <string name="cd_back">Go back</string>

@@ -6,13 +6,16 @@ import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.pawar47.scanly.core.share.ShareManager
+import com.pawar47.scanly.data.ocr.OcrProcessor
 import com.pawar47.scanly.data.pdf.PdfExporter
+import com.pawar47.scanly.data.prefs.AppSettings
 import com.pawar47.scanly.data.prefs.SettingsRepository
 import com.pawar47.scanly.data.repo.DocumentRepository
 import com.pawar47.scanly.data.storage.DocumentStorage
 import com.pawar47.scanly.di.AppContainer
 import com.pawar47.scanly.domain.model.Document
 import com.pawar47.scanly.domain.model.DocumentPage
+import com.pawar47.scanly.domain.ocr.OcrLanguage
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -25,7 +28,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /** Transient feedback shown under the viewer header; never blocks the page. */
-enum class ViewerNotice { PdfReady, PdfFailed }
+enum class ViewerNotice { PdfReady, PdfFailed, OcrReady, OcrEmpty, OcrUnsupported, Copied }
 
 data class ViewerUiState(
     val document: Document? = null,
@@ -34,6 +37,8 @@ data class ViewerUiState(
     val exportingPdf: Boolean = false,
     val notice: ViewerNotice? = null,
     val pdfBytes: Long = 0L,
+    val recognising: Boolean = false,
+    val recognisedText: String = "",
 )
 
 class ViewerViewModel(
@@ -41,6 +46,7 @@ class ViewerViewModel(
     private val storage: DocumentStorage,
     private val settings: SettingsRepository,
     private val exporter: PdfExporter,
+    private val ocr: OcrProcessor,
     private val share: ShareManager,
     private val documentId: Long,
 ) : ViewModel() {
@@ -51,20 +57,30 @@ class ViewerViewModel(
         val bytes: Long = 0L,
     )
 
+    private data class OcrState(
+        val running: Boolean = false,
+        val notice: ViewerNotice? = null,
+        val text: String = "",
+    )
+
     private val exportState = MutableStateFlow(ExportState())
+    private val ocrState = MutableStateFlow(OcrState())
 
     val state: StateFlow<ViewerUiState> = combine(
         documents.observeDocument(documentId),
         documents.observePages(documentId),
         exportState,
-    ) { document, pages, export ->
+        ocrState,
+    ) { document, pages, export, text ->
         ViewerUiState(
             document = document,
             pages = pages,
             loading = false,
             exportingPdf = export.running,
-            notice = export.notice,
+            notice = export.notice ?: text.notice,
             pdfBytes = export.bytes,
+            recognising = text.running,
+            recognisedText = text.text,
         )
     }.stateIn(
         scope = viewModelScope,
@@ -137,8 +153,57 @@ class ViewerViewModel(
         }
     }
 
+    /**
+     * Recognises text on every page with the first script enabled in Settings, stores it on the
+     * page rows (which is what makes library search find document contents) and hands the joined
+     * text to the sheet.
+     */
+    fun recogniseText() {
+        if (state.value.pages.isEmpty() || ocrState.value.running) return
+
+        viewModelScope.launch {
+            ocrState.value = OcrState(running = true)
+            val preferences = settings.settings.first()
+            val language = primaryLanguage(preferences)
+            if (language == null) {
+                ocrState.value = OcrState(notice = ViewerNotice.OcrUnsupported)
+                return@launch
+            }
+            val summary = ocr.recogniseDocument(documentId, language)
+            ocrState.value = if (summary.hasText) {
+                OcrState(notice = ViewerNotice.OcrReady, text = summary.text)
+            } else {
+                OcrState(notice = ViewerNotice.OcrEmpty)
+            }
+        }
+    }
+
+    fun shareText() {
+        val text = ocrState.value.text
+        val title = state.value.document?.title ?: return
+        if (text.isBlank()) return
+        viewModelScope.launch { share.shareText(text, title) }
+    }
+
+    fun notifyCopied() {
+        ocrState.update { it.copy(notice = ViewerNotice.Copied) }
+    }
+
+    fun closeText() {
+        ocrState.update { it.copy(text = "") }
+    }
+
     fun clearNotice() {
         exportState.update { it.copy(notice = null) }
+        ocrState.update { it.copy(notice = null) }
+    }
+
+    private fun primaryLanguage(preferences: AppSettings): OcrLanguage? = when {
+        preferences.ocrLatin -> OcrLanguage.Latin
+        preferences.ocrDevanagari -> OcrLanguage.Devanagari
+        preferences.ocrChinese -> OcrLanguage.Chinese
+        preferences.ocrJapanese -> OcrLanguage.Japanese
+        else -> null
     }
 
     companion object {
@@ -150,6 +215,7 @@ class ViewerViewModel(
                         storage = container.storage,
                         settings = container.settings,
                         exporter = container.pdfExporter,
+                        ocr = container.ocr,
                         share = container.share,
                         documentId = documentId,
                     )

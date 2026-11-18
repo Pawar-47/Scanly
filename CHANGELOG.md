@@ -1,6 +1,6 @@
 # Changelog
 
-## [0.2.0] — editor + PDF creation (checkpoint 2)
+## [0.2.0] — editor, PDF and OCR (checkpoint 2)
 
 Engineering milestone. Not a store release.
 
@@ -18,8 +18,13 @@ Engineering milestone. Not a store release.
   the platform `PdfRenderer` and stored as a normal document, so it can be viewed, cropped,
   enhanced and exported again. The picker and the `ACTION_SEND` filter now accept PDFs.
 - **PDF settings** in Settings: default page size and compression.
-- **Tests**: `ImageOpsRotateTest` (non-square ARGB rotation) and `PdfLayoutTest` (page geometry and
-  compression levels).
+- **On-device OCR** (`data/ocr`, `domain/ocr`): ML Kit recognisers behind a `TextOcrEngine`
+  interface for Latin, Devanagari, Chinese and Japanese; whole-document recognition that stores
+  text per page and feeds the existing library search; a text sheet with copy and share; language
+  toggles in Settings. Urdu and Arabic are reported as unsupported because no on-device model
+  exists, and the UI says so.
+- **Tests**: `ImageOpsRotateTest` (non-square ARGB rotation), `PdfLayoutTest` (page geometry and
+  compression levels) and `OcrTextTest` (text normalisation, joining, previews, script support).
 
 ### Changed
 

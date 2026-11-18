@@ -17,7 +17,10 @@ with Kotlin and Jetpack Compose on a design system written for this app — not 
   unsaved-changes guard.
 - **Export PDF** with the platform PDF engine: A4, Letter or Fit-to-page with the sheet following
   the capture, three compression levels, the real file size reported, and the share sheet offered
-  on success.
+  on success. **Import PDF** renders an existing PDF into pages on device.
+- **Recognise text** with on-device ML Kit (Latin, Devanagari, Chinese, Japanese): text is stored
+  per page, becomes searchable in the library, and can be copied or shared. Urdu and Arabic are
+  reported as unsupported rather than guessed at.
 - **Organise** a local library: search across names, tags and recognised text, filter,
   sort, grid/list, multi-select with bulk favourite / move / duplicate / trash, folders.
 - **Read** documents in a pager with pinch zoom; rename, favourite, share pages, delete

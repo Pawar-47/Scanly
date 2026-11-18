@@ -79,6 +79,19 @@ class ShareManager(
             true
         }
 
+    /** Shares recognised document text as plain text. */
+    suspend fun shareText(text: String, title: String): Boolean = withContext(Dispatchers.IO) {
+        if (text.isBlank()) return@withContext false
+        val intent = Intent(Intent.ACTION_SEND)
+            .setType("text/plain")
+            .putExtra(Intent.EXTRA_SUBJECT, title)
+            .putExtra(Intent.EXTRA_TEXT, text)
+        val chooser = Intent.createChooser(intent, title)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        context.startActivity(chooser)
+        true
+    }
+
     /** Removes staged export files. */
     suspend fun clearCache(): Long = withContext(Dispatchers.IO) {
         var freed = 0L

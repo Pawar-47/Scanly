@@ -3,6 +3,9 @@ package com.pawar47.scanly.di
 import android.content.Context
 import com.pawar47.scanly.core.share.ShareManager
 import com.pawar47.scanly.data.db.ScanlyDatabase
+import com.pawar47.scanly.data.ocr.MlKitOcrEngine
+import com.pawar47.scanly.data.ocr.OcrProcessor
+import com.pawar47.scanly.data.ocr.TextOcrEngine
 import com.pawar47.scanly.data.pdf.PdfExporter
 import com.pawar47.scanly.data.pdf.PdfRasterizer
 import com.pawar47.scanly.data.prefs.SettingsRepository
@@ -52,6 +55,10 @@ class AppContainer(context: Context) {
     val pdfExporter: PdfExporter by lazy { PdfExporter(storage) }
 
     val pdfRasterizer: PdfRasterizer by lazy { PdfRasterizer(appContext, storage) }
+
+    val ocrEngine: TextOcrEngine by lazy { MlKitOcrEngine() }
+
+    val ocr: OcrProcessor by lazy { OcrProcessor(ocrEngine, documents) }
 
     val imports: ImportManager by lazy {
         ImportManager(
