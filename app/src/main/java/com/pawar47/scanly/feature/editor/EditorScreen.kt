@@ -79,6 +79,7 @@ import com.pawar47.scanly.domain.model.Highlight
 import com.pawar47.scanly.domain.model.InkStroke
 import com.pawar47.scanly.domain.model.PointF2
 import com.pawar47.scanly.domain.model.Quad
+import com.pawar47.scanly.domain.model.Redaction
 import com.pawar47.scanly.domain.model.SignaturePlacement
 import com.pawar47.scanly.domain.model.TextNote
 import com.pawar47.scanly.feature.signature.SignaturePadScreen
@@ -89,7 +90,7 @@ import kotlin.math.roundToInt
 private enum class EditorMode { Crop, Enhance, Sign, Annotate }
 
 /** What a drag on the annotate surface produces. */
-private enum class AnnotationTool { Highlight, Pen, Text }
+private enum class AnnotationTool { Highlight, Pen, Text, Redact }
 
 /**
  * The document editor.
@@ -266,9 +267,11 @@ fun EditorScreen(
                     highlights = state.draft.highlights,
                     ink = state.draft.ink,
                     notes = state.draft.notes,
+                    redactions = state.draft.redactions,
                     tool = annotationTool,
                     onHighlight = viewModel::addHighlight,
                     onInk = viewModel::addInkStroke,
+                    onRedaction = viewModel::addRedaction,
                     modifier = Modifier.fillMaxSize(),
                 )
                 mode == EditorMode.Sign -> SignatureSurface(
@@ -368,6 +371,11 @@ fun EditorScreen(
                     text = stringResource(R.string.annotate_text),
                     selected = annotationTool == AnnotationTool.Text,
                     onClick = { annotationTool = AnnotationTool.Text },
+                )
+                SPill(
+                    text = stringResource(R.string.annotate_redact),
+                    selected = annotationTool == AnnotationTool.Redact,
+                    onClick = { annotationTool = AnnotationTool.Redact },
                 )
             }
             Row(
@@ -974,9 +982,11 @@ private fun AnnotateSurface(
     highlights: List<Highlight>,
     ink: List<InkStroke>,
     notes: List<TextNote>,
+    redactions: List<Redaction>,
     tool: AnnotationTool,
     onHighlight: (Highlight) -> Unit,
     onInk: (List<PointF2>) -> Unit,
+    onRedaction: (Redaction) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val accent = ScanlyTheme.colors.accent
@@ -1021,6 +1031,7 @@ private fun AnnotateSurface(
                             if (start != null && end != null) {
                                 when (tool) {
                                     AnnotationTool.Highlight -> onHighlight(rectBetween(start, end, fit))
+                                    AnnotationTool.Redact -> onRedaction(redactionBetween(start, end, fit))
                                     AnnotationTool.Pen -> onInk(strokePoints.map { toNormalised(it, fit) })
                                     AnnotationTool.Text -> Unit
                                 }
@@ -1045,6 +1056,16 @@ private fun AnnotateSurface(
             val fit = fitRect(size, aspect)
             if (fit.width <= 0f || fit.height <= 0f) return@Canvas
 
+            redactions.forEach { redaction ->
+                drawRect(
+                    color = Color.Black,
+                    topLeft = Offset(
+                        fit.left + redaction.left * fit.width,
+                        fit.top + redaction.top * fit.height,
+                    ),
+                    size = Size(redaction.width * fit.width, redaction.height * fit.height),
+                )
+            }
             highlights.forEach { highlight ->
                 drawRect(
                     color = Color(0x6600A0C0),
@@ -1085,15 +1106,25 @@ private fun AnnotateSurface(
 
             val start = dragStart
             val current = dragCurrent
-            if (start != null && current != null && tool == AnnotationTool.Highlight) {
+            if (start != null && current != null &&
+                (tool == AnnotationTool.Highlight || tool == AnnotationTool.Redact)
+            ) {
                 drawRect(
-                    color = Color(0xAA00A0C0),
+                    color = if (tool == AnnotationTool.Redact) {
+                        Color.Black
+                    } else {
+                        Color(0xAA00A0C0)
+                    },
                     topLeft = Offset(minOf(start.x, current.x), minOf(start.y, current.y)),
                     size = Size(
                         kotlin.math.abs(current.x - start.x),
                         kotlin.math.abs(current.y - start.y),
                     ),
-                    style = Stroke(width = 2.dp.toPx()),
+                    style = if (tool == AnnotationTool.Redact) {
+                        androidx.compose.ui.graphics.drawscope.Fill
+                    } else {
+                        Stroke(width = 2.dp.toPx())
+                    },
                 )
             }
             if (tool == AnnotationTool.Pen && strokePoints.size > 1) {
@@ -1122,6 +1153,19 @@ private fun rectBetween(start: Offset, end: Offset, fit: Rect): Highlight {
     val left = minOf(first.x, second.x)
     val top = minOf(first.y, second.y)
     return Highlight(
+        left = left,
+        top = top,
+        width = maxOf(first.x, second.x) - left,
+        height = maxOf(first.y, second.y) - top,
+    )
+}
+
+private fun redactionBetween(start: Offset, end: Offset, fit: Rect): Redaction {
+    val first = toNormalised(start, fit)
+    val second = toNormalised(end, fit)
+    val left = minOf(first.x, second.x)
+    val top = minOf(first.y, second.y)
+    return Redaction(
         left = left,
         top = top,
         width = maxOf(first.x, second.x) - left,

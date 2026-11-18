@@ -19,6 +19,7 @@ import com.pawar47.scanly.domain.model.InkStroke
 import com.pawar47.scanly.domain.model.PageEdits
 import com.pawar47.scanly.domain.model.PointF2
 import com.pawar47.scanly.domain.model.Quad
+import com.pawar47.scanly.domain.model.Redaction
 import com.pawar47.scanly.domain.model.Signature
 import com.pawar47.scanly.domain.model.SignaturePlacement
 import com.pawar47.scanly.domain.model.TextNote
@@ -218,10 +219,18 @@ class EditorViewModel(
         commit(_state.value.draft.copy(ink = _state.value.draft.ink + stroke))
     }
 
-    /** Removes the most recent mark: a note first, then ink, then a highlight. */
+    /** Burns a region to solid black on the page; there is no layer to recover it from. */
+    fun addRedaction(redaction: Redaction) {
+        val clamped = redaction.clamped()
+        if (clamped.width < Redaction.MIN_SIZE || clamped.height < Redaction.MIN_SIZE) return
+        commit(_state.value.draft.copy(redactions = _state.value.draft.redactions + clamped))
+    }
+
+    /** Removes the most recent mark: a redaction first, then a note, ink, or a highlight. */
     fun removeLastAnnotation() {
         val draft = _state.value.draft
         val next = when {
+            draft.redactions.isNotEmpty() -> draft.copy(redactions = draft.redactions.dropLast(1))
             draft.notes.isNotEmpty() -> draft.copy(notes = draft.notes.dropLast(1))
             draft.ink.isNotEmpty() -> draft.copy(ink = draft.ink.dropLast(1))
             draft.highlights.isNotEmpty() -> draft.copy(highlights = draft.highlights.dropLast(1))

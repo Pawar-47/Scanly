@@ -3,7 +3,6 @@ package com.pawar47.scanly.domain.model
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
-
 class AnnotationCodecTest {
 
     @Test
@@ -36,6 +35,19 @@ class AnnotationCodecTest {
             PageEditsCodec.encode(PageEdits(notes = listOf(TextNote(text, 0.1f, 0.1f)))),
         )
         assertEquals(text, decoded.notes[0].text)
+    }
+
+    @Test
+    fun `a redaction survives a round trip and makes the page non-neutral`() {
+        val edits = PageEdits(
+            redactions = listOf(Redaction(left = 0.3f, top = 0.4f, width = 0.2f, height = 0.1f)),
+        )
+        assertTrue(!edits.isNeutral)
+
+        val decoded = PageEditsCodec.decode(PageEditsCodec.encode(edits))
+        assertEquals(1, decoded.redactions.size)
+        assertEquals(0.3f, decoded.redactions[0].left, 0.01f)
+        assertEquals(0.1f, decoded.redactions[0].height, 0.01f)
     }
 
     @Test

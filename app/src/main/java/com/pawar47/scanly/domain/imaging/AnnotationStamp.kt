@@ -3,6 +3,7 @@ package com.pawar47.scanly.domain.imaging
 import com.pawar47.scanly.core.imaging.ImageOps
 import com.pawar47.scanly.domain.model.Highlight
 import com.pawar47.scanly.domain.model.InkStroke
+import com.pawar47.scanly.domain.model.Redaction
 import kotlin.math.ceil
 import kotlin.math.floor
 import kotlin.math.hypot
@@ -52,6 +53,48 @@ object AnnotationStamp {
                 for (x in left until right) {
                     val index = y * pageWidth + x
                     out[index] = blend(out[index], colour, strength)
+                }
+            }
+        }
+        return out
+    }
+
+    /** Solid black; a redaction replaces pixels rather than covering them with ink on top. */
+    val REDACTION_COLOUR: Int = ImageOps.argb(0, 0, 0)
+
+    /**
+     * Burns the region to solid black.
+     *
+     * This is genuine content removal for the pages this app stores: a derivative is written as a
+     * JPEG with no text layer, so whatever was under the rectangle is gone from the saved file.
+     * It is redaction of a page image, not of a PDF file: a black rectangle drawn on a PDF that
+     * still carries its text would not be redaction, and the app does not offer that.
+     */
+    fun applyRedactions(
+        page: IntArray,
+        pageWidth: Int,
+        pageHeight: Int,
+        redactions: List<Redaction>,
+        colour: Int = REDACTION_COLOUR,
+    ): IntArray {
+        if (pageWidth <= 0 || pageHeight <= 0 || redactions.isEmpty()) return page
+        if (page.size < pageWidth * pageHeight) return page
+
+        val out = page.copyOf()
+        redactions.forEach { redaction ->
+            val clamped = redaction.clamped()
+            val left = (clamped.left * pageWidth).toInt().coerceIn(0, pageWidth - 1)
+            val top = (clamped.top * pageHeight).toInt().coerceIn(0, pageHeight - 1)
+            val right = ((clamped.left + clamped.width) * pageWidth)
+                .toInt()
+                .coerceIn(left + 1, pageWidth)
+            val bottom = ((clamped.top + clamped.height) * pageHeight)
+                .toInt()
+                .coerceIn(top + 1, pageHeight)
+            for (y in top until bottom) {
+                val row = y * pageWidth
+                for (x in left until right) {
+                    out[row + x] = colour
                 }
             }
         }

@@ -31,8 +31,16 @@ class PdfRasterizer(
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
 ) {
 
+    private val text = PdfBoxText(context)
+
     sealed interface Outcome {
-        data class Rasterised(val pages: List<NewPage>, val firstPage: File?) : Outcome
+        /** Page images, the first page file, and the text already embedded in each page. */
+        data class Rasterised(
+            val pages: List<NewPage>,
+            val firstPage: File?,
+            val texts: List<String?> = emptyList(),
+        ) : Outcome
+
         data object Failed : Outcome
     }
 
@@ -66,7 +74,7 @@ class PdfRasterizer(
         target
     }.getOrNull()
 
-    private fun render(
+    private suspend fun render(
         source: File,
         documentId: Long,
         maxDimension: Int,
@@ -77,6 +85,7 @@ class PdfRasterizer(
                 if (renderer.pageCount <= 0) return Outcome.Failed
 
                 val pages = mutableListOf<NewPage>()
+                val texts = mutableListOf<String?>()
                 var firstPage: File? = null
 
                 for (index in 0 until renderer.pageCount) {
@@ -96,6 +105,9 @@ class PdfRasterizer(
                                     width = width,
                                     height = height,
                                 )
+                                // The embedded text is what makes an imported PDF searchable
+                                // without running OCR over its rendering.
+                                texts += text.pageText(source, index + 1)
                                 if (firstPage == null) firstPage = files.original
                             }
                         } finally {
@@ -107,7 +119,7 @@ class PdfRasterizer(
                 return if (pages.isEmpty()) {
                     Outcome.Failed
                 } else {
-                    Outcome.Rasterised(pages = pages, firstPage = firstPage)
+                    Outcome.Rasterised(pages = pages, firstPage = firstPage, texts = texts)
                 }
             }
         }

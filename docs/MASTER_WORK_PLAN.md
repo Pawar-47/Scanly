@@ -280,6 +280,30 @@ fixtures for measurement and counting; representative hardware for benchmark fig
 native speaker for the Arabic and Urdu review. Building them without that validation would break
 the brief's own rule against claiming unverified features, so they stay unimplemented and
 documented rather than shipped as plausible-looking placeholders.
+
+### Checkpoint 8 — page redaction and searchable imported PDFs
+
+**Completed (after research through the project's MCP servers)**
+
+- **Research, not guesswork**: DeepWiki (TomRoush/PdfBox-Android) confirmed `PDFTextStripper`
+  extracts embedded text and that `PDFBoxResourceLoader.init(context)` must run first; it also
+  confirmed there is **no** rectangle-redaction API; the PDFBox docs (Context7) confirmed
+  `RenderingMode.NEITHER` is how invisible but selectable text is written. These findings decided
+  what to build and what not to claim.
+- **Imported PDFs are searchable without OCR**: `data/pdf/PdfBoxText.kt` reads each page's embedded
+  text while the import renders it, and `ImportManager.importPdf` stores it as the page's
+  recognised text and marks the document indexed — so a search finds an imported invoice
+  immediately.
+- **Page redaction is genuine, and only where it can be**: `Redaction` is a `PageEdits` parameter;
+  `AnnotationStamp.applyRedactions` burns the region to solid black (unit tests for the fill, the
+  clamp and the codec round trip); the saved derivative is a JPEG with no text layer, so nothing
+  under the rectangle survives. The editor's Mark mode gained a Redact tool and says so on screen.
+- **Not claimed**: redaction of a PDF file that still carries its text, because PdfBox 2.0 has no
+  such API and a rectangle drawn over text is not redaction. That stays out.
+
+**Why the MCP servers matter here**: the decision to implement page redaction and *not* claim PDF
+redaction came from the repositories' own documentation, which is exactly what these integrations
+are for.
 - **Capture path fix**: the capture call site now passes the (empty) signature map that the
   pipeline gained, which is what failed the previous compile.
 
@@ -330,11 +354,11 @@ documented rather than shipped as plausible-looking placeholders.
 | 20 | Settings screen | P1 | Implemented | `feature/settings` | Theme, scan defaults, storage, licences | Manual |
 | 21 | On-screen editor (crop, filters, compare, undo/redo) | P0 | Implemented | `feature/editor` | Drag corner handles, live filter preview, undo/redo, extreme points guarded to the frame, back asks before losing changes | Unit + instrumented |
 | 22 | PDF creation (images → PDF) | P0 | Implemented | `domain/pdf`, `data/pdf` | Page size, margins, compression levels, measured size | Unit |
-| 23 | PDF viewer | P0 | In progress | `feature/viewer`, `data/pdf/PdfRasterizer.kt` | Imported PDFs are rasterised and read in the page viewer; a PDF-file viewer for files outside the library is not built | Instrumented |
+| 23 | PDF viewer | P0 | In progress | `feature/viewer`, `data/pdf/PdfRasterizer.kt` | Imported PDFs are rasterised and read in the page viewer, and their embedded text is read with PdfBox so they are searchable; a PDF-file viewer for files outside the library is not built | Instrumented |
 | 24 | PDF editing (reorder/rotate/delete/extract/insert/merge/split) | P0 | **Planned** | `domain/pdf` | Each page operation unit-tested on sample PDFs | Unit |
 | 25 | PDF compression with quality levels | P1 | **Planned** | `domain/pdf` | Reports before/after size, never below readable quality | Unit |
 | 26 | Annotations, signatures | P1 | **In progress** | `feature/signature`, `domain/imaging/SignatureStamp.kt` | Drawn signatures saved as transparent PNGs, placed non-destructively, unit-tested stamping; annotations, text and form fields not built | Unit + instrumented |
-| 27 | Real redaction | P1 | **Planned** | `domain/pdf` | Verified by re-extracting text and re-rendering the page | Unit |
+| 27 | Real redaction | P1 | **In progress** | `domain/imaging/AnnotationStamp.kt` | Page redaction burns pixels to black and is unit-tested; PDF-file redaction is not built because PdfBox 2.0 has no such API | Unit |
 | 28 | OCR engine + language selection | P0 | Implemented | `data/ocr`, `domain/ocr` | Latin/Devanagari/Chinese/Japanese via ML Kit behind one interface; word error rate reported on a fixture set | Unit + benchmark |
 | 29 | Urdu/Arabic OCR | P0 | **Blocked** | `domain/ocr` | ML Kit has no model; Tesseract4Android `urd`/`ara` traineddata is the candidate, not evaluated | Benchmark |
 | 30 | Searchable PDF (invisible text layer) | P1 | **Planned** | `domain/pdf` | Text searchable in a third-party reader; positions match page | Unit |

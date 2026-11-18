@@ -18,7 +18,7 @@ com.pawar47.scanly
 │   ├── db/              Room entities, DAOs, database, mappers
 │   ├── export/          JPEG/PNG/ZIP writers
 │   ├── ocr/             ML Kit recognisers + document OCR
-│   ├── pdf/             PDF writer + PDF rasteriser (platform engines)
+│   ├── pdf/             PDF writer, rasteriser and PdfBox text reader
 │   ├── prefs/           DataStore settings
 │   ├── repo/            repositories + import manager
 │   ├── scan/            capture processing pipeline
@@ -79,12 +79,16 @@ re-edit and "compare with original" work. Derivatives have a deterministic path 
 does not accumulate orphans. Live previews are written to the cache directory and purged as they
 are replaced.
 
-**PDF with platform engines.** `data/pdf/PdfExporter` writes PDFs with `android.graphics.pdf
-.PdfDocument` and `data/pdf/PdfRasterizer` reads them with `PdfRenderer`; page geometry lives in
-`domain/pdf/PdfLayout` as pure Kotlin so it can be unit-tested without a device. Compression is
-honest: pages are downsampled to the level's render dimension before they are embedded. Writes go
-to a scratch file first and are moved into place only when every page succeeded, so an interrupted
-export never leaves a truncated PDF. PDFBox remains on the classpath for the text layer and
+**PDF with the right engine for each job.** `data/pdf/PdfExporter` writes PDFs with
+`android.graphics.pdf.PdfDocument`, `data/pdf/PdfRasterizer` renders them with `PdfRenderer`, and
+`data/pdf/PdfBoxText` reads the text a PDF already carries with PdfBox `PDFTextStripper`.
+PdfDocument is used for writing because it ships with the platform, and PdfBox only for reading
+because it must register its assets once (`PDFBoxResourceLoader.init`). Page geometry lives in
+`domain/pdf/PdfLayout` as pure Kotlin so it can be unit-tested without a device, and the choice of
+what each engine does came from research through the project's MCP servers rather than from memory.
+Compression is honest: pages are downsampled to the level's render dimension before they are
+embedded. Writes go to a scratch file first and are moved into place only when every page
+succeeded, so an interrupted export never leaves a truncated PDF. PDFBox remains on the classpath for the text layer and
 redaction work, which has not been built.
 
 **Storage layout.** `filesDir/documents/<documentId>/` holds

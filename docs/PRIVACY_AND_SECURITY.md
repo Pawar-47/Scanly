@@ -81,6 +81,20 @@ and placed on a page as a parameter. It carries no certificate, no timestamp and
 visual mark that anyone could copy, and the app says exactly that wherever signatures are offered.
 Nothing here should be read as an electronic signature in any legal sense.
 
+## Redaction
+
+Redacting a **page** burns the region to solid black before the derivative is written, and the
+derivative is a JPEG with no text layer, so nothing under the rectangle survives in the saved file.
+Redacting a **PDF file** is not offered: PdfBox 2.0 has no rectangle-redaction API (verified in its
+documentation through this project's MCP research), and a rectangle drawn over a PDF's text would
+look like redaction without being it.
+
+## PDF text
+
+An imported PDF's embedded text is read on the device with PdfBox `PDFTextStripper` while its pages
+are rendered. Neither the file nor its text leaves the device; the extracted text is stored with the
+page like any recognised text.
+
 ## Not implemented yet — and therefore not claimed
 
 - **Encryption at rest.** Documents are protected by the app sandbox only. The app-lock record

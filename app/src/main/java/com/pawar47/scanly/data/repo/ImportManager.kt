@@ -8,6 +8,7 @@ import com.pawar47.scanly.data.prefs.SettingsRepository
 import com.pawar47.scanly.data.storage.DocumentStorage
 import com.pawar47.scanly.domain.model.DocumentSource
 import com.pawar47.scanly.domain.model.NewPage
+import com.pawar47.scanly.domain.model.OcrStatus
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
@@ -87,7 +88,14 @@ class ImportManager(
 
             when (val rasterised = pdfs.rasterise(uri, documentId, quality = quality)) {
                 is PdfRasterizer.Outcome.Rasterised -> {
-                    documents.appendPages(documentId, rasterised.pages)
+                    val ids = documents.appendPages(documentId, rasterised.pages)
+                    var indexed = false
+                    ids.forEachIndexed { index, pageId ->
+                        val pageText = rasterised.texts.getOrNull(index) ?: return@forEachIndexed
+                        documents.setPageOcr(pageId, pageText, OcrStatus.Done)
+                        indexed = true
+                    }
+                    documents.markOcrIndexed(documentId, indexed)
                     rasterised.firstPage?.let { file ->
                         documents.setThumbnail(documentId, storage.writeThumbnail(documentId, file))
                     }

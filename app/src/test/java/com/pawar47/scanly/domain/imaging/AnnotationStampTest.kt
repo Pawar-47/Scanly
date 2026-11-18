@@ -4,6 +4,7 @@ import com.pawar47.scanly.core.imaging.ImageOps
 import com.pawar47.scanly.domain.model.Highlight
 import com.pawar47.scanly.domain.model.InkStroke
 import com.pawar47.scanly.domain.model.PointF2
+import com.pawar47.scanly.domain.model.Redaction
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
@@ -102,6 +103,35 @@ class AnnotationStampTest {
             highlights = listOf(Highlight(0.2f, 0.2f, 0.4f, 0.4f)),
         )
         assertEquals(copy.toList(), page.toList())
+    }
+
+    @Test
+    fun `a redaction replaces the pixels under it with solid black`() {
+        val stamped = AnnotationStamp.applyRedactions(
+            page = whitePage(),
+            pageWidth = width,
+            pageHeight = height,
+            redactions = listOf(Redaction(left = 0.25f, top = 0.25f, width = 0.5f, height = 0.5f)),
+        )
+
+        for (y in 3..8) {
+            for (x in 3..8) {
+                assertEquals(ImageOps.argb(0, 0, 0), pixel(stamped, x, y))
+            }
+        }
+        assertEquals(ImageOps.argb(255, 255, 255), pixel(stamped, 0, 0))
+        assertEquals(ImageOps.argb(255, 255, 255), pixel(stamped, 11, 11))
+    }
+
+    @Test
+    fun `a redaction outside the page is clamped and still lands`() {
+        val stamped = AnnotationStamp.applyRedactions(
+            page = whitePage(),
+            pageWidth = width,
+            pageHeight = height,
+            redactions = listOf(Redaction(left = 0.9f, top = 0.9f, width = 0.5f, height = 0.5f)),
+        )
+        assertEquals(ImageOps.argb(0, 0, 0), pixel(stamped, 11, 11))
     }
 
     @Test

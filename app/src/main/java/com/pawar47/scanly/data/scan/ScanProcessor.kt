@@ -196,6 +196,10 @@ class ScanProcessor(private val storage: DocumentStorage) {
             pixels = stampNotes(pixels, width, height, edits.notes)
         }
 
+        if (edits.redactions.isNotEmpty()) {
+            pixels = AnnotationStamp.applyRedactions(pixels, width, height, edits.redactions)
+        }
+
         return Pixels(pixels, width, height)
     }
 

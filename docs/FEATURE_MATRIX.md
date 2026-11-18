@@ -71,7 +71,9 @@ from CamScanner, iScanner or Adobe Scan are used.
 | Import images via system picker | Implemented | `ImportManager`, multi-select becomes one document |
 | Receive shared images | Implemented | `ACTION_SEND` filter for images and PDFs + `MainActivity` |
 | Share page images | Implemented | `ShareManager` via FileProvider |
-| Import PDF | Implemented | `data/pdf/PdfRasterizer.kt` — pages rendered on device with `PdfRenderer` and stored as images, so an imported PDF can be viewed, edited and re-exported |
+| Import PDF | Implemented | `data/pdf/PdfRasterizer.kt` — pages rendered on device with `PdfRenderer` and stored as images, so an imported PDF can be viewed, edited and re-exported. The text already embedded in each page is read with PdfBox `PDFTextStripper` (after `PDFBoxResourceLoader.init`) and stored as the page's recognised text, so an import is searchable without an OCR run |
+| Real redaction on a page | Implemented | `Redaction` is a `PageEdits` parameter and `AnnotationStamp.applyRedactions` burns the region to solid black (unit-tested). The saved derivative is a JPEG with no text layer, so nothing under the rectangle survives in the file. This is redaction of a page image; redaction of a PDF that still carries its text is **not** built, and the app does not present a rectangle over a PDF as secure |
+| Redaction of a PDF file | Not started | PdfBox 2.0 has no rectangle-redaction API (confirmed in its docs through the project's MCP research); doing it by hand needs content-stream surgery and device validation |
 | Export PDF | Implemented | `data/pdf/PdfExporter.kt` — A4/Letter/Fit-to-page, margins, three compression levels, measured size, share sheet |
 | Export JPEG, PNG and ZIP | Implemented | `data/export/DocumentExporter.kt` — JPEG copies the processed page, PNG re-encodes losslessly, ZIP packs the selection |
 | Export recognised text | Implemented | The viewer's OCR sheet shares plain text, and the library export sheet writes one `.txt` per selected document that has recognised text |
@@ -89,7 +91,7 @@ from CamScanner, iScanner or Adobe Scan are used.
 | Signatures on a page | Implemented (page editor) | A drawn signature saved as a transparent PNG, placed as a `SignaturePlacement` parameter so it is draggable, resizable, undoable and re-stamped from the original on save. `SignatureStamp` is unit-tested. The UI says it is a visual mark, not a cryptographic signature |
 | Highlights, pen ink and text notes on a page | Implemented (page editor) | `Highlight`, `InkStroke` and `TextNote` are `PageEdits` parameters; highlights and ink are pure IntArray blending (`AnnotationStamp`, unit-tested), notes use the platform text rasteriser. All are undoable and re-stamped from the original |
 | Annotation editors on a PDF file, and form fields | Not started | The app has no PDF-file editor; fields and PDF annotations need that first |
-| Real redaction | Not started | Planned with PDFBox; a drawn rectangle will never be called redaction here |
+| Real redaction | In progress | Redaction of a **page** is genuine: the pixels are burned to black and the saved page is an image with no text layer, covering and unit-tested. Redaction of a **PDF file** is not built, because PdfBox 2.0 has no rectangle-redaction API, and a black rectangle over a PDF's text will never be called redaction here |
 | Searchable PDF text layer | Not started | Depends on OCR |
 
 ## OCR

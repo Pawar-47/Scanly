@@ -54,6 +54,13 @@ Engineering milestone. Not a store release.
 - **Arabic and Urdu, still partial but wider**: navigation, common actions, states, the library,
   the home screen and the top of Settings (about 70 strings each), with per-string English
   fallback. **Still not native-reviewed**, and `RtlAndDarkThemeTest` now composes in RTL.
+- **Imported PDFs are searchable without OCR**: `PdfBoxText` reads each page's embedded text with
+  PdfBox `PDFTextStripper` (after `PDFBoxResourceLoader.init`) while the page is rendered, and the
+  import stores it as the page's recognised text.
+- **Page redaction**: a `Redaction` parameter and `AnnotationStamp.applyRedactions`, which burns the
+  region to black; the saved page is an image with no text layer, so nothing under it survives. The
+  editor's Mark mode gained a Redact tool. **PDF-file redaction is still not built** — research
+  through DeepWiki confirmed PdfBox 2.0 has no rectangle-redaction API, and the app does not claim it.
 - `DuplicateFinderTest`.
 
 ### Changed

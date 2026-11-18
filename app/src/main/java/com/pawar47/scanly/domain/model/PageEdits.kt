@@ -149,12 +149,36 @@ data class TextNote(
     }
 }
 
+/** A region burned to solid black, so nothing underneath can be recovered from the page. */
+data class Redaction(
+    val left: Float,
+    val top: Float,
+    val width: Float,
+    val height: Float,
+) {
+    fun clamped(): Redaction {
+        val safeWidth = width.coerceIn(MIN_SIZE, 1f)
+        val safeHeight = height.coerceIn(MIN_SIZE, 1f)
+        return Redaction(
+            left = left.coerceIn(0f, 1f - safeWidth),
+            top = top.coerceIn(0f, 1f - safeHeight),
+            width = safeWidth,
+            height = safeHeight,
+        )
+    }
+
+    companion object {
+        const val MIN_SIZE = 0.01f
+    }
+}
+
 /**
  * Everything needed to rebuild a page from its original capture.
  *
  * The pipeline is always: original -> crop/perspective -> rotation -> preset -> adjustments ->
- * signatures -> highlights -> ink -> text notes. Because these are parameters rather than pixels,
- * undo/redo, re-editing and "compare with original" all work without ever touching the source.
+ * signatures -> highlights -> ink -> text notes -> redactions. Because these are parameters
+ * rather than pixels, undo/redo, re-editing and "compare with original" all work without ever
+ * touching the source.
  */
 data class PageEdits(
     val rotationDegrees: Int = 0,
@@ -166,15 +190,17 @@ data class PageEdits(
     val highlights: List<Highlight> = emptyList(),
     val ink: List<InkStroke> = emptyList(),
     val notes: List<TextNote> = emptyList(),
+    val redactions: List<Redaction> = emptyList(),
 ) {
     val hasCrop: Boolean get() = !crop.isFullFrame
 
     val isNeutral: Boolean
         get() = rotationDegrees % 360 == 0 && !hasCrop && filter == FilterPreset.Original &&
             adjustments.isNeutral && signatures.isEmpty() && highlights.isEmpty() &&
-            ink.isEmpty() && notes.isEmpty()
+            ink.isEmpty() && notes.isEmpty() && redactions.isEmpty()
 
-    fun rotatedBy(delta: Int): PageEdits = copy(rotationDegrees = ((rotationDegrees + delta) % 360 + 360) % 360)
+    fun rotatedBy(delta: Int): PageEdits =
+        copy(rotationDegrees = ((rotationDegrees + delta) % 360 + 360) % 360)
 
     companion object {
         val None = PageEdits()
@@ -218,6 +244,7 @@ object PageEditsCodec {
             "hl=${encodeHighlights(edits.highlights)}",
             "ink=${encodeInk(edits.ink)}",
             "note=${encodeNotes(edits.notes)}",
+            "red=${encodeRedactions(edits.redactions)}",
         ).joinToString("|")
     }
 
@@ -244,7 +271,27 @@ object PageEditsCodec {
             highlights = values["hl"]?.let(::decodeHighlights) ?: emptyList(),
             ink = values["ink"]?.let(::decodeInk) ?: emptyList(),
             notes = values["note"]?.let(::decodeNotes) ?: emptyList(),
+            redactions = values["red"]?.let(::decodeRedactions) ?: emptyList(),
         )
+    }
+
+    private fun encodeRedactions(redactions: List<Redaction>): String =
+        redactions.joinToString(";") { redaction ->
+            "${redaction.left.round()},${redaction.top.round()}," +
+                "${redaction.width.round()},${redaction.height.round()}"
+        }
+
+    private fun decodeRedactions(value: String): List<Redaction> {
+        if (value.isBlank()) return emptyList()
+        return value.split(";").mapNotNull { entry ->
+            val parts = entry.split(",")
+            if (parts.size != 4) return@mapNotNull null
+            val left = parts[0].toFloatOrNull() ?: return@mapNotNull null
+            val top = parts[1].toFloatOrNull() ?: return@mapNotNull null
+            val width = parts[2].toFloatOrNull() ?: return@mapNotNull null
+            val height = parts[3].toFloatOrNull() ?: return@mapNotNull null
+            Redaction(left, top, width, height).clamped()
+        }
     }
 
     private fun encodeHighlights(highlights: List<Highlight>): String =

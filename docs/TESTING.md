@@ -40,7 +40,7 @@ on manual dispatch.
 | `PinPolicyTest` | Length, digits and guessable-pattern rules; derivation determinism per salt, salt sensitivity, iteration sensitivity, verification, short-salt rejection |
 | `SignatureStampTest` | Opaque placement covers exactly its rectangle, transparency leaves the page untouched, half alpha blends, the caller's buffer is never modified, out-of-page placements clamp |
 | `SignaturePlacementCodecTest` | Placements round-trip through the page codec, a signed page is not neutral, malformed entries are dropped, placements clamp on decode, older pages still decode |
-| `AnnotationStampTest` | A highlight tints exactly its rectangle, zero alpha changes nothing, ink lands on the stroke and not beside it, one-point strokes draw nothing, buffers are never modified |
+| `AnnotationStampTest` | A highlight tints exactly its rectangle, zero alpha changes nothing, ink lands on the stroke and not beside it, one-point strokes draw nothing, a redaction turns its rectangle solid black and clamps, buffers are never modified |
 | `AnnotationCodecTest` | Highlights, ink and notes round-trip; note text with separators and newlines survives; any annotation makes a page non-neutral; malformed entries are dropped; older pages still decode |
 | `InvoiceParserTest` | Number, date, total and currency from a typical invoice; the grand total wins over a subtotal; a symbol is reported; an unlabelled date is found; missing fields stay null |
 
@@ -57,6 +57,11 @@ written against `IntArray`/`ByteArray` rather than `Bitmap`.
   palette. The scan flow and the lock screen are still covered only by the manual checklist below.
 - PDF output assertions: the writer needs an instrumented test that opens the produced file and
   checks page count and size (the geometry it is built from is unit-tested).
+- PdfBox on Android: `PdfBoxText` (embedded-text extraction) needs a device run before it is called
+  verified; the research that shaped it is recorded in `MASTER_WORK_PLAN.md` checkpoint 8.
+- Page redaction against a real capture: the fill and clamp are unit-tested, but that the saved
+  derivative really carries no recoverable content needs an instrumented test that re-reads the
+  derivative.
 - Detection accuracy benchmark. **No accuracy figure is claimed anywhere in this project**,
   because none has been measured. When it is, the protocol will be: a labelled set of at least
   200 real photos (even lighting, low light, angled, receipts, cards, whiteboards), reported as

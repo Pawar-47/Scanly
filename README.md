@@ -17,7 +17,8 @@ built with Kotlin and Jetpack Compose on a design system written for this app â€
   unsaved-changes guard.
 - **Export PDF** with the platform PDF engine: A4, Letter or Fit-to-page with the sheet following
   the capture, three compression levels, the real file size reported, and the share sheet offered
-  on success. **Import PDF** renders an existing PDF into pages on device.
+  on success. **Import PDF** renders an existing PDF into pages on device, and reads the text the PDF
+  already carries with PdfBox so the import is searchable without OCR.
 - **Recognise text** with on-device ML Kit (Latin, Devanagari, Chinese, Japanese): text is stored
   per page, becomes searchable in the library, and can be copied or shared. Urdu and Arabic are
   reported as unsupported rather than guessed at.
@@ -35,8 +36,9 @@ built with Kotlin and Jetpack Compose on a design system written for this app â€
 - **Sign** a page: draw a signature once, then place it as a parameter that moves, resizes,
   undoes and re-saves with the page. It is a visual mark, not a cryptographic signature, and the
   app says so.
-- **Mark** a page: highlight, pen and text notes are parameters too, so they undo and re-stamp
-  from the original capture rather than being painted in.
+- **Mark** a page: highlight, pen, text notes and redaction are parameters too, so they undo and
+  re-stamp from the original capture. A redaction burns the pixels away and the saved page is an
+  image with no text layer; redaction of a PDF file is not built, and the app says so.
 - **Read an invoice**: an Invoice capture mode, and number, date, total and currency extracted
   from recognised text â€” missing fields are shown as missing, never guessed.
 - **Non-destructive by construction:** every page keeps its original capture; edits are
