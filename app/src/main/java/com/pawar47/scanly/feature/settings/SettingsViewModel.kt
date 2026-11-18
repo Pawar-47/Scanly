@@ -10,6 +10,7 @@ import com.pawar47.scanly.data.prefs.AppSettings
 import com.pawar47.scanly.data.prefs.SettingsRepository
 import com.pawar47.scanly.data.prefs.ThemePreference
 import com.pawar47.scanly.data.repo.DocumentRepository
+import com.pawar47.scanly.data.security.LockStore
 import com.pawar47.scanly.di.AppContainer
 import com.pawar47.scanly.domain.model.DocumentFilter
 import com.pawar47.scanly.domain.model.FilterPreset
@@ -36,6 +37,7 @@ class SettingsViewModel(
     private val settings: SettingsRepository,
     documents: DocumentRepository,
     private val share: ShareManager,
+    private val lock: LockStore,
 ) : ViewModel() {
 
     private val message = MutableStateFlow<String?>(null)
@@ -77,6 +79,32 @@ class SettingsViewModel(
         }
     }
 
+    /** Stores a PIN and turns the lock on. The PIN policy decides whether it is acceptable. */
+    fun enableLock(pin: String) {
+        viewModelScope.launch {
+            val stored = withContext(Dispatchers.IO) { lock.setPin(pin) }
+            if (stored) {
+                settings.setAppLockEnabled(true)
+                message.value = "App lock enabled"
+            } else {
+                message.value = "That PIN is too easy to guess. Use 4–8 digits that are not a run."
+            }
+        }
+    }
+
+    /** Turns the lock off only with the current PIN. */
+    fun disableLock(pin: String) {
+        viewModelScope.launch {
+            val cleared = withContext(Dispatchers.IO) { lock.clearWithPin(pin) }
+            if (cleared) {
+                settings.setAppLockEnabled(false)
+                message.value = "App lock turned off"
+            } else {
+                message.value = "That PIN is not right"
+            }
+        }
+    }
+
     fun clearMessage() {
         message.value = null
     }
@@ -92,6 +120,7 @@ class SettingsViewModel(
                     settings = container.settings,
                     documents = container.documents,
                     share = container.share,
+                    lock = container.lockStore,
                 )
             }
         }

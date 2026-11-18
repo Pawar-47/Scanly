@@ -30,7 +30,9 @@ import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -51,6 +53,7 @@ import com.pawar47.scanly.di.AppContainer
 import com.pawar47.scanly.feature.home.HomeScreen
 import com.pawar47.scanly.feature.editor.EditorScreen
 import com.pawar47.scanly.feature.library.LibraryScreen
+import com.pawar47.scanly.feature.lock.LockScreen
 import com.pawar47.scanly.feature.scanner.ScannerScreen
 import com.pawar47.scanly.feature.settings.SettingsScreen
 import com.pawar47.scanly.feature.tools.ToolsScreen
@@ -70,6 +73,19 @@ fun ScanlyRoot(
     val darkTheme = settings.resolveDark(isSystemInDarkTheme())
 
     ScanlyTheme(darkTheme = darkTheme) {
+        // The lock is checked before anything else is composed: no screen, no document title
+        // and no thumbnail is drawn until the owner has unlocked the app.
+        var unlocked by remember { mutableStateOf(false) }
+        val lockRequired = settings.appLockEnabled &&
+            remember(settings.appLockEnabled) { container.lockStore.hasPin() }
+        if (lockRequired && !unlocked) {
+            LockScreen(
+                store = container.lockStore,
+                onUnlocked = { unlocked = true },
+            )
+            return@ScanlyTheme
+        }
+
         BackHandler(enabled = navigator.canGoBack) { navigator.pop() }
 
         LaunchedEffect(sharedImage) {

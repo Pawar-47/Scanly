@@ -37,6 +37,7 @@ on manual dispatch.
 | `OcrTextTest` | Line-ending and blank-line normalisation, order preserved, page joining that skips empties, search flattening, preview truncation, Urdu/Arabic reported unsupported |
 | `DuplicateFinderTest` | Groups by first-page hash, oldest first, ignores missing and blank hashes, ignores trashed documents, reports every group |
 | `CaptureGuideTest` | Every mode keeps its shape in portrait, landscape and square frames, stays inside and centred, respects coverage, degenerates safely |
+| `PinPolicyTest` | Length, digits and guessable-pattern rules; derivation determinism per salt, salt sensitivity, iteration sensitivity, verification, short-salt rejection |
 
 All of these run on the JVM with no Android dependencies, which is why the imaging pipeline is
 written against `IntArray`/`ByteArray` rather than `Bitmap`.
@@ -90,6 +91,11 @@ Run before every release and record the result in `CHANGELOG.md`.
     survive, then duplicate a page and delete it again.
 23. Select three documents in the library, export PDFs from the selection bar, and confirm three
     files reach the share sheet and each document is marked PDF-ready.
+24. Turn the app lock on with a PIN, kill and reopen the app: the lock screen must appear before
+    any title or thumbnail; a wrong PIN clears the entry and shows the error; the right PIN
+    unlocks; the biometric prompt unlocks, and cancelling it leaves the app locked.
+25. Turn the lock off with a wrong PIN and confirm it refuses; then with the right PIN and
+    confirm the lock screen no longer appears on the next launch.
 
 ## Performance targets (not yet measured)
 

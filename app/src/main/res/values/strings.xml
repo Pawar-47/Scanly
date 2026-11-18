@@ -230,6 +230,23 @@
     <string name="tools_privacy_note">Every tool here runs on this device. Nothing is uploaded.</string>
     <string name="action_copy">Copy</string>
 
+    <!-- App lock -->
+    <string name="settings_app_lock">App lock</string>
+    <string name="settings_app_lock_body">Ask for a PIN or biometrics when Scanly opens</string>
+    <string name="settings_set_pin">Set a PIN</string>
+    <string name="settings_disable_pin">Enter your PIN to turn the lock off</string>
+    <string name="settings_pin_hint">4 to 8 digits</string>
+    <string name="settings_lock_off">Turn off</string>
+    <string name="settings_lock_note">The PIN is stored as a salted PBKDF2 hash, sealed with a key that never leaves the Android Keystore. Scanly cannot recover a forgotten PIN: turn the lock off and on again from this screen to choose a new one.</string>
+    <string name="lock_title">Scanly is locked</string>
+    <string name="lock_subtitle">Enter your PIN to open your documents</string>
+    <string name="lock_wrong_pin">That PIN is not right</string>
+    <string name="lock_clear">Clear</string>
+    <string name="lock_confirm">Unlock</string>
+    <string name="lock_biometric">Use biometrics or your device PIN</string>
+    <string name="lock_biometric_body">Unlock Scanly without typing your PIN</string>
+    <string name="lock_biometric_failed">Biometric unlock was cancelled or failed</string>
+
     <!-- Accessibility -->
     <string name="cd_scan">Scan a document</string>
     <string name="cd_back">Go back</string>

@@ -116,7 +116,7 @@ from CamScanner, iScanner or Adobe Scan are used.
 | Passport, business card, invoice scanners | Not started | Same pipeline could host guides; not claimed yet |
 | Page measurement, object counting, maths recognition | Not started | Needs calibration and an honest accuracy statement; not claimed |
 | AI assistant (provider-agnostic, opt-in) | Not started | Settings keys are modelled; no network code exists |
-| App lock (PIN + biometric) | Not started | Biometric dependency present; no lock screen yet |
+| App lock (PIN + biometric) | Implemented | PIN stored as a salted PBKDF2 hash sealed by an Android Keystore AES-GCM key (`data/security`); unlock by PIN or the platform biometric/device-credential prompt; the gate is composed before any screen. `PinPolicyTest` covers the PIN rules. Not yet exercised on a device |
 | Encrypted document storage | Not started | — |
 | Localisation (English shipped; Urdu/Arabic pending) | In progress — all UI text is in `strings.xml`, RTL is enabled |
 | Accessibility pass (TalkBack labels, dynamic type) | Partially implemented — content descriptions and 48 dp targets exist; full audit pending |

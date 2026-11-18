@@ -181,6 +181,12 @@ flow — then PDFBox for the text layer and redaction.
   each get a dashed guide sized to their shape, their own starting enhancement and document
   title; the guide geometry is pure and unit-tested, and the ID card mode says on screen that it
   does not verify identity.
+- **App lock** (`domain/security/PinPolicy`, `data/security/*`, `feature/lock`): the PIN is
+  never stored — a salted PBKDF2-HMAC-SHA256 record is, sealed with an AES-256-GCM key that
+  lives in the Android Keystore. Unlock by keypad or by the platform's biometric or
+  device-credential prompt, which is why `MainActivity` extends `FragmentActivity`. The gate is
+  composed before anything else, so no title or thumbnail is drawn while locked. PIN rules are
+  unit-tested (`PinPolicyTest`, 7 cases).
 
 **Known gaps**
 
@@ -232,7 +238,7 @@ followed by app lock (PIN + biometric) and the PDF text layer.
 | 30 | Searchable PDF (invisible text layer) | P1 | **Planned** | `domain/pdf` | Text searchable in a third-party reader; positions match page | Unit |
 | 31 | Specialised tools (ID, receipt, whiteboard, QR/barcode, batch) | P1 | **In progress** | `feature/tools` | QR/barcode reading, batch images → PDF and duplicate detection are real; ID/passport/receipt/whiteboard presets, measurement and counting are not built | Manual |
 | 32 | AI assistant (provider-agnostic, consent, page references) | P2 | **Planned** | `domain/ai`, `feature/assistant` | Keys never in source; explicit consent before any upload; citations to page numbers | Unit |
-| 33 | App lock (PIN + biometric, Keystore) | P1 | **Planned** | `domain/security` | Wrong PIN, biometric failure, restart behaviour tested | Instrumented |
+| 33 | App lock (PIN + biometric, Keystore) | P1 | Implemented | `data/security`, `domain/security`, `feature/lock` | PIN rules unit-tested; salted PBKDF2 record sealed with an Android Keystore AES-GCM key; BiometricPrompt/device credential; gate before any screen | Unit + instrumented pending |
 | 34 | Encryption at rest (optional) | P2 | **Planned** | `domain/security` | Algorithm, key management and backup implications documented and tested | Instrumented |
 | 35 | Localisation (en, ur, ar) + RTL | P1 | **In progress** | `res/values*` | All UI strings externalised; RTL layouts verified | Instrumented |
 | 36 | Accessibility audit | P1 | **In progress** | all features | TalkBack labels, 48 dp targets, dynamic type, contrast audit | Manual |

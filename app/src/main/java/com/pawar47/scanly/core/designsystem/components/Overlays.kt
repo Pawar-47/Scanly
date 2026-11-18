@@ -26,6 +26,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -37,6 +38,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
@@ -327,6 +329,8 @@ fun SInputDialog(
     initialValue: String = "",
     placeholder: String = "",
     dismissLabel: String = "Cancel",
+    visualTransformation: VisualTransformation = VisualTransformation.None,
+    keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
 ) {
     var value by remember { mutableStateOf(initialValue) }
     val colors = ScanlyTheme.colors
@@ -348,6 +352,8 @@ fun SInputDialog(
                 singleLine = true,
                 textStyle = ScanlyTheme.typography.body.copy(color = colors.ink),
                 cursorBrush = SolidColor(colors.accent),
+                visualTransformation = visualTransformation,
+                keyboardOptions = keyboardOptions,
                 modifier = Modifier
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(ScanlyTheme.radii.sm))

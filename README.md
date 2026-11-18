@@ -30,6 +30,9 @@ built with Kotlin and Jetpack Compose on a design system written for this app â€
   single pages.
 - **Non-destructive by construction:** every page keeps its original capture; edits are
   stored as parameters (`PageEdits`) and re-applied on demand.
+- **Lock it** with a PIN or the device's biometrics: the PIN is kept as a salted PBKDF2 hash
+  sealed by an Android Keystore key, never in plaintext, and the lock screen is composed before
+  any document title or thumbnail.
 - **Private by default:** no network permission is used by any core feature, no analytics,
   backups are excluded, and documents live in app-private storage.
 

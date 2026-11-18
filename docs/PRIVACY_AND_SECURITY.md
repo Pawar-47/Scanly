@@ -13,10 +13,34 @@ analytics SDK.
 | Page images, derivatives, thumbnails | `filesDir/documents/<id>/` | Android app sandbox (per-app UID) |
 | Document metadata, page rows, folders | Room database in `databases/scanly.db` | App sandbox |
 | Preferences | DataStore in `files/…/scanly_settings.preferences_pb` | App sandbox |
+| App-lock PIN record | `filesDir/lock.bin` | App sandbox + AES-256-GCM sealed with an Android Keystore key |
 | Staged shares | `cacheDir/exports/` | App sandbox, cleared by the user |
 
 `android:allowBackup="false"` plus an explicit `data_extraction_rules.xml` exclude every
 domain from cloud backup and device transfer, so documents cannot leak through Google Backup.
+`fullBackupContent="false"` covers the same ground on Android 10–11, where extraction rules
+are not read.
+
+## App lock
+
+- The PIN is never stored. What is written is the PBKDF2-HMAC-SHA256 derivation record:
+  iteration count, a 16-byte random salt and a 256-bit derived key.
+- That record is encrypted with AES-256-GCM under a key generated in the Android Keystore
+  (alias `scanly_lock_v1`, non-exportable). Copying `lock.bin` off the device is therefore not
+  enough to attack the PIN, and a tampered file fails to decrypt instead of verifying against
+  garbage.
+- Verification compares with `MessageDigest.isEqual` and runs off the main thread.
+- `PinPolicy` refuses fewer than 4 or more than 8 digits, non-digits, one repeated digit, runs
+  (`1234`, `9876`) and repeated blocks (`1212`, `123123`), and is unit-tested.
+- Unlocking also accepts the platform's biometric or device-credential prompt through
+  `BiometricPrompt`. The app never sees a fingerprint or face: the platform reports success or
+  an error code.
+- The lock is checked before any screen is composed, so no title or thumbnail is drawn while
+  locked. It is shown on launch; it is not re-armed on every resume.
+- **Recovery:** there is no PIN reset that keeps the documents readable. A forgotten PIN means
+  turning the lock off and on again from Settings with the device unlocked, or clearing the
+  app's data, which deletes the documents with it. This is stated in Settings rather than
+  discovered.
 
 ## Permissions
 
@@ -25,7 +49,7 @@ domain from cloud backup and device transfer, so documents cannot leak through G
 | `CAMERA` | Scanning | On first opening the scanner |
 | `INTERNET` | Reserved for the opt-in AI assistant | Never requested; no core feature uses it |
 | `POST_NOTIFICATIONS` | Progress for long background jobs | Only when such a job starts (not yet implemented) |
-| `USE_BIOMETRIC` | App lock | Only when the user enables the lock (not yet implemented) |
+| `USE_BIOMETRIC` | App lock | Only when the user turns the lock on |
 | `VIBRATE` | Capture feedback | Never requested |
 
 No storage permissions: imports use the Storage Access Framework and exports use FileProvider.
@@ -51,12 +75,10 @@ rule, not an enforced one; the next step is a lint-style check that fails CI on 
 
 ## Not implemented yet — and therefore not claimed
 
-- **App lock.** `appLockEnabled` / `biometricUnlock` exist in settings but no gate is shown.
-  Until BiometricPrompt and PIN verification are implemented and tested, the app does not
-  pretend to lock anything.
-- **Encryption at rest.** Documents are protected by the app sandbox only. When encryption is
-  added, this document will state the algorithm (planned AES-256-GCM via Keystore), key
-  management, rotation, recovery behaviour, protected file set and backup implications.
+- **Encryption at rest.** Documents are protected by the app sandbox only. The app-lock record
+  is sealed by the Keystore, but the page images themselves are not encrypted by Scanly. When
+  that changes, this document will state the algorithm, key management, rotation, recovery
+  behaviour, protected file set and backup implications.
 - **Redaction.** No redaction feature exists, so nothing can be misrepresented as secure.
 
 ## AI assistant policy (for when it lands)

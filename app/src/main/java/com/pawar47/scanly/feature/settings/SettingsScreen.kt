@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -25,6 +26,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -57,6 +60,8 @@ fun SettingsScreen(
     val colors = ScanlyTheme.colors
     val spacing = ScanlyTheme.spacing
     var showLicences by remember { mutableStateOf(false) }
+    var showSetPin by remember { mutableStateOf(false) }
+    var showDisablePin by remember { mutableStateOf(false) }
 
     Column(
         modifier = Modifier
@@ -284,6 +289,28 @@ fun SettingsScreen(
 
             Spacer(Modifier.height(spacing.lg))
 
+            SectionTitle(stringResource(R.string.settings_privacy))
+            SCard(contentPadding = PaddingValues(vertical = spacing.sm), modifier = Modifier.fillMaxWidth()) {
+                SToggleRow(
+                    title = stringResource(R.string.settings_app_lock),
+                    subtitle = stringResource(R.string.settings_app_lock_body),
+                    checked = state.settings.appLockEnabled,
+                    glyph = Glyph.Lock,
+                    onCheckedChange = { enabled ->
+                        if (enabled) showSetPin = true else showDisablePin = true
+                    },
+                )
+                SHairline(modifier = Modifier.padding(horizontal = spacing.lg))
+                SText(
+                    text = stringResource(R.string.settings_lock_note),
+                    style = ScanlyTheme.typography.caption,
+                    color = colors.inkSecondary,
+                    modifier = Modifier.padding(horizontal = spacing.lg, vertical = spacing.md),
+                )
+            }
+
+            Spacer(Modifier.height(spacing.lg))
+
             SectionTitle(stringResource(R.string.settings_storage))
             SCard(contentPadding = PaddingValues(vertical = spacing.sm), modifier = Modifier.fillMaxWidth()) {
                 Column(modifier = Modifier.padding(horizontal = spacing.lg, vertical = spacing.md)) {
@@ -347,6 +374,36 @@ fun SettingsScreen(
 
             Spacer(Modifier.height(120.dp))
         }
+    }
+
+    if (showSetPin) {
+        SInputDialog(
+            title = stringResource(R.string.settings_set_pin),
+            confirmLabel = stringResource(R.string.action_save),
+            placeholder = stringResource(R.string.settings_pin_hint),
+            visualTransformation = PasswordVisualTransformation(),
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
+            onConfirm = { pin ->
+                viewModel.enableLock(pin)
+                showSetPin = false
+            },
+            onDismiss = { showSetPin = false },
+        )
+    }
+
+    if (showDisablePin) {
+        SInputDialog(
+            title = stringResource(R.string.settings_disable_pin),
+            confirmLabel = stringResource(R.string.settings_lock_off),
+            placeholder = stringResource(R.string.settings_pin_hint),
+            visualTransformation = PasswordVisualTransformation(),
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
+            onConfirm = { pin ->
+                viewModel.disableLock(pin)
+                showDisablePin = false
+            },
+            onDismiss = { showDisablePin = false },
+        )
     }
 
     if (showLicences) {
