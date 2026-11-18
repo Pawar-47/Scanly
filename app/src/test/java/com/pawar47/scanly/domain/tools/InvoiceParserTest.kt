@@ -67,4 +67,13 @@ class InvoiceParserTest {
         assertNull(fields.number)
         assertEquals("10.00", fields.total)
     }
+
+    @Test
+    fun `a lower-case label still yields the number`() {
+        // substringAfter is case-sensitive, so a lower-case label used to fall through to a
+        // later line and return its date as the invoice number.
+        val fields = InvoiceParser.parse("invoice no: AB-12-7\nDate: 2026-05-04")
+        assertEquals("AB-12-7", fields.number)
+        assertEquals("2026-05-04", fields.date)
+    }
 }

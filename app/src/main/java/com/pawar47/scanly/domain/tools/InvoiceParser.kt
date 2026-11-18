@@ -93,7 +93,11 @@ object InvoiceParser {
 
     private fun invoiceNumberIn(line: String): String? {
         val keyword = numberKeywords.firstOrNull { line.contains(it, ignoreCase = true) } ?: return null
-        val after = line.substringAfter(keyword, "").trim().trimStart(':', '-', '#', ' ')
+        // indexOf(ignoreCase) rather than substringAfter, which is case-sensitive and would
+        // silently fall through to a later line that happens to contain a date.
+        val start = line.indexOf(keyword, ignoreCase = true)
+        if (start < 0) return null
+        val after = line.substring(start + keyword.length).trim().trimStart(':', '-', '#', ' ')
         val token = tokenPattern.find(after)?.value ?: return null
         return if (token.any { it.isDigit() }) token else null
     }
