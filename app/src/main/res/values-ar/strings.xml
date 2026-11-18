@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Partial Arabic translation: the navigation labels and the common document actions only.
+  Strings that are not listed here fall back to English, which Android resolves per string.
+  A native review is required before this is called complete; see docs/TESTING.md.
+-->
+<resources>
+    <string name="nav_home">الرئيسية</string>
+    <string name="nav_documents">المستندات</string>
+    <string name="nav_tools">الأدوات</string>
+    <string name="nav_settings">الإعدادات</string>
+    <string name="nav_scan">مسح</string>
+    <string name="documents_title">المستندات</string>
+    <string name="documents_search_hint">ابحث في المستندات والنصوص</string>
+    <string name="home_import">استيراد</string>
+    <string name="action_share">مشاركة</string>
+    <string name="action_copy">نسخ</string>
+    <string name="action_save">حفظ</string>
+    <string name="action_delete">حذف</string>
+</resources>

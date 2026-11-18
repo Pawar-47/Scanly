@@ -97,6 +97,16 @@ Run before every release and record the result in `CHANGELOG.md`.
     unlocks; the biometric prompt unlocks, and cancelling it leaves the app locked.
 25. Turn the lock off with a wrong PIN and confirm it refuses; then with the right PIN and
     confirm the lock screen no longer appears on the next launch.
+26. Switch the device to Arabic and to Urdu: confirm the navigation labels and the common
+    actions are translated, the list order mirrors, and untranslated strings fall back to English
+    without broken layout.
+
+## Translation review status
+
+`res/values-ar` and `res/values-ur` are **partial and not reviewed by a native speaker**:
+they cover the navigation labels and the common document actions, and Android falls back to
+the English string for everything else. They must not be described as complete localisation
+until a native review has checked terminology, plurals and RTL layout on a device.
 
 ## Performance targets (not yet measured)
 

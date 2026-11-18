@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Partial Urdu translation: the navigation labels and the common document actions only.
+  Strings that are not listed here fall back to English, which Android resolves per string.
+  A native review is required before this is called complete; see docs/TESTING.md.
+-->
+<resources>
+    <string name="nav_home">ہوم</string>
+    <string name="nav_documents">دستاویزات</string>
+    <string name="nav_tools">ٹولز</string>
+    <string name="nav_settings">ترتیبات</string>
+    <string name="nav_scan">اسکین</string>
+    <string name="documents_title">دستاویزات</string>
+    <string name="documents_search_hint">دستاویزات اور متن میں تلاش کریں</string>
+    <string name="home_import">درآمد کریں</string>
+    <string name="action_share">شیئر کریں</string>
+    <string name="action_copy">کاپی کریں</string>
+    <string name="action_save">محفوظ کریں</string>
+    <string name="action_delete">حذف کریں</string>
+</resources>

@@ -25,6 +25,10 @@ Engineering milestone. Not a store release.
   screen, so nothing is drawn while locked. `PinPolicyTest` covers the PIN rules.
 - **Export formats** from the library export sheet: PDF, JPEG pages, lossless PNG pages and a
   single ZIP of the selection (`data/export/DocumentExporter.kt`), staged in the export cache.
+- **Arabic and Urdu**, partially: `values-ar` and `values-ur` translate the navigation labels and
+  the common document actions, English fills in the rest per string, and `locales_config.xml`
+  offers all three in Android's per-app language picker. **Not native-reviewed** — see
+  `docs/TESTING.md`.
 - `DuplicateFinderTest`.
 
 ### Changed

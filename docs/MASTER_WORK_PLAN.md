@@ -240,7 +240,7 @@ followed by app lock (PIN + biometric) and the PDF text layer.
 | 32 | AI assistant (provider-agnostic, consent, page references) | P2 | **Planned** | `domain/ai`, `feature/assistant` | Keys never in source; explicit consent before any upload; citations to page numbers | Unit |
 | 33 | App lock (PIN + biometric, Keystore) | P1 | Implemented | `data/security`, `domain/security`, `feature/lock` | PIN rules unit-tested; salted PBKDF2 record sealed with an Android Keystore AES-GCM key; BiometricPrompt/device credential; gate before any screen | Unit + instrumented pending |
 | 34 | Encryption at rest (optional) | P2 | **Planned** | `domain/security` | Algorithm, key management and backup implications documented and tested | Instrumented |
-| 35 | Localisation (en, ur, ar) + RTL | P1 | **In progress** | `res/values*` | All UI strings externalised; RTL layouts verified | Instrumented |
+| 35 | Localisation (en, ur, ar) + RTL | P1 | **In progress** | `res/values*` | All UI strings externalised; `values-ar` and `values-ur` cover navigation and common actions; `locales_config.xml` for per-app language; RTL layouts not yet verified on a device | Instrumented |
 | 36 | Accessibility audit | P1 | **In progress** | all features | TalkBack labels, 48 dp targets, dynamic type, contrast audit | Manual |
 | 37 | Instrumented UI test suite | P1 | **In progress** | `app/src/androidTest` | `DesignSystemTest` composes empty state and pill in light and dark; screen-level flows still manual | CI emulator |
 | 38 | Detection accuracy benchmark | P2 | **Not started** | `docs/TESTING.md` | Precision/recall on a labelled set, reported honestly | Manual |
