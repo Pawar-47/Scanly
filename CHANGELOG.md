@@ -40,6 +40,8 @@ Engineering milestone. Not a store release.
 - **Bulk text export**: one `.txt` per selected document that has recognised text.
 - **`AppNavigationTest`**: launches the app on the emulator and checks the four destinations,
   tab switching and the Documents empty state.
+- **Tags**: add and remove a document's tags in the viewer's actions sheet; trimmed,
+  de-duplicated, capped at 24, and matched by the library search.
 - `DuplicateFinderTest`.
 
 ### Changed

@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
@@ -56,6 +57,7 @@ import com.pawar47.scanly.core.designsystem.components.SInputDialog
 import com.pawar47.scanly.core.designsystem.components.SListItem
 import com.pawar47.scanly.core.designsystem.components.SLoadingRing
 import com.pawar47.scanly.core.designsystem.components.SLoadingState
+import com.pawar47.scanly.core.designsystem.components.SPill
 import com.pawar47.scanly.core.designsystem.components.SPrimaryButton
 import com.pawar47.scanly.core.designsystem.components.SSheet
 import com.pawar47.scanly.core.designsystem.components.SText
@@ -90,6 +92,7 @@ fun DocumentViewerScreen(
 
     var showActions by remember { mutableStateOf(false) }
     var showRename by remember { mutableStateOf(false) }
+    var showAddTag by remember { mutableStateOf(false) }
     var confirmTrash by remember { mutableStateOf(false) }
     var deletePageId by remember { mutableStateOf<Long?>(null) }
 
@@ -250,6 +253,39 @@ fun DocumentViewerScreen(
                 modifier = Modifier.padding(horizontal = ScanlyTheme.spacing.xl),
             )
             Spacer(Modifier.height(ScanlyTheme.spacing.sm))
+            if (document.tags.isNotEmpty()) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState())
+                        .padding(horizontal = ScanlyTheme.spacing.xl),
+                    horizontalArrangement = Arrangement.spacedBy(ScanlyTheme.spacing.sm),
+                ) {
+                    document.tags.forEach { tag ->
+                        SPill(
+                            text = tag,
+                            selected = true,
+                            onClick = { viewModel.removeTag(tag) },
+                        )
+                    }
+                }
+                Spacer(Modifier.height(ScanlyTheme.spacing.xs))
+                SText(
+                    text = stringResource(R.string.viewer_tag_hint),
+                    style = ScanlyTheme.typography.caption,
+                    color = colors.inkTertiary,
+                    modifier = Modifier.padding(horizontal = ScanlyTheme.spacing.xl),
+                )
+                Spacer(Modifier.height(ScanlyTheme.spacing.sm))
+            }
+            SListItem(
+                title = stringResource(R.string.viewer_add_tag),
+                glyph = Glyph.Plus,
+                onClick = {
+                    showActions = false
+                    showAddTag = true
+                },
+            )
             SListItem(
                 title = stringResource(R.string.editor_open),
                 glyph = Glyph.Crop,
@@ -323,6 +359,16 @@ fun DocumentViewerScreen(
             )
             Spacer(Modifier.height(ScanlyTheme.spacing.sm))
         }
+    }
+
+    if (showAddTag) {
+        SInputDialog(
+            title = stringResource(R.string.viewer_add_tag),
+            confirmLabel = stringResource(R.string.action_save),
+            placeholder = stringResource(R.string.viewer_tag_placeholder),
+            onConfirm = { tag -> viewModel.addTag(tag) },
+            onDismiss = { showAddTag = false },
+        )
     }
 
     if (showRename && document != null) {

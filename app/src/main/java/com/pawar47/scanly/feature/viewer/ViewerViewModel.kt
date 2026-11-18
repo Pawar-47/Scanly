@@ -96,6 +96,23 @@ class ViewerViewModel(
         viewModelScope.launch(Dispatchers.IO) { documents.setFavourite(documentId, favourite) }
     }
 
+    /** Adds a tag unless it is already there, ignoring case. */
+    fun addTag(raw: String) {
+        val tag = raw.trim()
+        if (tag.isEmpty()) return
+        val document = state.value.document ?: return
+        if (document.tags.any { it.equals(tag, ignoreCase = true) }) return
+        val next = document.tags + tag
+        viewModelScope.launch(Dispatchers.IO) { documents.setTags(documentId, next) }
+    }
+
+    fun removeTag(tag: String) {
+        val document = state.value.document ?: return
+        val next = document.tags.filterNot { it.equals(tag, ignoreCase = true) }
+        if (next.size == document.tags.size) return
+        viewModelScope.launch(Dispatchers.IO) { documents.setTags(documentId, next) }
+    }
+
     fun moveToTrash(onDone: () -> Unit) {
         viewModelScope.launch {
             withContext(Dispatchers.IO) { documents.setTrashed(documentId, true) }

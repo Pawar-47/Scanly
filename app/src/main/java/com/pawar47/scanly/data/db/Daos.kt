@@ -42,6 +42,9 @@ interface DocumentDao {
     @Query("UPDATE documents SET title = :title, updatedAt = :updatedAt WHERE id = :id")
     suspend fun rename(id: Long, title: String, updatedAt: Long)
 
+    @Query("UPDATE documents SET tags = :tags, updatedAt = :updatedAt WHERE id = :id")
+    suspend fun setTags(id: Long, tags: String, updatedAt: Long)
+
     @Query("UPDATE documents SET folderId = :folderId, updatedAt = :updatedAt WHERE id IN (:ids)")
     suspend fun setFolder(ids: List<Long>, folderId: Long?, updatedAt: Long)
 

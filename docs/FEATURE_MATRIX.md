@@ -55,6 +55,7 @@ from CamScanner, iScanner or Adobe Scan are used.
 | Duplicate document | Implemented | `DocumentRepository.duplicate` (copies rows and files) |
 | Move to folder, create folder | Implemented | `FolderRepository`, move sheet |
 | Search by name and tags | Implemented | `LibraryQuery.matchesText` (unit-tested) |
+| Tags on a document | Implemented | Add and remove tags in the viewer's actions sheet; trimmed, de-duplicated, capped at 24; search matches them |
 | Search inside recognised text | Implemented (engine pending) | `PageDao.documentIdsMatching` — returns matches once OCR writes `ocrText` |
 | Sort (date/name/size) | Implemented | `LibraryQuery.applySort`, tested |
 | Filter (all/favourites/scanned/imported/pdf/trash) | Implemented | `LibraryQuery.applyFilter`, tested |

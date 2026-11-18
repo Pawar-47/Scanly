@@ -130,6 +130,9 @@
     <string name="viewer_delete_document_title">Move to trash?</string>
     <string name="viewer_delete_document_body">The document can be restored from Trash in the library.</string>
     <string name="viewer_page_hint">Pinch to zoom · long-press a page for options</string>
+    <string name="viewer_add_tag">Add a tag</string>
+    <string name="viewer_tag_hint">Tap a tag to remove it</string>
+    <string name="viewer_tag_placeholder">Tag name</string>
 
     <!-- Editor -->
     <string name="editor_title">Edit</string>

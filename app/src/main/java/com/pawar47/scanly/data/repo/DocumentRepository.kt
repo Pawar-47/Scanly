@@ -30,6 +30,11 @@ class DocumentRepository(
     private val clock: () -> Long = System::currentTimeMillis,
 ) {
 
+    private companion object {
+        const val MAX_TAG_LENGTH = 32
+        const val MAX_TAGS = 24
+    }
+
     fun observeDocuments(): Flow<List<Document>> =
         documentDao.observeAll().map { rows -> rows.map { it.toDomain() } }
 
@@ -119,6 +124,16 @@ class DocumentRepository(
     suspend fun rename(id: Long, title: String) {
         val trimmed = title.trim().ifEmpty { return }
         documentDao.rename(id, trimmed, clock())
+    }
+
+    /** Replaces a document's tags. Tags are trimmed, de-duplicated and capped. */
+    suspend fun setTags(id: Long, tags: List<String>) {
+        val cleaned = tags
+            .map { it.trim().take(MAX_TAG_LENGTH) }
+            .filter { it.isNotEmpty() }
+            .distinctBy { it.lowercase() }
+            .take(MAX_TAGS)
+        documentDao.setTags(id, cleaned.joinToString(","), clock())
     }
 
     suspend fun setFavourite(id: Long, favourite: Boolean) =
