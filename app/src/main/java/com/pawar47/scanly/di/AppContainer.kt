@@ -14,6 +14,8 @@ import com.pawar47.scanly.data.repo.FolderRepository
 import com.pawar47.scanly.data.repo.ImportManager
 import com.pawar47.scanly.data.scan.ScanProcessor
 import com.pawar47.scanly.data.storage.DocumentStorage
+import com.pawar47.scanly.data.tools.BarcodeReader
+import com.pawar47.scanly.data.tools.DuplicateScanner
 
 /**
  * Manual dependency container.
@@ -59,6 +61,10 @@ class AppContainer(context: Context) {
     val ocrEngine: TextOcrEngine by lazy { MlKitOcrEngine() }
 
     val ocr: OcrProcessor by lazy { OcrProcessor(ocrEngine, documents) }
+
+    val barcodeReader: BarcodeReader by lazy { BarcodeReader() }
+
+    val duplicateScanner: DuplicateScanner by lazy { DuplicateScanner(documents) }
 
     val imports: ImportManager by lazy {
         ImportManager(

@@ -7,7 +7,7 @@ Statuses: **Not started**, **Researching**, **Planned**, **In progress**, **Impl
 additionally been exercised on a device and its tests pass. No feature is marked Verified
 without a recorded run in `TESTING.md`.
 
-Last updated: checkpoint 2 (editor + PDF creation).
+Last updated: checkpoint 4 (Android 10 floor, Tools hub, duplicate detection).
 
 ## Checkpoint log
 
@@ -157,6 +157,41 @@ Arabic evaluated separately. It is the last P0 item before the specialised tools
 scanning with the ML Kit barcode library already on the classpath, and a batched image-to-PDF
 flow — then PDFBox for the text layer and redaction.
 
+### Checkpoint 4 — Android 10 floor, Tools hub, duplicate detection
+
+**Completed**
+
+- **API 29 (Android 10) support.** `minSdk` is 29; the used surface was audited for newer APIs
+  (`enableEdgeToEdge`, guarded `getParcelableExtra`, `java.time`, `WindowCompat`) and the manifest
+  now declares backup rules for both API 31+ (`dataExtractionRules`) and 29–30
+  (`fullBackupContent="false"`). `targetSdk` stays 36, so the app follows current platform
+  behaviour on new releases.
+- **Tools hub** as the fourth bottom-bar destination: import files (photos and PDFs), images → one
+  PDF with the share sheet, QR/barcode reading from a still image with ML Kit, and duplicate
+  detection with "keep the oldest, trash the rest". Every row runs a real pipeline and the screen
+  states that nothing leaves the device.
+- **Bulk PDF export** from the library selection bar: each selected document is exported with the
+  PDF defaults, its path recorded, and the files handed to the share sheet.
+- **Editor page management**: long-press a page thumbnail for move earlier/later, duplicate and
+  delete; the page list reloads without discarding drafts or undo stacks.
+- **Duplicate detection** (`data/tools/DuplicateScanner`, `domain/tools/DuplicateFinder`): first
+  page bytes hashed with SHA-256, groups ordered oldest first; pure grouping covered by JVM tests.
+- **Repository additions**: `movePage`, `duplicatePage`, `ShareManager.shareFiles`.
+
+**Known gaps**
+
+- No ID/passport/business-card/receipt/invoice/whiteboard capture presets, no measurement, object
+  counting or maths recognition: these need calibration and an honest accuracy statement first.
+- Barcode reading works on still images only; there is no live camera barcode mode.
+- The API 34 emulator job does not exercise Android 10–12 behaviour; lint's `NewApi` check is what
+  guards the floor, and that is stated in `BUILD_AND_RELEASE.md`.
+- Page-management ordering has no unit test yet (repository methods touch Room and files).
+
+**Next implementation task:** the capture presets that the brief asks for and that the existing
+pipeline can support honestly — ID card (front/back on one page), receipt (long strip) and
+whiteboard (magic colour on a large surface) — each a real capture guide plus post-processing,
+followed by app lock (PIN + biometric) and the PDF text layer.
+
 ## Work items
 
 | # | Feature | Priority | Status | Location | Acceptance criteria | Tests |
@@ -191,7 +226,7 @@ flow — then PDFBox for the text layer and redaction.
 | 28 | OCR engine + language selection | P0 | Implemented | `data/ocr`, `domain/ocr` | Latin/Devanagari/Chinese/Japanese via ML Kit behind one interface; word error rate reported on a fixture set | Unit + benchmark |
 | 29 | Urdu/Arabic OCR | P0 | **Blocked** | `domain/ocr` | ML Kit has no model; Tesseract4Android `urd`/`ara` traineddata is the candidate, not evaluated | Benchmark |
 | 30 | Searchable PDF (invisible text layer) | P1 | **Planned** | `domain/pdf` | Text searchable in a third-party reader; positions match page | Unit |
-| 31 | Specialised tools (ID, receipt, whiteboard, QR/barcode, batch) | P1 | **Planned** | `feature/tools` | Each tool has a real pipeline, not a preset button | Instrumented |
+| 31 | Specialised tools (ID, receipt, whiteboard, QR/barcode, batch) | P1 | **In progress** | `feature/tools` | QR/barcode reading, batch images → PDF and duplicate detection are real; ID/passport/receipt/whiteboard presets, measurement and counting are not built | Manual |
 | 32 | AI assistant (provider-agnostic, consent, page references) | P2 | **Planned** | `domain/ai`, `feature/assistant` | Keys never in source; explicit consent before any upload; citations to page numbers | Unit |
 | 33 | App lock (PIN + biometric, Keystore) | P1 | **Planned** | `domain/security` | Wrong PIN, biometric failure, restart behaviour tested | Instrumented |
 | 34 | Encryption at rest (optional) | P2 | **Planned** | `domain/security` | Algorithm, key management and backup implications documented and tested | Instrumented |
@@ -200,6 +235,11 @@ flow — then PDFBox for the text layer and redaction.
 | 37 | Instrumented UI test suite | P1 | **Not started** | `app/src/androidTest` | Navigation, empty states, RTL, dark mode | CI emulator |
 | 38 | Detection accuracy benchmark | P2 | **Not started** | `docs/TESTING.md` | Precision/recall on a labelled set, reported honestly | Manual |
 | 39 | PDF import (rasterise a PDF into pages) | P0 | Implemented | `data/pdf/PdfRasterizer.kt` | Picker and share intent accept PDFs; page count and orientation correct; an unreadable PDF reports a failure, not a crash | Manual |
+| 40 | Android 10 (API 29) compatibility | P0 | Implemented | `app/build.gradle.kts`, manifest | minSdk 29; lint `NewApi` clean; backup rules declared for both API 31+ and 29–30 | CI lint |
+| 41 | Tools hub | P1 | Implemented | `feature/tools` | Fourth tab; import, batch PDF, barcode reading, duplicate detection | Manual |
+| 42 | Duplicate detection | P2 | Implemented | `data/tools`, `domain/tools` | First-page SHA-256 grouping, oldest-first, "keep the oldest, trash the rest" | Unit |
+| 43 | Bulk PDF export from the library | P1 | Implemented | `feature/library` | Each selected document exported, path recorded, files shared | Manual |
+| 44 | Editor page management (move, duplicate, delete) | P1 | Implemented | `feature/editor` | Page actions sheet; drafts and undo stacks survive reordering | Unit pending |
 
 ## Risks and blockers
 
@@ -212,3 +252,4 @@ flow — then PDFBox for the text layer and redaction.
   for viewing.
 - **Urdu OCR** has no first-party on-device model; the honest options are Tesseract traineddata
   (bundled, ~2 MB per language) or cloud OCR behind explicit consent.
+

@@ -61,7 +61,7 @@ from CamScanner, iScanner or Adobe Scan are used.
 | Grid and list layouts | Implemented | `DocumentCard`, persisted in DataStore |
 | Multi-select and bulk actions | Implemented | `LibraryViewModel` |
 | Storage usage | Implemented | `SettingsScreen` |
-| Duplicate detection | Not started | — |
+| Duplicate detection | Implemented | `DuplicateScanner` + `DuplicateFinder`, exposed in Tools |
 
 ## Import, export, sharing
 
@@ -104,14 +104,27 @@ from CamScanner, iScanner or Adobe Scan are used.
 
 ## Tools, AI, security
 
-| Capability | Status |
-|---|---|
-| Specialised scanners (ID, passport, receipt, whiteboard, QR, barcode) | Not started |
-| AI assistant (provider-agnostic, opt-in) | Not started; settings keys already modelled |
-| App lock (PIN + biometric) | Not started; dependencies present |
-| Encrypted document storage | Not started |
-| Localisation (English shipped; Urdu/Arabic pending) | In progress — all UI text is in `strings.xml` |
+| Capability | Status | Notes |
+|---|---|---|
+| Tools hub | Implemented | `feature/tools` — fourth bottom-bar destination; every row is a real pipeline |
+| Import files (photos + PDFs) | Implemented | `ImportManager.importSelection`; images become one document, each PDF its own |
+| Images → one PDF | Implemented | `ToolsViewModel.imagesToPdf` — import, export with the PDF defaults, share |
+| QR and barcode reading | Implemented | `data/tools/BarcodeReader.kt` on a still image with ML Kit (QR, Data Matrix, Aztec, PDF417, EAN, Code 128/39). No live camera barcode mode |
+| Duplicate document detection | Implemented | `data/tools/DuplicateScanner.kt` hashes first-page bytes; `domain/tools/DuplicateFinder` groups and orders (unit-tested). "Keep the oldest, trash the rest" |
+| Bulk PDF export | Implemented | Library multi-select → PDF for each document, paths recorded, files shared |
+| ID, passport, business card, receipt, invoice, whiteboard scanners | Not started | Would be capture presets with real post-processing; not claimed yet |
+| Page measurement, object counting, maths recognition | Not started | Needs calibration and an honest accuracy statement; not claimed |
+| AI assistant (provider-agnostic, opt-in) | Not started | Settings keys are modelled; no network code exists |
+| App lock (PIN + biometric) | Not started | Biometric dependency present; no lock screen yet |
+| Encrypted document storage | Not started | — |
+| Localisation (English shipped; Urdu/Arabic pending) | In progress — all UI text is in `strings.xml`, RTL is enabled |
 | Accessibility pass (TalkBack labels, dynamic type) | Partially implemented — content descriptions and 48 dp targets exist; full audit pending |
+
+## Compatibility
+
+Android 10 (API 29) through the latest release, `targetSdk` 36. The floor is enforced by lint's
+`NewApi` check, so an unguarded newer API fails CI. Behaviour on Android 10–12 is not exercised
+by the API 34 emulator job; that gap is recorded in `BUILD_AND_RELEASE.md`.
 
 ## Deliberate non-claims
 

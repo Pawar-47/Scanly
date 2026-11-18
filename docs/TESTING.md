@@ -35,6 +35,7 @@ on manual dispatch.
 | `ImageOpsRotateTest` | 90/180/270 rotation on non-square ARGB buffers: dimensions swap, every pixel follows the clockwise rule, four quarter turns restore the original, negative and wrapping angles normalise |
 | `PdfLayoutTest` | A4/Letter/Fit-to-page geometry, orientation following the capture, aspect preservation within a pixel, margins clamped, degenerate sources, compression levels ordering |
 | `OcrTextTest` | Line-ending and blank-line normalisation, order preserved, page joining that skips empties, search flattening, preview truncation, Urdu/Arabic reported unsupported |
+| `DuplicateFinderTest` | Groups by first-page hash, oldest first, ignores missing and blank hashes, ignores trashed documents, reports every group |
 
 All of these run on the JVM with no Android dependencies, which is why the imaging pipeline is
 written against `IntArray`/`ByteArray` rather than `Bitmap`.
@@ -82,6 +83,12 @@ Run before every release and record the result in `CHANGELOG.md`.
     only exists inside the document now finds it.
 20. Turn every OCR language off in Settings, run "Recognise text", and confirm the app explains
     that a language must be enabled instead of returning an empty result.
+21. On an Android 10 device: launch, scan a page, export a PDF, import a PDF, read a barcode from a
+    photo, run duplicate detection and confirm no crash and no missing surface.
+22. Reorder a page in the editor with unsaved edits on another page; confirm the unsaved edits
+    survive, then duplicate a page and delete it again.
+23. Select three documents in the library, export PDFs from the selection bar, and confirm three
+    files reach the share sheet and each document is marked PDF-ready.
 
 ## Performance targets (not yet measured)
 

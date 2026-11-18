@@ -153,6 +153,11 @@
     <string name="editor_undo">Undo</string>
     <string name="editor_redo">Redo</string>
     <string name="editor_open">Edit pages</string>
+    <string name="editor_page_actions">Page actions</string>
+    <string name="editor_move_left">Move page earlier</string>
+    <string name="editor_move_right">Move page later</string>
+    <string name="editor_duplicate_page">Duplicate page</string>
+    <string name="editor_delete_page">Delete page</string>
 
     <!-- Counts -->
     <string name="count_pages">%1$d pages</string>
@@ -193,6 +198,36 @@
     <string name="settings_ocr_chinese">Chinese</string>
     <string name="settings_ocr_japanese">Japanese</string>
     <string name="settings_ocr_unsupported_body">Urdu and Arabic are not offered: the on-device engine in this build has no model for them, and a Latin-only guess would be worse than saying so.</string>
+
+    <!-- Tools -->
+    <string name="tools_title">Tools</string>
+    <string name="tools_capture_section">Capture</string>
+    <string name="tools_utilities_section">Utilities</string>
+    <string name="tools_scan_title">Scan a document</string>
+    <string name="tools_scan_body">Camera with edge detection and enhancement</string>
+    <string name="tools_import_title">Import files</string>
+    <string name="tools_import_body">Photos or PDFs from this device</string>
+    <string name="tools_barcode">Read a QR code or barcode</string>
+    <string name="tools_barcode_body">From a photo or a scanned page</string>
+    <string name="tools_batch_pdf">Images to one PDF</string>
+    <string name="tools_batch_pdf_body">Pick photos, get one PDF to share</string>
+    <string name="tools_duplicates">Find duplicate documents</string>
+    <string name="tools_duplicates_body">Compares the first page byte for byte</string>
+    <string name="tools_codes_title">Codes found</string>
+    <string name="tools_no_codes">No code was found in that image.</string>
+    <string name="tools_barcode_unreadable">That image could not be read.</string>
+    <string name="tools_imported">Files imported — open Documents to see them</string>
+    <string name="tools_import_failed">The files could not be imported.</string>
+    <string name="tools_pdf_shared">PDF ready — the share sheet is open</string>
+    <string name="tools_pdf_failed">The PDF could not be created.</string>
+    <string name="tools_duplicates_scanned">Duplicates found after scanning %1$d documents</string>
+    <string name="tools_no_duplicates">%1$d documents scanned — no duplicates found</string>
+    <string name="tools_duplicates_group">%1$d copies</string>
+    <string name="tools_trash_extras">Keep the oldest, trash the rest</string>
+    <string name="tools_duplicates_trashed">Extras moved to Trash</string>
+    <string name="tools_open">Open</string>
+    <string name="tools_privacy_note">Every tool here runs on this device. Nothing is uploaded.</string>
+    <string name="action_copy">Copy</string>
 
     <!-- Accessibility -->
     <string name="cd_scan">Scan a document</string>

@@ -199,6 +199,39 @@ class DocumentRepository(
         refreshStats(documentId)
     }
 
+    /** Moves one page to another index, keeping the rest in order. */
+    suspend fun movePage(documentId: Long, fromIndex: Int, toIndex: Int) {
+        val pages = pageDao.forDocument(documentId)
+        if (fromIndex == toIndex) return
+        if (fromIndex !in pages.indices || toIndex !in pages.indices) return
+        val ordered = pages.map { it.id }.toMutableList()
+        val moved = ordered.removeAt(fromIndex)
+        ordered.add(toIndex, moved)
+        reorderPages(documentId, ordered)
+    }
+
+    /** Copies one page — files and edit parameters — to the end of its document. */
+    suspend fun duplicatePage(pageId: Long): Long? {
+        val page = pageDao.byId(pageId) ?: return null
+        val files = storage.newPageFiles(page.documentId)
+        copyInto(page.originalPath, files.original)
+        val processed = page.processedPath?.let { path ->
+            if (copyInto(path, files.processed)) files.processed.absolutePath else null
+        }
+        val inserted = pageDao.insertAll(
+            listOf(
+                page.copy(
+                    id = 0,
+                    position = pageDao.countForDocument(page.documentId),
+                    originalPath = files.original.absolutePath,
+                    processedPath = processed,
+                ),
+            ),
+        ).firstOrNull() ?: return null
+        refreshStats(page.documentId)
+        return inserted
+    }
+
     suspend fun updatePageEdits(pageId: Long, edits: PageEdits, processedPath: String?) {
         pageDao.setEdits(pageId, PageEditsCodec.encode(edits), processedPath)
         pageDao.byId(pageId)?.let { refreshStats(it.documentId) }

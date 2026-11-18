@@ -79,6 +79,36 @@ class ShareManager(
             true
         }
 
+    /** Shares several finished files (exported PDFs) in one system sheet. */
+    suspend fun shareFiles(files: List<File>, mimeType: String, title: String): Boolean =
+        withContext(Dispatchers.IO) {
+            val uris = files
+                .filter { it.exists() }
+                .mapNotNull { file ->
+                    runCatching {
+                        FileProvider.getUriForFile(
+                            context,
+                            "${context.packageName}.fileprovider",
+                            file,
+                        )
+                    }.getOrNull()
+                }
+            if (uris.isEmpty()) return@withContext false
+
+            val intent = if (uris.size == 1) {
+                Intent(Intent.ACTION_SEND).putExtra(Intent.EXTRA_STREAM, uris.first())
+            } else {
+                Intent(Intent.ACTION_SEND_MULTIPLE)
+                    .putParcelableArrayListExtra(Intent.EXTRA_STREAM, ArrayList(uris))
+            }
+            intent.type = mimeType
+            intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            val chooser = Intent.createChooser(intent, title)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            context.startActivity(chooser)
+            true
+        }
+
     /** Shares recognised document text as plain text. */
     suspend fun shareText(text: String, title: String): Boolean = withContext(Dispatchers.IO) {
         if (text.isBlank()) return@withContext false

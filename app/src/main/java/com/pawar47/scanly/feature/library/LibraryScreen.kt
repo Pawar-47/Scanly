@@ -249,6 +249,7 @@ fun LibraryScreen(
                 onFavourite = { viewModel.setFavourite(state.selection, true) },
                 onMove = { showMoveSheet = true },
                 onDuplicate = { viewModel.duplicate(state.selection) },
+                onExportPdf = { viewModel.exportPdf(state.selection) },
                 onRestore = { viewModel.restore(state.selection) },
                 onDelete = { confirmDelete = true },
                 modifier = Modifier
@@ -409,6 +410,7 @@ private fun SelectionBar(
     onFavourite: () -> Unit,
     onMove: () -> Unit,
     onDuplicate: () -> Unit,
+    onExportPdf: () -> Unit,
     onRestore: () -> Unit,
     onDelete: () -> Unit,
     modifier: Modifier = Modifier,
@@ -429,6 +431,7 @@ private fun SelectionBar(
         } else {
             BarAction(Glyph.Star, onFavourite)
             BarAction(Glyph.Move, onMove)
+            BarAction(Glyph.Pdf, onExportPdf)
             BarAction(Glyph.Duplicate, onDuplicate)
         }
         BarAction(Glyph.Trash, onDelete, tint = colors.danger)

@@ -174,6 +174,65 @@ class EditorViewModel(
 
     fun clearMessage() = _state.update { it.copy(message = null) }
 
+    /** Moves the current page one step earlier or later in the document. */
+    fun movePage(delta: Int) {
+        val pages = _state.value.pages
+        val index = _state.value.currentIndex
+        val target = index + delta
+        if (index !in pages.indices || target !in pages.indices) return
+        val documentId = pages[index].documentId
+        viewModelScope.launch {
+            withContext(Dispatchers.IO) { documents.movePage(documentId, index, target) }
+            refreshPages(target)
+        }
+    }
+
+    /** Appends a copy of the current page, keeping its edits and its files. */
+    fun duplicateCurrentPage() {
+        val page = _state.value.currentPage ?: return
+        viewModelScope.launch {
+            val newId = withContext(Dispatchers.IO) { documents.duplicatePage(page.id) }
+            if (newId != null) refreshPages(_state.value.pages.size)
+        }
+    }
+
+    /** Deletes the current page unless it is the last remaining one. */
+    fun deleteCurrentPage() {
+        val pages = _state.value.pages
+        val page = pages.getOrNull(_state.value.currentIndex) ?: return
+        if (pages.size <= 1) return
+        val index = _state.value.currentIndex
+        viewModelScope.launch {
+            withContext(Dispatchers.IO) { documents.deletePage(page.id) }
+            drafts.remove(page.id)
+            undoStacks.remove(page.id)
+            redoStacks.remove(page.id)
+            refreshPages(index)
+        }
+    }
+
+    /**
+     * Reloads the page list without touching the drafts or the undo stacks, so moving,
+     * duplicating or deleting a page never throws away unsaved work on the other pages.
+     */
+    private suspend fun refreshPages(selectIndex: Int) {
+        val pages = withContext(Dispatchers.IO) { documents.pages(documentId) }
+        if (pages.isEmpty()) return
+        val index = selectIndex.coerceIn(0, pages.lastIndex)
+        val page = pages[index]
+        _state.update {
+            it.copy(
+                pages = pages,
+                currentIndex = index,
+                draft = drafts[page.id] ?: page.edits,
+                previewPath = page.displayPath,
+                message = null,
+            )
+        }
+        refreshHistory()
+        schedulePreview(force = true)
+    }
+
     /** Saves every page whose draft differs from what is stored. */
     suspend fun saveAll(): Boolean {
         val pages = _state.value.pages

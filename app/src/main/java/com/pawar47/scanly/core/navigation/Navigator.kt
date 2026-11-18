@@ -11,6 +11,7 @@ import androidx.compose.runtime.setValue
 sealed interface Dest {
     data object Home : Dest
     data object Library : Dest
+    data object Tools : Dest
     data object Settings : Dest
     data object Scanner : Dest
     data class Viewer(val documentId: Long) : Dest

@@ -35,7 +35,7 @@ Everything is pinned in `gradle/libs.versions.toml`:
 | Gradle | 8.13 |
 | Compose BOM | 2025.06.01 |
 | compileSdk / targetSdk | 36 |
-| minSdk | 33 (Android 13) |
+| minSdk | 29 (Android 10) |
 | Room | 2.8.5 |
 | CameraX | 1.4.2 |
 | ML Kit text recognition | 16.0.0 |
@@ -90,3 +90,21 @@ signing config so CI artifacts remain installable; this is stated on the release
 
 `versionCode` and `versionName` live in `app/build.gradle.kts`. Release tags are `vX.Y.Z`;
 `CHANGELOG.md` records what changed and which checks passed.
+
+## Android compatibility
+
+The app supports Android 10 (API 29) through the latest release, with `compileSdk` and `targetSdk`
+36. The floor is enforced rather than assumed:
+
+- Android lint runs with `abortOnError = true`, so a call above API 29 without a version guard
+  fails the build (`NewApi`). Lowering `minSdk` is therefore a checked change, not a promise.
+- APIs that need a newer platform go through compat paths: edge-to-edge via `enableEdgeToEdge`,
+  `Intent.getParcelableExtra` behind an `SDK_INT >= 33` branch, `java.time` (API 26) throughout,
+  and `WindowCompat` for insets.
+- Backup rules are declared twice — `dataExtractionRules` for API 31+ and
+  `fullBackupContent="false"` for API 29–30 — and backups are off on both.
+- Pixels live in app-private storage and pickers use the Storage Access Framework, so Android 10
+  (no legacy storage opt-out is requested) and Android 11+ behave the same way.
+- The emulator job runs API 34. Regressions specific to Android 10–12 are covered by lint's
+  version checks and by review, not by a device run; that limitation is stated rather than
+  implied. Adding an API 29 emulator matrix would roughly double emulator minutes.

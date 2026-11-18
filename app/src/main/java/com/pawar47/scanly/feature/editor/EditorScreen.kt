@@ -56,8 +56,10 @@ import com.pawar47.scanly.core.designsystem.components.SEmptyState
 import com.pawar47.scanly.core.designsystem.components.SIconButton
 import com.pawar47.scanly.core.designsystem.components.SLoadingRing
 import com.pawar47.scanly.core.designsystem.components.SLoadingState
+import com.pawar47.scanly.core.designsystem.components.SListItem
 import com.pawar47.scanly.core.designsystem.components.SPill
 import com.pawar47.scanly.core.designsystem.components.SPrimaryButton
+import com.pawar47.scanly.core.designsystem.components.SSheet
 import com.pawar47.scanly.core.designsystem.components.SText
 import com.pawar47.scanly.core.ui.FileImage
 import com.pawar47.scanly.core.ui.rememberFileBitmap
@@ -95,6 +97,8 @@ fun EditorScreen(
     var mode by remember { mutableStateOf(EditorMode.Crop) }
     var comparing by remember { mutableStateOf(false) }
     var confirmDiscard by remember { mutableStateOf(false) }
+    var showPageActions by remember { mutableStateOf(false) }
+    var confirmDeletePage by remember { mutableStateOf(false) }
 
     val requestBack: () -> Unit = {
         if (state.dirty) confirmDiscard = true else onBack()
@@ -182,7 +186,13 @@ fun EditorScreen(
                             modifier = Modifier
                                 .fillMaxSize()
                                 .pointerInput(item.id) {
-                                    detectTapGestures { viewModel.selectPage(index) }
+                                    detectTapGestures(
+                                        onTap = { viewModel.selectPage(index) },
+                                        onLongPress = {
+                                            viewModel.selectPage(index)
+                                            showPageActions = true
+                                        },
+                                    )
                                 },
                             maxDimension = 200,
                             shape = RoundedCornerShape(ScanlyTheme.radii.xs),
@@ -331,6 +341,68 @@ fun EditorScreen(
         }
 
         Spacer(Modifier.navigationBarsPadding().height(spacing.sm))
+    }
+
+    if (showPageActions) {
+        SSheet(onDismiss = { showPageActions = false }) {
+            SText(
+                text = stringResource(R.string.editor_page_actions),
+                style = ScanlyTheme.typography.section,
+                modifier = Modifier.padding(horizontal = spacing.xl),
+            )
+            Spacer(Modifier.height(spacing.sm))
+            SListItem(
+                title = stringResource(R.string.editor_move_left),
+                glyph = Glyph.ChevronLeft,
+                enabled = state.currentIndex > 0,
+                onClick = {
+                    showPageActions = false
+                    viewModel.movePage(-1)
+                },
+            )
+            SListItem(
+                title = stringResource(R.string.editor_move_right),
+                glyph = Glyph.ChevronRight,
+                enabled = state.currentIndex < state.pages.lastIndex,
+                onClick = {
+                    showPageActions = false
+                    viewModel.movePage(1)
+                },
+            )
+            SListItem(
+                title = stringResource(R.string.editor_duplicate_page),
+                glyph = Glyph.Duplicate,
+                onClick = {
+                    showPageActions = false
+                    viewModel.duplicateCurrentPage()
+                },
+            )
+            SListItem(
+                title = stringResource(R.string.editor_delete_page),
+                glyph = Glyph.Trash,
+                tint = colors.danger,
+                enabled = state.pages.size > 1,
+                onClick = {
+                    showPageActions = false
+                    confirmDeletePage = true
+                },
+            )
+            Spacer(Modifier.height(spacing.md))
+        }
+    }
+
+    if (confirmDeletePage) {
+        SAlertDialog(
+            title = stringResource(R.string.viewer_delete_page_title),
+            message = stringResource(R.string.viewer_delete_page_body),
+            confirmLabel = stringResource(R.string.action_delete),
+            destructive = true,
+            onConfirm = {
+                viewModel.deleteCurrentPage()
+                confirmDeletePage = false
+            },
+            onDismiss = { confirmDeletePage = false },
+        )
     }
 
     if (confirmDiscard) {

@@ -1,5 +1,40 @@
 # Changelog
 
+## [0.3.0] — Android 10 floor and the Tools hub (checkpoint 4)
+
+Engineering milestone. Not a store release.
+
+### Added
+
+- **Tools hub** (fourth bottom-bar destination): import files (photos and PDFs), images → one PDF
+  with the share sheet, QR/barcode reading from a still image with ML Kit, and duplicate detection
+  with "keep the oldest, trash the rest". Every row runs a real pipeline; the screen states that
+  nothing leaves the device.
+- **Duplicate detection** (`data/tools/DuplicateScanner`, `domain/tools/DuplicateFinder`): first
+  page bytes hashed with SHA-256, groups ordered oldest first, pure grouping unit-tested.
+- **Bulk PDF export** from the library selection bar, with each document's path recorded.
+- **Editor page management**: move earlier/later, duplicate and delete pages from a long-press on a
+  page thumbnail, without discarding drafts or undo stacks.
+- `DocumentRepository.movePage`, `DocumentRepository.duplicatePage`, `ShareManager.shareFiles`.
+- `DuplicateFinderTest`.
+
+### Changed
+
+- **Android 10 (API 29) is now the floor**, `targetSdk` stays 36. The used API surface was audited;
+  backup rules are declared for API 31+ and for 29–30 (`fullBackupContent="false"`).
+- Version `0.3.0` (`versionCode` 3).
+
+### Known limitations
+
+- Camera, OCR accuracy, PDF rendering and barcode behaviour have not been validated on a device.
+- No ID/passport/business-card/receipt/invoice/whiteboard capture presets, no measurement, object
+  counting or maths recognition.
+- Barcode reading works on still images only; there is no live camera barcode mode.
+- PDF support is creation, import and page-image viewing: no text layer, annotations, signatures or
+  redaction.
+- AI assistant, app lock, encryption at rest and Urdu/Arabic translations are not built.
+- No accuracy, performance or crash-free-session measurements have been taken, and none are claimed.
+
 ## [0.2.0] — editor, PDF and OCR (checkpoint 2)
 
 Engineering milestone. Not a store release.

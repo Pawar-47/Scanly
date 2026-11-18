@@ -20,13 +20,16 @@ com.pawar47.scanly
 │   ├── prefs/           DataStore settings
 │   ├── repo/            repositories + import manager
 │   ├── scan/            capture processing pipeline
-│   └── storage/         on-disk document layout
+│   ├── storage/         on-disk document layout
+│   └── tools/           barcode reading, duplicate scanning
 ├── di/AppContainer      manual dependency container
 ├── domain/
 │   ├── imaging/         detection, perspective transform, enhancement
 │   ├── model/           documents, pages, edits, sort/filter logic
-│   └── pdf/             page geometry and quality levels (Pure Kotlin)
-└── feature/             home, library, scanner, editor, viewer, settings
+│   ├── ocr/             script support and text rules (Pure Kotlin)
+│   ├── pdf/             page geometry and quality levels (Pure Kotlin)
+│   └── tools/           duplicate grouping (Pure Kotlin)
+└── feature/             home, library, tools, scanner, editor, viewer, settings
 ```
 
 Dependency direction: `feature → data/domain → core`. `domain` never imports `data`, and
@@ -87,6 +90,15 @@ FileProvider exposes, so sharing hands over exactly the bytes that were written.
 **Local-first.** Room for metadata, DataStore for preferences, files for pixels. No network
 call exists in any core path; the Android manifest declares internet permission only for the
 not-yet-implemented, opt-in AI assistant.
+
+**Android 10 and newer.** `minSdk` is 29 with `targetSdk` 36. Compatibility is enforced by lint's
+`NewApi` check, so a call above the floor without a guard fails CI; the few platform APIs that need
+more go through compat paths (`enableEdgeToEdge`, `WindowCompat`, a guarded
+`getParcelableExtra`). Backup rules are declared for both API 31+ and 29–30.
+
+**Tools as pipelines.** `feature/tools` holds only entry points; the work lives in
+`data/tools` (barcode reading through ML Kit, duplicate scanning through SHA-256 of first-page
+bytes) with the pure parts in `domain/tools`, which is what is unit-tested.
 
 ## Threading
 

@@ -53,6 +53,7 @@ import com.pawar47.scanly.feature.editor.EditorScreen
 import com.pawar47.scanly.feature.library.LibraryScreen
 import com.pawar47.scanly.feature.scanner.ScannerScreen
 import com.pawar47.scanly.feature.settings.SettingsScreen
+import com.pawar47.scanly.feature.tools.ToolsScreen
 import com.pawar47.scanly.feature.viewer.DocumentViewerScreen
 
 /**
@@ -115,6 +116,12 @@ fun ScanlyRoot(
                         onScan = { navigator.push(Dest.Scanner) },
                     )
 
+                    Dest.Tools -> ToolsScreen(
+                        container = container,
+                        onScan = { navigator.push(Dest.Scanner) },
+                        onOpenDocument = { id -> navigator.push(Dest.Viewer(id)) },
+                    )
+
                     Dest.Settings -> SettingsScreen(
                         container = container,
                         onBack = { navigator.pop() },
@@ -155,10 +162,10 @@ fun ScanlyRoot(
 }
 
 private fun Dest.showsTabBar(): Boolean =
-    this is Dest.Home || this is Dest.Library || this is Dest.Settings
+    this is Dest.Home || this is Dest.Library || this is Dest.Tools || this is Dest.Settings
 
 /**
- * Floating bottom bar: three destinations plus the raised scan action in the thumb zone.
+ * Floating bottom bar: four destinations plus the raised scan action in the thumb zone.
  */
 @Composable
 private fun ScanlyBottomBar(
@@ -201,6 +208,12 @@ private fun ScanlyBottomBar(
             onClick = { onSelect(Dest.Library) },
         )
         ScanAction(onClick = onScan)
+        BarItem(
+            glyph = Glyph.Tools,
+            label = stringResource(R.string.nav_tools),
+            selected = current is Dest.Tools,
+            onClick = { onSelect(Dest.Tools) },
+        )
         BarItem(
             glyph = Glyph.Settings,
             label = stringResource(R.string.nav_settings),

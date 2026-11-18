@@ -5,6 +5,8 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
+import com.pawar47.scanly.core.share.ShareManager
+import com.pawar47.scanly.data.pdf.PdfExporter
 import com.pawar47.scanly.data.prefs.SettingsRepository
 import com.pawar47.scanly.data.repo.DocumentRepository
 import com.pawar47.scanly.data.repo.FolderRepository
@@ -25,6 +27,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.io.File
 
 data class LibraryUiState(
     val documents: List<Document> = emptyList(),
@@ -50,6 +53,8 @@ class LibraryViewModel(
     private val documents: DocumentRepository,
     private val folders: FolderRepository,
     private val settings: SettingsRepository,
+    private val exporter: PdfExporter,
+    private val share: ShareManager,
 ) : ViewModel() {
 
     private val query = MutableStateFlow("")
@@ -208,6 +213,39 @@ class LibraryViewModel(
         viewModelScope.launch(Dispatchers.IO) { documents.rename(id, title) }
     }
 
+    /**
+     * Exports every selected document to a PDF with the user's PDF defaults, records each path
+     * so the library shows them as PDF-ready, then hands the files to the share sheet.
+     */
+    fun exportPdf(ids: Set<Long>) {
+        if (ids.isEmpty()) return
+        viewModelScope.launch {
+            busy.value = true
+            val files = withContext(Dispatchers.IO) {
+                val preferences = settings.settings.first()
+                val exported = mutableListOf<File>()
+                ids.forEach { id ->
+                    val document = documents.document(id) ?: return@forEach
+                    val pages = documents.pages(id)
+                    val result = exporter.export(
+                        document = document,
+                        pages = pages,
+                        pageSize = preferences.pdfPageSize,
+                        quality = preferences.pdfQuality,
+                    )
+                    if (result != null) {
+                        documents.setPdfPath(id, result.file.absolutePath)
+                        exported += result.file
+                    }
+                }
+                exported
+            }
+            busy.value = false
+            selection.value = emptySet()
+            if (files.isNotEmpty()) share.shareFiles(files, "application/pdf", "Scanly PDFs")
+        }
+    }
+
     fun moveToFolder(ids: Set<Long>, folderId: Long?) {
         if (ids.isEmpty()) return
         viewModelScope.launch {
@@ -229,6 +267,8 @@ class LibraryViewModel(
                     documents = container.documents,
                     folders = container.folders,
                     settings = container.settings,
+                    exporter = container.pdfExporter,
+                    share = container.share,
                 )
             }
         }
