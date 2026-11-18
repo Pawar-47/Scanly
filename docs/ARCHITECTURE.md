@@ -16,6 +16,7 @@ com.pawar47.scanly
 │   └── ui/              composables shared across features (bitmap loading)
 ├── data/
 │   ├── db/              Room entities, DAOs, database, mappers
+│   ├── pdf/             PDF writer + PDF rasteriser (platform engines)
 │   ├── prefs/           DataStore settings
 │   ├── repo/            repositories + import manager
 │   ├── scan/            capture processing pipeline
@@ -23,8 +24,9 @@ com.pawar47.scanly
 ├── di/AppContainer      manual dependency container
 ├── domain/
 │   ├── imaging/         detection, perspective transform, enhancement
-│   └── model/           documents, pages, edits, sort/filter logic
-└── feature/             home, library, scanner, viewer, settings
+│   ├── model/           documents, pages, edits, sort/filter logic
+│   └── pdf/             page geometry and quality levels (Pure Kotlin)
+└── feature/             home, library, scanner, editor, viewer, settings
 ```
 
 Dependency direction: `feature → data/domain → core`. `domain` never imports `data`, and
@@ -59,11 +61,28 @@ ordering) before returning a result. Perspective correction solves an 8×8 homog
 Gauss-Jordan elimination and resamples bilinearly. Both are pure Kotlin on `IntArray`, so they
 are unit-tested on the JVM and add no native dependency.
 
+**One editing pipeline.** `ScanProcessor.applyEdits` is the only place pixels are rebuilt:
+perspective correction, then rotation, then the filter preset, then manual adjustments. Capture,
+the editor's live preview and the editor's save all call it, so what the editor previews is what
+the document ends up showing. Derivatives have a deterministic path per page
+(`page_<pageId>_processed.jpg`), and re-saving deletes the derivative it replaces, so storage
+does not accumulate orphans. Live previews are written to the cache directory and purged as they
+are replaced.
+
+**PDF with platform engines.** `data/pdf/PdfExporter` writes PDFs with `android.graphics.pdf
+.PdfDocument` and `data/pdf/PdfRasterizer` reads them with `PdfRenderer`; page geometry lives in
+`domain/pdf/PdfLayout` as pure Kotlin so it can be unit-tested without a device. Compression is
+honest: pages are downsampled to the level's render dimension before they are embedded. Writes go
+to a scratch file first and are moved into place only when every page succeeded, so an interrupted
+export never leaves a truncated PDF. PDFBox remains on the classpath for the text layer and
+redaction work, which has not been built.
+
 **Storage layout.** `filesDir/documents/<documentId>/` holds
 `page_<token>_original.jpg`, `page_<token>_processed.jpg` and `thumb.jpg`. A document is one
 directory, which makes sizing, duplicating, deleting and (later) encrypting straightforward.
 Thumbnails are 512 px JPEGs; page previews are decoded on demand into an `LruCache` with a
-24 MB ceiling (`core/ui/FileImage.kt`).
+24 MB ceiling (`core/ui/FileImage.kt`). Exported PDFs sit in the same directory, which the app's
+FileProvider exposes, so sharing hands over exactly the bytes that were written.
 
 **Local-first.** Room for metadata, DataStore for preferences, files for pixels. No network
 call exists in any core path; the Android manifest declares internet permission only for the
