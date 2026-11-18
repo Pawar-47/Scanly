@@ -237,6 +237,8 @@ followed by app lock (PIN + biometric) and the PDF text layer.
   recognised text (`DocumentExporter.textFile`).
 - **Screen-level instrumented tests** (`AppNavigationTest`): launches the real app and checks the
   four destinations, switching to Tools and Settings, and the Documents empty state.
+- **Document tags**: added and removed from the viewer's actions sheet, trimmed, de-duplicated
+  case-insensitively and capped, which is what makes the existing tag search usable.
 - **Capture path fix**: the capture call site now passes the (empty) signature map that the
   pipeline gained, which is what failed the previous compile.
 
