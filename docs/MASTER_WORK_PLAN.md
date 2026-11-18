@@ -259,7 +259,7 @@ followed by app lock (PIN + biometric) and the PDF text layer.
 | 23 | PDF viewer | P0 | In progress | `feature/viewer`, `data/pdf/PdfRasterizer.kt` | Imported PDFs are rasterised and read in the page viewer; a PDF-file viewer for files outside the library is not built | Instrumented |
 | 24 | PDF editing (reorder/rotate/delete/extract/insert/merge/split) | P0 | **Planned** | `domain/pdf` | Each page operation unit-tested on sample PDFs | Unit |
 | 25 | PDF compression with quality levels | P1 | **Planned** | `domain/pdf` | Reports before/after size, never below readable quality | Unit |
-| 26 | Annotations, signatures | P1 | **Planned** | `domain/pdf`, `feature/signature` | Drawn/typed signatures, placement, saved library | Instrumented |
+| 26 | Annotations, signatures | P1 | **In progress** | `feature/signature`, `domain/imaging/SignatureStamp.kt` | Drawn signatures saved as transparent PNGs, placed non-destructively, unit-tested stamping; annotations, text and form fields not built | Unit + instrumented |
 | 27 | Real redaction | P1 | **Planned** | `domain/pdf` | Verified by re-extracting text and re-rendering the page | Unit |
 | 28 | OCR engine + language selection | P0 | Implemented | `data/ocr`, `domain/ocr` | Latin/Devanagari/Chinese/Japanese via ML Kit behind one interface; word error rate reported on a fixture set | Unit + benchmark |
 | 29 | Urdu/Arabic OCR | P0 | **Blocked** | `domain/ocr` | ML Kit has no model; Tesseract4Android `urd`/`ara` traineddata is the candidate, not evaluated | Benchmark |

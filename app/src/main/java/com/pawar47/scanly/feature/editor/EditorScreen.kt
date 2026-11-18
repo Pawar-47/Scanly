@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -43,7 +44,12 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.toSize
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -53,6 +59,7 @@ import com.pawar47.scanly.core.designsystem.ScanlyTheme
 import com.pawar47.scanly.core.designsystem.components.Glyph
 import com.pawar47.scanly.core.designsystem.components.SAlertDialog
 import com.pawar47.scanly.core.designsystem.components.SEmptyState
+import com.pawar47.scanly.core.designsystem.components.SGhostButton
 import com.pawar47.scanly.core.designsystem.components.SIconButton
 import com.pawar47.scanly.core.designsystem.components.SLoadingRing
 import com.pawar47.scanly.core.designsystem.components.SLoadingState
@@ -67,10 +74,13 @@ import com.pawar47.scanly.di.AppContainer
 import com.pawar47.scanly.domain.model.FilterPreset
 import com.pawar47.scanly.domain.model.PointF2
 import com.pawar47.scanly.domain.model.Quad
+import com.pawar47.scanly.domain.model.SignaturePlacement
+import com.pawar47.scanly.feature.signature.SignaturePadScreen
 import kotlinx.coroutines.launch
 import kotlin.math.hypot
+import kotlin.math.roundToInt
 
-private enum class EditorMode { Crop, Enhance }
+private enum class EditorMode { Crop, Enhance, Sign }
 
 /**
  * The document editor.
@@ -99,6 +109,22 @@ fun EditorScreen(
     var confirmDiscard by remember { mutableStateOf(false) }
     var showPageActions by remember { mutableStateOf(false) }
     var confirmDeletePage by remember { mutableStateOf(false) }
+    var showSignatures by remember { mutableStateOf(false) }
+    var showPad by remember { mutableStateOf(false) }
+
+    if (showPad) {
+        SignaturePadScreen(
+            signatures = container.signatures,
+            onSaved = { signatureId ->
+                showPad = false
+                mode = EditorMode.Sign
+                viewModel.addSignature(signatureId)
+                viewModel.refreshSignatures()
+            },
+            onBack = { showPad = false },
+        )
+        return
+    }
 
     val requestBack: () -> Unit = {
         if (state.dirty) confirmDiscard = true else onBack()
@@ -224,6 +250,14 @@ fun EditorScreen(
                     onCommit = viewModel::onCropCommit,
                     modifier = Modifier.fillMaxSize(),
                 )
+                mode == EditorMode.Sign -> SignatureSurface(
+                    previewPath = state.previewPath,
+                    placement = state.placedSignature,
+                    onDrag = viewModel::onSignatureDrag,
+                    onResize = viewModel::onSignatureResize,
+                    onCommit = viewModel::onSignatureCommit,
+                    modifier = Modifier.fillMaxSize(),
+                )
                 comparing -> FileImage(
                     path = page.originalPath,
                     contentDescription = null,
@@ -267,6 +301,11 @@ fun EditorScreen(
                 selected = mode == EditorMode.Enhance,
                 onClick = { mode = EditorMode.Enhance },
             )
+            SPill(
+                text = stringResource(R.string.editor_sign),
+                selected = mode == EditorMode.Sign,
+                onClick = { mode = EditorMode.Sign },
+            )
             Spacer(Modifier.weight(1f))
             SIconButton(
                 glyph = Glyph.Rotate,
@@ -280,7 +319,34 @@ fun EditorScreen(
             )
         }
 
-        if (mode == EditorMode.Crop) {
+        if (mode == EditorMode.Sign) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = spacing.page, vertical = spacing.sm),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(spacing.md),
+            ) {
+                SGhostButton(
+                    text = stringResource(R.string.signature_add),
+                    onClick = { showSignatures = true },
+                    tint = colors.accent,
+                )
+                SGhostButton(
+                    text = stringResource(R.string.signature_remove),
+                    onClick = viewModel::removeSignature,
+                    tint = colors.inkSecondary,
+                )
+                Spacer(Modifier.weight(1f))
+            }
+            SText(
+                text = stringResource(R.string.signature_place_hint),
+                style = ScanlyTheme.typography.caption,
+                color = colors.inkSecondary,
+                modifier = Modifier.padding(horizontal = spacing.page),
+            )
+            Spacer(Modifier.height(spacing.md))
+        } else if (mode == EditorMode.Crop) {
             SText(
                 text = stringResource(R.string.editor_crop_hint),
                 style = ScanlyTheme.typography.caption,
@@ -341,6 +407,50 @@ fun EditorScreen(
         }
 
         Spacer(Modifier.navigationBarsPadding().height(spacing.sm))
+    }
+
+    if (showSignatures) {
+        SSheet(onDismiss = { showSignatures = false }) {
+            SText(
+                text = stringResource(R.string.signature_saved_title),
+                style = ScanlyTheme.typography.section,
+                modifier = Modifier.padding(horizontal = spacing.xl),
+            )
+            Spacer(Modifier.height(spacing.sm))
+            if (state.signatures.isEmpty()) {
+                SText(
+                    text = stringResource(R.string.signature_saved_empty),
+                    style = ScanlyTheme.typography.caption,
+                    color = colors.inkSecondary,
+                    modifier = Modifier.padding(horizontal = spacing.xl, vertical = spacing.sm),
+                )
+            }
+            state.signatures.forEach { signature ->
+                SListItem(
+                    title = signature.name,
+                    glyph = Glyph.Signature,
+                    onClick = {
+                        showSignatures = false
+                        viewModel.addSignature(signature.id)
+                    },
+                )
+            }
+            SListItem(
+                title = stringResource(R.string.signature_new),
+                glyph = Glyph.Pen,
+                onClick = {
+                    showSignatures = false
+                    showPad = true
+                },
+            )
+            SText(
+                text = stringResource(R.string.signature_disclaimer),
+                style = ScanlyTheme.typography.caption,
+                color = colors.inkTertiary,
+                modifier = Modifier.padding(horizontal = spacing.xl, vertical = spacing.sm),
+            )
+            Spacer(Modifier.height(spacing.md))
+        }
     }
 
     if (showPageActions) {
@@ -658,5 +768,105 @@ private fun CompareButton(
             style = ScanlyTheme.typography.caption,
             color = colors.inkSecondary,
         )
+    }
+}
+
+
+/**
+ * Signing surface.
+ *
+ * The preview already carries every placed signature (the pipeline stamps them), so this only
+ * draws the outline and the corner handle of the last placement: dragging the outline moves it,
+ * dragging the handle resizes it.
+ */
+@Composable
+private fun SignatureSurface(
+    previewPath: String?,
+    placement: SignaturePlacement?,
+    onDrag: (Float, Float) -> Unit,
+    onResize: (Float, Float) -> Unit,
+    onCommit: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val colors = ScanlyTheme.colors
+    val density = LocalDensity.current
+    val bitmap = rememberFileBitmap(previewPath, 1400)
+    val aspect = bitmap?.let { it.width.toFloat() / it.height.toFloat() } ?: 0.707f
+    var boxSize by remember { mutableStateOf(IntSize.Zero) }
+
+    Box(modifier = modifier.onSizeChanged { boxSize = it }) {
+        FileImage(
+            path = previewPath,
+            contentDescription = null,
+            modifier = Modifier.fillMaxSize(),
+            maxDimension = 1400,
+            contentScale = ContentScale.Fit,
+        )
+
+        val active = placement
+        if (active != null && boxSize.width > 0 && boxSize.height > 0) {
+            val fit = fitRect(Size(boxSize.width.toFloat(), boxSize.height.toFloat()), aspect)
+            if (fit.width > 0f && fit.height > 0f) {
+                val left = fit.left + active.left * fit.width
+                val top = fit.top + active.top * fit.height
+                val width = active.width * fit.width
+                val height = active.height * fit.height
+                val handleRadius = with(density) { 22.dp.toPx() }
+
+                Canvas(modifier = Modifier.fillMaxSize()) {
+                    drawRect(
+                        color = colors.accent,
+                        topLeft = Offset(left, top),
+                        size = Size(width, height),
+                        style = Stroke(width = 2.dp.toPx()),
+                    )
+                    drawCircle(
+                        color = colors.accent,
+                        radius = 11.dp.toPx(),
+                        center = Offset(left + width, top + height),
+                    )
+                }
+
+                Box(
+                    modifier = Modifier
+                        .offset { IntOffset(left.roundToInt(), top.roundToInt()) }
+                        .size(
+                            with(density) { width.toDp() },
+                            with(density) { height.toDp() },
+                        )
+                        .pointerInput(active) {
+                            detectDragGestures(
+                                onDragEnd = onCommit,
+                                onDragCancel = onCommit,
+                                onDrag = { change, amount ->
+                                    change.consume()
+                                    onDrag(amount.x / fit.width, amount.y / fit.height)
+                                },
+                            )
+                        },
+                )
+
+                Box(
+                    modifier = Modifier
+                        .offset {
+                            IntOffset(
+                                (left + width - handleRadius).roundToInt(),
+                                (top + height - handleRadius).roundToInt(),
+                            )
+                        }
+                        .size(with(density) { (handleRadius * 2f).toDp() })
+                        .pointerInput(active) {
+                            detectDragGestures(
+                                onDragEnd = onCommit,
+                                onDragCancel = onCommit,
+                                onDrag = { change, amount ->
+                                    change.consume()
+                                    onResize(amount.x / fit.width, amount.y / fit.height)
+                                },
+                            )
+                        },
+                )
+            }
+        }
     }
 }

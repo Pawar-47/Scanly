@@ -1,17 +1,20 @@
 package com.pawar47.scanly.data.scan
 
 import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import com.pawar47.scanly.core.imaging.BitmapIo
 import com.pawar47.scanly.core.imaging.Bitmaps
 import com.pawar47.scanly.core.imaging.ImageOps
 import com.pawar47.scanly.data.storage.DocumentStorage
 import com.pawar47.scanly.domain.imaging.Enhancer
 import com.pawar47.scanly.domain.imaging.PerspectiveTransform
+import com.pawar47.scanly.domain.imaging.SignatureStamp
 import com.pawar47.scanly.domain.model.DocumentPage
 import com.pawar47.scanly.domain.model.FilterPreset
 import com.pawar47.scanly.domain.model.NewPage
 import com.pawar47.scanly.domain.model.PageEdits
 import com.pawar47.scanly.domain.model.Quad
+import com.pawar47.scanly.domain.model.SignaturePlacement
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -89,12 +92,13 @@ class ScanProcessor(private val storage: DocumentStorage) {
         page: DocumentPage,
         edits: PageEdits,
         maxDimension: Int = 900,
+        signatureFiles: Map<Long, File> = emptyMap(),
     ): String? = withContext(Dispatchers.Default) {
         val original = File(page.originalPath)
         if (!original.exists()) return@withContext null
 
         val bitmap = BitmapIo.decodeFile(original, maxDimension) ?: return@withContext null
-        val result = applyEdits(bitmap, edits, maxDimension)
+        val result = applyEdits(bitmap, edits, maxDimension, signatureFiles)
 
         // Clear first: the new preview shares the same name prefix.
         storage.clearOldPreviews(page.id)
@@ -116,12 +120,13 @@ class ScanProcessor(private val storage: DocumentStorage) {
         edits: PageEdits,
         quality: Int = 88,
         maxDimension: Int = 2400,
+        signatureFiles: Map<Long, File> = emptyMap(),
     ): Rendered? = withContext(Dispatchers.Default) {
         val original = File(page.originalPath)
         if (!original.exists()) return@withContext null
 
         val bitmap = BitmapIo.decodeFile(original, maxDimension) ?: return@withContext null
-        val result = applyEdits(bitmap, edits, maxDimension)
+        val result = applyEdits(bitmap, edits, maxDimension, signatureFiles)
 
         val target = storage.processedFile(page.documentId, page.id)
         val newPath = if (edits.isNeutral) {
@@ -145,7 +150,12 @@ class ScanProcessor(private val storage: DocumentStorage) {
         Rendered(path = newPath, width = result.width, height = result.height)
     }
 
-    private fun applyEdits(bitmap: Bitmap, edits: PageEdits, maxDimension: Int): Pixels {
+    private fun applyEdits(
+        bitmap: Bitmap,
+        edits: PageEdits,
+        maxDimension: Int,
+        signatureFiles: Map<Long, File>,
+    ): Pixels {
         var pixels = Bitmaps.toArgb(bitmap)
         var width = bitmap.width
         var height = bitmap.height
@@ -168,6 +178,46 @@ class ScanProcessor(private val storage: DocumentStorage) {
             pixels = Enhancer.apply(pixels, width, height, edits.filter, edits.adjustments)
         }
 
+        if (edits.signatures.isNotEmpty() && signatureFiles.isNotEmpty()) {
+            pixels = stampSignatures(pixels, width, height, edits.signatures, signatureFiles)
+        }
+
         return Pixels(pixels, width, height)
+    }
+
+    /**
+     * Draws every placed signature onto the page. Each signature is decoded once, blended in
+     * exact page pixels, and recycled immediately, so a long document does not hold bitmaps.
+     */
+    private fun stampSignatures(
+        pixels: IntArray,
+        width: Int,
+        height: Int,
+        placements: List<SignaturePlacement>,
+        signatureFiles: Map<Long, File>,
+    ): IntArray {
+        var result = pixels
+        placements.forEach { placement ->
+            val file = signatureFiles[placement.signatureId] ?: return@forEach
+            if (!file.exists()) return@forEach
+            val bitmap = BitmapFactory.decodeFile(file.absolutePath) ?: return@forEach
+            try {
+                if (bitmap.width <= 0 || bitmap.height <= 0) return@forEach
+                val source = IntArray(bitmap.width * bitmap.height)
+                bitmap.getPixels(source, 0, bitmap.width, 0, 0, bitmap.width, bitmap.height)
+                result = SignatureStamp.apply(
+                    page = result,
+                    pageWidth = width,
+                    pageHeight = height,
+                    signature = source,
+                    signatureWidth = bitmap.width,
+                    signatureHeight = bitmap.height,
+                    placement = placement,
+                )
+            } finally {
+                bitmap.recycle()
+            }
+        }
+        return result
     }
 }

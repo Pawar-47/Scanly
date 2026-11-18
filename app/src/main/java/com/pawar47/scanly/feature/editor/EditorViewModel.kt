@@ -7,6 +7,7 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.pawar47.scanly.data.prefs.SettingsRepository
 import com.pawar47.scanly.data.repo.DocumentRepository
+import com.pawar47.scanly.data.repo.SignatureRepository
 import com.pawar47.scanly.data.scan.ScanProcessor
 import com.pawar47.scanly.data.storage.DocumentStorage
 import com.pawar47.scanly.di.AppContainer
@@ -15,6 +16,8 @@ import com.pawar47.scanly.domain.model.DocumentPage
 import com.pawar47.scanly.domain.model.FilterPreset
 import com.pawar47.scanly.domain.model.PageEdits
 import com.pawar47.scanly.domain.model.Quad
+import com.pawar47.scanly.domain.model.Signature
+import com.pawar47.scanly.domain.model.SignaturePlacement
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -42,9 +45,15 @@ data class EditorUiState(
     val saving: Boolean = false,
     val previewPath: String? = null,
     val previewing: Boolean = false,
+    val signatures: List<Signature> = emptyList(),
     val message: EditorMessage? = null,
 ) {
     val currentPage: DocumentPage? get() = pages.getOrNull(currentIndex)
+    val placedSignature: SignaturePlacement? get() = draft.signatures.lastOrNull()
+    val placedSignaturePath: String?
+        get() = placedSignature?.let { placement ->
+            signatures.firstOrNull { it.id == placement.signatureId }?.imagePath
+        }
 }
 
 /**
@@ -59,6 +68,7 @@ class EditorViewModel(
     private val processor: ScanProcessor,
     private val storage: DocumentStorage,
     private val settings: SettingsRepository,
+    private val signatories: SignatureRepository,
     private val documentId: Long,
 ) : ViewModel() {
 
@@ -69,6 +79,7 @@ class EditorViewModel(
     private val undoStacks = mutableMapOf<Long, MutableList<PageEdits>>()
     private val redoStacks = mutableMapOf<Long, MutableList<PageEdits>>()
     private var cropDragStart: PageEdits? = null
+    private var signatureDragStart: PageEdits? = null
     private var previewJob: Job? = null
 
     val hasDrafts: Boolean get() = drafts.isNotEmpty()
@@ -91,6 +102,7 @@ class EditorViewModel(
             currentIndex = 0,
             draft = first?.edits ?: PageEdits.None,
             previewPath = first?.displayPath,
+            signatures = withContext(Dispatchers.IO) { signatories.signatures() },
         )
         refreshHistory()
     }
@@ -174,6 +186,72 @@ class EditorViewModel(
 
     fun clearMessage() = _state.update { it.copy(message = null) }
 
+    /** Reloads the saved signatures after a new one has been drawn. */
+    fun refreshSignatures() {
+        viewModelScope.launch {
+            val list = withContext(Dispatchers.IO) { signatories.signatures() }
+            _state.update { it.copy(signatures = list) }
+        }
+    }
+
+    /** Placed as a parameter, so a signature can be moved, resized, undone and re-saved. */
+    fun addSignature(signatureId: Long) {
+        if (signatureId <= 0L) return
+        val placement = SignaturePlacement(
+            signatureId = signatureId,
+            left = 0.54f,
+            top = 0.74f,
+            width = 0.4f,
+            height = 0.15f,
+        ).clamped()
+        commit(_state.value.draft.copy(signatures = _state.value.draft.signatures + placement))
+    }
+
+    fun removeSignature() {
+        val draft = _state.value.draft
+        if (draft.signatures.isEmpty()) return
+        commit(draft.copy(signatures = draft.signatures.dropLast(1)))
+    }
+
+    /** Live drag of the placed signature; one gesture is one undo step once it ends. */
+    fun onSignatureDrag(dx: Float, dy: Float) {
+        if (signatureDragStart == null) signatureDragStart = _state.value.draft
+        updatePlacement(previewOnly = true) { placement ->
+            placement.copy(left = placement.left + dx, top = placement.top + dy).clamped()
+        }
+    }
+
+    fun onSignatureResize(dw: Float, dh: Float) {
+        if (signatureDragStart == null) signatureDragStart = _state.value.draft
+        updatePlacement(previewOnly = true) { placement ->
+            placement.copy(width = placement.width + dw, height = placement.height + dh).clamped()
+        }
+    }
+
+    fun onSignatureCommit() {
+        val pageId = _state.value.currentPage?.id ?: return
+        val start = signatureDragStart ?: return
+        signatureDragStart = null
+        if (start == _state.value.draft) return
+        undoStacks.getOrPut(pageId) { mutableListOf() }.add(start)
+        redoStacks[pageId]?.clear()
+        refreshHistory()
+    }
+
+    private fun updatePlacement(
+        previewOnly: Boolean,
+        transform: (SignaturePlacement) -> SignaturePlacement,
+    ) {
+        val draft = _state.value.draft
+        val last = draft.signatures.lastOrNull() ?: return
+        val updated = transform(last)
+        if (updated == last) return
+        commit(
+            draft.copy(signatures = draft.signatures.dropLast(1) + updated),
+            previewOnly = previewOnly,
+        )
+    }
+
     /** Moves the current page one step earlier or later in the document. */
     fun movePage(delta: Int) {
         val pages = _state.value.pages
@@ -250,7 +328,8 @@ class EditorViewModel(
         withContext(Dispatchers.IO) {
             pending.forEach { page ->
                 val edits = drafts[page.id] ?: page.edits
-                val rendered = processor.reprocess(page, edits, quality)
+                val files = signatories.filesFor(edits.signatures)
+                val rendered = processor.reprocess(page, edits, quality, signatureFiles = files)
                 if (rendered == null) {
                     allSaved = false
                 } else {
@@ -320,7 +399,10 @@ class EditorViewModel(
         previewJob = viewModelScope.launch {
             delay(140)
             _state.update { it.copy(previewing = true) }
-            val path = processor.renderPreview(page, draft)
+            val files = withContext(Dispatchers.IO) {
+                signatories.filesFor(_state.value.draft.signatures)
+            }
+            val path = processor.renderPreview(page, draft, signatureFiles = files)
             _state.update { current ->
                 current.copy(previewPath = path ?: current.previewPath, previewing = false)
             }
@@ -336,6 +418,7 @@ class EditorViewModel(
                         processor = container.scanProcessor,
                         storage = container.storage,
                         settings = container.settings,
+                        signatories = container.signatures,
                         documentId = documentId,
                     )
                 }

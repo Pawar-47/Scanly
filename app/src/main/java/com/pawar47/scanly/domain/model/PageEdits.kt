@@ -60,11 +60,43 @@ data class Adjustments(
 }
 
 /**
+ * A saved signature placed on a page, in normalised coordinates of the processed page.
+ *
+ * Placement is a parameter like the crop and the rotation, so it is undoable, re-editable and
+ * re-applied from the original on every save. It is a visual mark, not a cryptographic
+ * signature, and nothing in the app presents it as one.
+ */
+data class SignaturePlacement(
+    val signatureId: Long,
+    val left: Float,
+    val top: Float,
+    val width: Float,
+    val height: Float,
+) {
+    /** Keeps the signature inside the page and above a legible minimum size. */
+    fun clamped(): SignaturePlacement {
+        val safeWidth = width.coerceIn(MIN_SIZE, 1f)
+        val safeHeight = height.coerceIn(MIN_SIZE, 1f)
+        return SignaturePlacement(
+            signatureId = signatureId,
+            left = left.coerceIn(0f, 1f - safeWidth),
+            top = top.coerceIn(0f, 1f - safeHeight),
+            width = safeWidth,
+            height = safeHeight,
+        )
+    }
+
+    companion object {
+        const val MIN_SIZE = 0.04f
+    }
+}
+
+/**
  * Everything needed to rebuild a page from its original capture.
  *
- * The pipeline is always: original -> crop/perspective -> rotation -> preset -> adjustments.
- * Because these are parameters rather than pixels, undo/redo, re-editing and "compare with
- * original" all work without ever touching the source file.
+ * The pipeline is always: original -> crop/perspective -> rotation -> preset -> adjustments ->
+ * signature placements. Because these are parameters rather than pixels, undo/redo, re-editing
+ * and "compare with original" all work without ever touching the source file.
  */
 data class PageEdits(
     val rotationDegrees: Int = 0,
@@ -72,12 +104,13 @@ data class PageEdits(
     val cornerOrder: Boolean = true,
     val filter: FilterPreset = FilterPreset.Original,
     val adjustments: Adjustments = Adjustments(),
+    val signatures: List<SignaturePlacement> = emptyList(),
 ) {
     val hasCrop: Boolean get() = !crop.isFullFrame
 
     val isNeutral: Boolean
         get() = rotationDegrees % 360 == 0 && !hasCrop && filter == FilterPreset.Original &&
-            adjustments.isNeutral
+            adjustments.isNeutral && signatures.isEmpty()
 
     fun rotatedBy(delta: Int): PageEdits = copy(rotationDegrees = ((rotationDegrees + delta) % 360 + 360) % 360)
 
@@ -119,6 +152,7 @@ object PageEditsCodec {
             "filter=${edits.filter.name}",
             "crop=$cropValue",
             "adj=$adjustments",
+            "sig=${encodeSignatures(edits.signatures)}",
         ).joinToString("|")
     }
 
@@ -141,7 +175,31 @@ object PageEditsCodec {
             crop = crop,
             filter = filter,
             adjustments = adjustments,
+            signatures = values["sig"]?.let(::decodeSignatures) ?: emptyList(),
         )
+    }
+
+    private fun encodeSignatures(placements: List<SignaturePlacement>): String =
+        placements.joinToString(";") { placement ->
+            "${placement.signatureId}:${placement.left.round()},${placement.top.round()}," +
+                "${placement.width.round()},${placement.height.round()}"
+        }
+
+    private fun decodeSignatures(value: String): List<SignaturePlacement> {
+        if (value.isBlank()) return emptyList()
+        return value.split(";").mapNotNull { entry ->
+            val separator = entry.indexOf(':')
+            if (separator <= 0) return@mapNotNull null
+            val id = entry.substring(0, separator).toLongOrNull() ?: return@mapNotNull null
+            if (id <= 0L) return@mapNotNull null
+            val parts = entry.substring(separator + 1).split(",")
+            if (parts.size != 4) return@mapNotNull null
+            val left = parts[0].toFloatOrNull() ?: return@mapNotNull null
+            val top = parts[1].toFloatOrNull() ?: return@mapNotNull null
+            val width = parts[2].toFloatOrNull() ?: return@mapNotNull null
+            val height = parts[3].toFloatOrNull() ?: return@mapNotNull null
+            SignaturePlacement(id, left, top, width, height).clamped()
+        }
     }
 
     private fun decodeQuad(value: String): Quad? {

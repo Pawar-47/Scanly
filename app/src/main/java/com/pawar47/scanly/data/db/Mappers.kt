@@ -7,6 +7,7 @@ import com.pawar47.scanly.domain.model.Folder
 import com.pawar47.scanly.domain.model.OcrStatus
 import com.pawar47.scanly.domain.model.PageEdits
 import com.pawar47.scanly.domain.model.PageEditsCodec
+import com.pawar47.scanly.domain.model.Signature
 
 fun DocumentEntity.toDomain(): Document = Document(
     id = id,
@@ -43,6 +44,13 @@ fun FolderWithCount.toDomain(): Folder = Folder(
     name = name,
     createdAt = createdAt,
     documentCount = documentCount,
+)
+
+fun SignatureEntity.toDomain(): Signature = Signature(
+    id = id,
+    name = name,
+    imagePath = imagePath,
+    createdAt = createdAt,
 )
 
 fun Document.tagsCsv(): String = tags.joinToString(",")

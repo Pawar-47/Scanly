@@ -13,6 +13,7 @@ import com.pawar47.scanly.data.prefs.SettingsRepository
 import com.pawar47.scanly.data.repo.DocumentRepository
 import com.pawar47.scanly.data.repo.FolderRepository
 import com.pawar47.scanly.data.repo.ImportManager
+import com.pawar47.scanly.data.repo.SignatureRepository
 import com.pawar47.scanly.data.scan.ScanProcessor
 import com.pawar47.scanly.data.security.LockStore
 import com.pawar47.scanly.data.storage.DocumentStorage
@@ -51,6 +52,13 @@ class AppContainer(context: Context) {
         FolderRepository(
             folderDao = database.folderDao(),
             documentDao = database.documentDao(),
+        )
+    }
+
+    val signatures: SignatureRepository by lazy {
+        SignatureRepository(
+            signatureDao = database.signatureDao(),
+            storage = storage,
         )
     }
 

@@ -38,6 +38,8 @@ on manual dispatch.
 | `DuplicateFinderTest` | Groups by first-page hash, oldest first, ignores missing and blank hashes, ignores trashed documents, reports every group |
 | `CaptureGuideTest` | Every mode keeps its shape in portrait, landscape and square frames, stays inside and centred, respects coverage, degenerates safely |
 | `PinPolicyTest` | Length, digits and guessable-pattern rules; derivation determinism per salt, salt sensitivity, iteration sensitivity, verification, short-salt rejection |
+| `SignatureStampTest` | Opaque placement covers exactly its rectangle, transparency leaves the page untouched, half alpha blends, the caller's buffer is never modified, out-of-page placements clamp |
+| `SignaturePlacementCodecTest` | Placements round-trip through the page codec, a signed page is not neutral, malformed entries are dropped, placements clamp on decode, older pages still decode |
 
 All of these run on the JVM with no Android dependencies, which is why the imaging pipeline is
 written against `IntArray`/`ByteArray` rather than `Bitmap`.
@@ -100,6 +102,8 @@ Run before every release and record the result in `CHANGELOG.md`.
 26. Switch the device to Arabic and to Urdu: confirm the navigation labels and the common
     actions are translated, the list order mirrors, and untranslated strings fall back to English
     without broken layout.
+27. Draw a signature, place it on a page, drag and resize it, save, reopen the page and confirm
+    the signature is where it was left; undo the placement and confirm it disappears.
 
 ## Translation review status
 

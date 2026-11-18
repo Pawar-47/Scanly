@@ -85,7 +85,8 @@ from CamScanner, iScanner or Adobe Scan are used.
 | Compression levels with reported size | Implemented | High / Balanced / Small map to render dimension + JPEG quality; size is reported after writing |
 | PDF viewing | Implemented for imported PDFs | An imported PDF is rasterised into pages and read in the page viewer; there is no PDF-file viewer for files outside the library |
 | Merge, split, extract, insert, rotate pages | Not started | Needs a PDF reading path first |
-| Annotations, text, shapes, signatures | Not started | — |
+| Signatures on a page | Implemented (page editor) | A drawn signature saved as a transparent PNG, placed as a `SignaturePlacement` parameter so it is draggable, resizable, undoable and re-stamped from the original on save. `SignatureStamp` is unit-tested. The UI says it is a visual mark, not a cryptographic signature |
+| Annotations, text boxes, shapes, form fields | Not started | — |
 | Real redaction | Not started | Planned with PDFBox; a drawn rectangle will never be called redaction here |
 | Searchable PDF text layer | Not started | Depends on OCR |
 

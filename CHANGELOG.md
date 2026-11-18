@@ -29,6 +29,10 @@ Engineering milestone. Not a store release.
   the common document actions, English fills in the rest per string, and `locales_config.xml`
   offers all three in Android's per-app language picker. **Not native-reviewed** — see
   `docs/TESTING.md`.
+- **Signatures**: a signature pad draws with a finger, saves a transparent PNG, and places it on a
+  page as a `SignaturePlacement` parameter — draggable, resizable, undoable and re-applied from
+  the original on save. `SignatureStamp` (pure blending) and the codec extension are unit-tested.
+  The UI states that a drawn signature is a visual mark, not a cryptographic signature.
 - `DuplicateFinderTest`.
 
 ### Changed

@@ -30,6 +30,9 @@ built with Kotlin and Jetpack Compose on a design system written for this app â€
   reading from a still image, and duplicate detection with "keep the oldest, trash the rest".
 - **Read** documents in a pager with pinch zoom; rename, favourite, share pages, delete
   single pages.
+- **Sign** a page: draw a signature once, then place it as a parameter that moves, resizes,
+  undoes and re-saves with the page. It is a visual mark, not a cryptographic signature, and the
+  app says so.
 - **Non-destructive by construction:** every page keeps its original capture; edits are
   stored as parameters (`PageEdits`) and re-applied on demand.
 - **Lock it** with a PIN or the device's biometrics: the PIN is kept as a salted PBKDF2 hash

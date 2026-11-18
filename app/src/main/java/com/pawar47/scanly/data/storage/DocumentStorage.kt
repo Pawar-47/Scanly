@@ -41,6 +41,13 @@ class DocumentStorage(context: Context) {
 
     fun thumbnailFile(documentId: Long): File = File(documentDir(documentId), "thumb.jpg")
 
+    /** Saved signatures live outside any document, one transparent PNG each. */
+    val signatureDir: File
+        get() = File(appContext.filesDir, "signatures").apply { mkdirs() }
+
+    fun signatureFile(): File =
+        File(signatureDir, "signature_${System.currentTimeMillis()}.png")
+
     /** Deterministic derivative path per page, so re-saving never orphans old derivatives. */
     fun processedFile(documentId: Long, pageId: Long): File =
         File(documentDir(documentId), "page_${pageId}_processed.jpg")
