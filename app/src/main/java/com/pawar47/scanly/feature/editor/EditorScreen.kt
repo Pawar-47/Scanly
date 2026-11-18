@@ -63,6 +63,7 @@ import com.pawar47.scanly.core.designsystem.components.SAlertDialog
 import com.pawar47.scanly.core.designsystem.components.SEmptyState
 import com.pawar47.scanly.core.designsystem.components.SGhostButton
 import com.pawar47.scanly.core.designsystem.components.SIconButton
+import com.pawar47.scanly.core.designsystem.components.SInputDialog
 import com.pawar47.scanly.core.designsystem.components.SLoadingRing
 import com.pawar47.scanly.core.designsystem.components.SLoadingState
 import com.pawar47.scanly.core.designsystem.components.SListItem
