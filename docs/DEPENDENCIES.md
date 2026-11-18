@@ -1,0 +1,52 @@
+# Dependencies
+
+Authoritative licence and provenance detail: [OPEN_SOURCE_RESOURCES.md](OPEN_SOURCE_RESOURCES.md).
+CI fails if a coordinate in `gradle/libs.versions.toml` is missing from that inventory.
+
+## Runtime
+
+| Dependency | Version | Why it is here | Rejected alternatives |
+|---|---|---|---|
+| Jetpack Compose (`compose-bom`, ui, foundation, animation) | 2025.06.01 | UI toolkit | Views/XML (no declarative state model) |
+| `androidx.core:core-ktx` | 1.16.0 | FileProvider, WindowCompat | — |
+| `androidx.activity:activity-compose` | 1.10.1 | Compose host, edge-to-edge, result contracts | — |
+| `androidx.lifecycle:*` | 2.9.1 | ViewModel, lifecycle-aware flow collection | — |
+| `androidx.room:*` | 2.8.5 | Document/page/folder metadata with compile-time query checking | Raw SQLite (error-prone, no migrations framework) |
+| `androidx.datastore:datastore-preferences` | 1.3.0 | Typed settings with corruption tolerance | SharedPreferences (no Flow, no transactional writes) |
+| `androidx.work:work-runtime-ktx` | 2.10.1 | Reserved for deferrable OCR/export jobs | Foreground services for every job |
+| `androidx.biometric:biometric` | 1.1.0 | App lock (planned) | Custom fingerprint API (deprecated) |
+| CameraX (`camera-core`, `camera-camera2`, `camera-lifecycle`, `camera-view`) | 1.4.2 | Preview, analysis and capture with lifecycle binding | Camera2 directly (large surface area) |
+| ML Kit text recognition (Latin, Devanagari, Chinese, Japanese) | 16.0.0 | On-device OCR, bundled models | Tesseract only (weaker Latin accuracy, needs traineddata); cloud OCR (violates local-first) |
+| ML Kit barcode scanning | 17.3.0 | QR and barcode tools | ZXing (older maintenance) |
+| PDFBox-Android | 2.0.27.0 | PDF read/write/edit/redact/text extraction | iText (AGPL), PdfBox-Android forks, hand-written PDF writer (too narrow) |
+| `kotlinx-coroutines-android` | 1.10.2 | Structured concurrency | — |
+
+## Test only
+
+| Dependency | Version | Why |
+|---|---|---|
+| `junit:junit` | 4.13.2 | JVM unit tests (EPL-1.0, never packaged in the APK) |
+| `kotlinx-coroutines-test` | 1.10.2 | Deterministic coroutine tests |
+| `androidx.test.ext:junit`, `androidx.test:runner`, espresso-core | 1.2.1 / 1.6.2 / 3.6.1 | Instrumented tests |
+| `androidx.compose.ui:ui-test-junit4` | BOM | Compose UI tests |
+| `androidx.compose.ui:ui-tooling` | BOM | Layout inspector in debug builds |
+
+## Deliberately absent
+
+| Not used | Reason |
+|---|---|
+| Material 3 components | The app has its own design language; Material would set the visual identity |
+| Hilt / Dagger | One module, few collaborators; a manual container is clearer and builds faster |
+| Compose Navigation | The typed back stack is ~60 lines and keeps full control of transitions |
+| Coil / Glide | A small `LruCache` + `ImageDecoder` covers file thumbnails without another dependency |
+| OpenCV | Detection and homography are pure Kotlin here, unit-tested, and add no native payload |
+| Lottie / Rive | Motion is done with Compose animation; no weight for decorative animation |
+| Analytics / crash SDKs | Local-first privacy model |
+
+## Adding a dependency
+
+1. Verify the licence permits redistribution (Apache-2.0, MIT, BSD, ISC, CC0 preferred).
+2. Add it to `gradle/libs.versions.toml` with a pinned version.
+3. Document it in `OPEN_SOURCE_RESOURCES.md`, or CI fails.
+4. Wrap it behind an interface if it is load-bearing (as `PdfEngine` and the OCR engine will be)
+   so it can be replaced.

@@ -84,13 +84,15 @@ fun ScanlyRoot(
                 .fillMaxSize()
                 .background(ScanlyTheme.colors.canvas),
         ) {
+            // Read the motion token here: transitionSpec is not a composable scope.
+            val standardEasing = ScanlyTheme.motion.standard
             AnimatedContent(
                 targetState = navigator.current,
                 transitionSpec = {
                     (
-                        fadeIn(tween(200, easing = ScanlyTheme.motion.standard)) +
+                        fadeIn(tween(200, easing = standardEasing)) +
                             scaleIn(
-                                animationSpec = tween(200, easing = ScanlyTheme.motion.standard),
+                                animationSpec = tween(200, easing = standardEasing),
                                 initialScale = 0.985f,
                             )
                         ) togetherWith fadeOut(tween(120))
