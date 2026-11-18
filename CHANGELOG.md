@@ -34,6 +34,12 @@ Engineering milestone. Not a store release.
   page as a `SignaturePlacement` parameter — draggable, resizable, undoable and re-applied from
   the original on save. `SignatureStamp` (pure blending) and the codec extension are unit-tested.
   The UI states that a drawn signature is a visual mark, not a cryptographic signature.
+- **Camera code reading** in Tools: the rear camera as a viewfinder and shutter, with torch,
+  camera switch and a results sheet. The captured still goes through the same `BarcodeReader`
+  as a picked image.
+- **Bulk text export**: one `.txt` per selected document that has recognised text.
+- **`AppNavigationTest`**: launches the app on the emulator and checks the four destinations,
+  tab switching and the Documents empty state.
 - `DuplicateFinderTest`.
 
 ### Changed

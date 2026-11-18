@@ -82,6 +82,13 @@ class DocumentExporter(private val storage: DocumentStorage) {
         return if (written && target.length() > 0L) target else null
     }
 
+    /** Writes recognised text to the export cache, or null when there is nothing to write. */
+    fun textFile(name: String, text: String): File? {
+        if (text.isBlank()) return null
+        val target = File(storage.exportDir, "${safeName(name)}.txt")
+        return if (runCatching { target.writeText(text) }.isSuccess) target else null
+    }
+
     private fun safeName(value: String): String = value
         .replace(Regex("[^A-Za-z0-9 _.-]"), "_")
         .trim()

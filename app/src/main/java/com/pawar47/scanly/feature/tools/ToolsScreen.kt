@@ -18,6 +18,9 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -57,6 +60,16 @@ fun ToolsScreen(
     val colors = ScanlyTheme.colors
     val spacing = ScanlyTheme.spacing
     val context = LocalContext.current
+
+    var showLiveScanner by remember { mutableStateOf(false) }
+
+    if (showLiveScanner) {
+        BarcodeLiveScreen(
+            reader = container.barcodeReader,
+            onBack = { showLiveScanner = false },
+        )
+        return
+    }
 
     val importLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenMultipleDocuments(),
@@ -113,6 +126,14 @@ fun ToolsScreen(
 
         ToolsSectionTitle(stringResource(R.string.tools_utilities_section))
         SCard(contentPadding = PaddingValues(vertical = spacing.sm), modifier = Modifier.fillMaxWidth()) {
+            SListItem(
+                title = stringResource(R.string.tools_barcode_live),
+                subtitle = stringResource(R.string.tools_barcode_live_body),
+                glyph = Glyph.Camera,
+                enabled = !state.busy,
+                onClick = { showLiveScanner = true },
+            )
+            SHairline(modifier = Modifier.padding(horizontal = spacing.lg))
             SListItem(
                 title = stringResource(R.string.tools_barcode),
                 subtitle = stringResource(R.string.tools_barcode_body),

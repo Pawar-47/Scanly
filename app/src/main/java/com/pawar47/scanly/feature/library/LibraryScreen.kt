@@ -376,6 +376,16 @@ fun LibraryScreen(
                     viewModel.exportImages(state.selection, png = false, zip = true)
                 },
             )
+            SListItem(
+                title = stringResource(R.string.export_text),
+                subtitle = stringResource(R.string.export_text_body),
+                glyph = Glyph.TextScan,
+                enabled = !state.busy,
+                onClick = {
+                    showExportSheet = false
+                    viewModel.exportText(state.selection)
+                },
+            )
             Spacer(Modifier.height(spacing.md))
         }
     }

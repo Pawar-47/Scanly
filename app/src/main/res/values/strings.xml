@@ -224,6 +224,9 @@
     <string name="tools_import_body">Photos or PDFs from this device</string>
     <string name="tools_barcode">Read a QR code or barcode</string>
     <string name="tools_barcode_body">From a photo or a scanned page</string>
+    <string name="tools_barcode_live">Scan a code with the camera</string>
+    <string name="tools_barcode_live_body">Point the camera at a code and tap the shutter</string>
+    <string name="tools_code_hint">Hold the code steady in the frame</string>
     <string name="tools_batch_pdf">Images to one PDF</string>
     <string name="tools_batch_pdf_body">Pick photos, get one PDF to share</string>
     <string name="tools_duplicates">Find duplicate documents</string>
@@ -272,6 +275,8 @@
     <string name="export_png_body">Lossless re-encode, larger files</string>
     <string name="export_zip">ZIP archive</string>
     <string name="export_zip_body">Every selected page in one ZIP</string>
+    <string name="export_text">Recognised text</string>
+    <string name="export_text_body">One .txt per document that has recognised text</string>
 
     <!-- Accessibility -->
     <string name="cd_scan">Scan a document</string>

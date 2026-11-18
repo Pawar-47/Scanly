@@ -47,9 +47,11 @@ written against `IntArray`/`ByteArray` rather than `Bitmap`.
 ## Not yet automated
 
 - Camera capture → processed page (needs a device; an emulator has no usable camera).
-- Screen-level Compose tests (navigation, empty states, RTL). The suite now has a start —
-  `DesignSystemTest` composes single components so it needs no database, camera or files — but
-  full screen flows are still covered by the manual checklist below.
+- Screen-level Compose tests (navigation, empty states, RTL). The suite has two classes:
+  `DesignSystemTest` composes single components (no database, camera or files) and
+  `AppNavigationTest` launches the real app and checks the four destinations, tab switching and
+  the Documents empty state. RTL, dark mode and the scan flow are still covered only by the
+  manual checklist below.
 - PDF output assertions: the writer needs an instrumented test that opens the produced file and
   checks page count and size (the geometry it is built from is unit-tested).
 - Detection accuracy benchmark. **No accuracy figure is claimed anywhere in this project**,

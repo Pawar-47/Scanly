@@ -225,6 +225,31 @@ followed by app lock (PIN + biometric) and the PDF text layer.
   are unit-tested, and the UI states it is a visual mark, not a cryptographic signature.
 - **Passport and business-card capture modes** added to `CaptureMode`, each with its own guide.
 
+### Checkpoint 6 — live code reading, bulk text export, screen-level tests
+
+**Completed**
+
+- **Camera code reading** (`feature/tools/BarcodeLiveScreen`): the rear camera as a viewfinder and
+  shutter — a captured still goes through the same `BarcodeReader` as a picked image, so no code
+  path is duplicated and the experimental camera frame accessor is not needed. Torch, camera
+  switch, permission panel, and a results sheet with copy.
+- **Bulk text export**: the library export sheet writes one `.txt` per selected document that has
+  recognised text (`DocumentExporter.textFile`).
+- **Screen-level instrumented tests** (`AppNavigationTest`): launches the real app and checks the
+  four destinations, switching to Tools and Settings, and the Documents empty state.
+- **Capture path fix**: the capture call site now passes the (empty) signature map that the
+  pipeline gained, which is what failed the previous compile.
+
+**Known gaps**
+
+- PDF annotations, text boxes, shapes and form fields; PDF text layer; real redaction — none built.
+- Encryption at rest; invoice scanning, measurement, object counting and maths recognition — not
+  built.
+- Live code reading is shutter-based, not a continuous recogniser.
+- Screen-level tests cover navigation and empty states only; RTL and dark mode are still manual.
+- No benchmark has been measured, so no accuracy or performance figure is claimed.
+
+
 **Known gaps**
 
 - Signatures, annotations, form fields, PDF text layer and real redaction are still not built;
@@ -276,7 +301,7 @@ followed by app lock (PIN + biometric) and the PDF text layer.
 | 34 | Encryption at rest (optional) | P2 | **Planned** | `domain/security` | Algorithm, key management and backup implications documented and tested | Instrumented |
 | 35 | Localisation (en, ur, ar) + RTL | P1 | **In progress** | `res/values*` | All UI strings externalised; `values-ar` and `values-ur` cover navigation and common actions; `locales_config.xml` for per-app language; RTL layouts not yet verified on a device | Instrumented |
 | 36 | Accessibility audit | P1 | **In progress** | all features | TalkBack labels, 48 dp targets, dynamic type, contrast audit | Manual |
-| 37 | Instrumented UI test suite | P1 | **In progress** | `app/src/androidTest` | `DesignSystemTest` composes empty state and pill in light and dark; screen-level flows still manual | CI emulator |
+| 37 | Instrumented UI test suite | P1 | **In progress** | `app/src/androidTest` | `DesignSystemTest` composes components; `AppNavigationTest` launches the app and checks the four destinations, switching tabs and the empty state | CI emulator |
 | 38 | Detection accuracy benchmark | P2 | **Not started** | `docs/TESTING.md` | Precision/recall on a labelled set, reported honestly | Manual |
 | 39 | PDF import (rasterise a PDF into pages) | P0 | Implemented | `data/pdf/PdfRasterizer.kt` | Picker and share intent accept PDFs; page count and orientation correct; an unreadable PDF reports a failure, not a crash | Manual |
 | 40 | Android 10 (API 29) compatibility | P0 | Implemented | `app/build.gradle.kts`, manifest | minSdk 29; lint `NewApi` clean; backup rules declared for both API 31+ and 29–30 | CI lint |

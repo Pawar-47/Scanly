@@ -73,7 +73,7 @@ from CamScanner, iScanner or Adobe Scan are used.
 | Import PDF | Implemented | `data/pdf/PdfRasterizer.kt` — pages rendered on device with `PdfRenderer` and stored as images, so an imported PDF can be viewed, edited and re-exported |
 | Export PDF | Implemented | `data/pdf/PdfExporter.kt` — A4/Letter/Fit-to-page, margins, three compression levels, measured size, share sheet |
 | Export JPEG, PNG and ZIP | Implemented | `data/export/DocumentExporter.kt` — JPEG copies the processed page, PNG re-encodes losslessly, ZIP packs the selection |
-| Export recognised text | Implemented | The viewer's OCR sheet shares plain text; there is no bulk text export yet |
+| Export recognised text | Implemented | The viewer's OCR sheet shares plain text, and the library export sheet writes one `.txt` per selected document that has recognised text |
 | Google Drive / Dropbox / OneDrive | Not started | Not claimed anywhere in the UI |
 
 ## PDF
@@ -111,7 +111,7 @@ from CamScanner, iScanner or Adobe Scan are used.
 | Tools hub | Implemented | `feature/tools` — fourth bottom-bar destination; every row is a real pipeline |
 | Import files (photos + PDFs) | Implemented | `ImportManager.importSelection`; images become one document, each PDF its own |
 | Images → one PDF | Implemented | `ToolsViewModel.imagesToPdf` — import, export with the PDF defaults, share |
-| QR and barcode reading | Implemented | `data/tools/BarcodeReader.kt` on a still image with ML Kit (QR, Data Matrix, Aztec, PDF417, EAN, Code 128/39). No live camera barcode mode |
+| QR and barcode reading | Implemented | `data/tools/BarcodeReader.kt` on a still image or on a camera capture (QR, Data Matrix, Aztec, PDF417, EAN, Code 128/39). The camera mode is a viewfinder and shutter, not a continuous video stream |
 | Duplicate document detection | Implemented | `data/tools/DuplicateScanner.kt` hashes first-page bytes; `domain/tools/DuplicateFinder` groups and orders (unit-tested). "Keep the oldest, trash the rest" |
 | Bulk PDF export | Implemented | Library multi-select → PDF for each document, paths recorded, files shared |
 | ID card, receipt and whiteboard capture modes | Implemented | `domain/scanner/CaptureMode.kt` — a dashed guide sized to the mode, its starting preset (Auto, Shadow-free, Magic colour) and its document title; geometry unit-tested. The ID card mode states on screen that it does not verify identity |

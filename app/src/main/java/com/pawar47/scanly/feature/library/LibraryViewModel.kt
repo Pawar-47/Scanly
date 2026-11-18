@@ -17,6 +17,7 @@ import com.pawar47.scanly.domain.model.DocumentFilter
 import com.pawar47.scanly.domain.model.DocumentSort
 import com.pawar47.scanly.domain.model.Folder
 import com.pawar47.scanly.domain.model.LibraryQuery
+import com.pawar47.scanly.domain.ocr.OcrText
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -288,6 +289,25 @@ class LibraryViewModel(
                     "Scanly pages",
                 )
             }
+        }
+    }
+
+    /** Shares the recognised text of the selected documents as plain-text files. */
+    fun exportText(ids: Set<Long>) {
+        if (ids.isEmpty()) return
+        viewModelScope.launch {
+            busy.value = true
+            val files = withContext(Dispatchers.IO) {
+                ids.mapNotNull { id ->
+                    val document = documents.document(id) ?: return@mapNotNull null
+                    val pages = documents.pages(id)
+                    val text = OcrText.join(pages.mapNotNull { page -> page.ocrText })
+                    exporterFiles.textFile(document.title, text)
+                }
+            }
+            busy.value = false
+            selection.value = emptySet()
+            if (files.isNotEmpty()) share.shareFiles(files, "text/plain", "Recognised text")
         }
     }
 
