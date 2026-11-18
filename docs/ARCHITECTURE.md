@@ -80,15 +80,19 @@ does not accumulate orphans. Live previews are written to the cache directory an
 are replaced.
 
 **PDF with the right engine for each job.** `data/pdf/PdfExporter` writes PDFs with
-`android.graphics.pdf.PdfDocument`, `data/pdf/PdfRasterizer` renders them with `PdfRenderer`, and
-`data/pdf/PdfBoxText` reads the text a PDF already carries with PdfBox `PDFTextStripper`.
-PdfDocument is used for writing because it ships with the platform, and PdfBox only for reading
-because it must register its assets once (`PDFBoxResourceLoader.init`). Page geometry lives in
-`domain/pdf/PdfLayout` as pure Kotlin so it can be unit-tested without a device, and the choice of
-what each engine does came from research through the project's MCP servers rather than from memory.
-Compression is honest: pages are downsampled to the level's render dimension before they are
-embedded. Writes go to a scratch file first and are moved into place only when every page
-succeeded, so an interrupted export never leaves a truncated PDF. PDFBox remains on the classpath for the text layer and
+`android.graphics.pdf.PdfDocument`, `data/pdf/PdfRasterizer` renders them with `PdfRenderer`,
+`data/pdf/PdfBoxText` reads the text a PDF already carries with PdfBox `PDFTextStripper`, and
+`data/pdf/PdfBoxExporter` writes a searchable PDF with an invisible text layer.
+`PdfDocument` writes the ordinary export because it ships with the platform; PdfBox writes the
+searchable one because it is the only engine here that can draw text. Two Android traps are worth
+remembering: PdfBox must register its assets once (`PDFBoxResourceLoader.init`), and
+`PDImageXObject.createFromFile` does not work because it needs ImageIO — the images are built with
+the PdfBox-Android `JPEGFactory`, with `LosslessFactory` as the fallback. Page geometry lives in
+`domain/pdf/PdfLayout` and the text-layer rule in `domain/pdf/PdfTextLayer`, both pure Kotlin, so
+they are unit-tested without a device. The choice of what each engine does came from research
+through the project's MCP servers. Compression is honest: pages are downsampled to the level's render
+dimension before they are embedded, and writes go to a scratch file that is moved into place only
+when every page succeeded. PDFBox remains on the classpath for the text layer and
 redaction work, which has not been built.
 
 **Storage layout.** `filesDir/documents/<documentId>/` holds
