@@ -206,7 +206,10 @@ class ScannerViewModel(
                     quality = current.jpegQuality,
                 )
                 if (processed == null) {
+                    // Nothing usable came out of the still: do not leave the capture's files or a
+                    // half-written derivative behind for the next capture to trip over.
                     files.original.delete()
+                    files.processed.delete()
                     return@runCatching null
                 }
 
@@ -217,6 +220,19 @@ class ScannerViewModel(
         }
 
         val succeeded = outcome != null
+
+        // The session document is created lazily by the first capture. A first capture that fails
+        // must therefore not leave an empty document behind: it would appear in the library with no
+        // pages and no thumbnail, and read as a scan the user lost rather than one that never
+        // happened.
+        if (!succeeded && _state.value.pages.isEmpty()) {
+            val emptyDocument = _state.value.documentId
+            if (emptyDocument != null) {
+                withContext(Dispatchers.IO) { documents.deleteForever(emptyDocument) }
+                _state.update { it.copy(documentId = null) }
+            }
+        }
+
         _state.update {
             it.copy(
                 pages = if (outcome == null) it.pages else it.pages + outcome,
