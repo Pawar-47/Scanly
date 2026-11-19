@@ -97,7 +97,7 @@ import java.io.File
 fun ScannerScreen(
     container: AppContainer,
     onClose: () -> Unit,
-    onOpenDocument: (Long) -> Unit,
+    onOpenDocument: (Long, Long) -> Unit,
     viewModel: ScannerViewModel = viewModel(factory = ScannerViewModel.factory(container)),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -343,7 +343,7 @@ fun ScannerScreen(
                                     detectTapGestures(
                                         onTap = {
                                             val documentId = viewModel.documentIdOrNull()
-                                            if (documentId != null) onOpenDocument(documentId)
+                                            if (documentId != null) onOpenDocument(documentId, page.pageId)
                                         },
                                         onLongPress = { pageActionTarget = page },
                                     )

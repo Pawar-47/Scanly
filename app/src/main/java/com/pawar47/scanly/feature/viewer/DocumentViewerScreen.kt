@@ -26,6 +26,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -76,9 +77,10 @@ import kotlinx.coroutines.launch
 fun DocumentViewerScreen(
     container: AppContainer,
     documentId: Long,
+    initialPageId: Long? = null,
     onBack: () -> Unit,
     onOpenLibrary: () -> Unit,
-    onOpenEditor: () -> Unit,
+    onOpenEditor: (Long?) -> Unit,
     viewModel: ViewerViewModel = viewModel(
         key = "viewer-$documentId",
         factory = ViewerViewModel.factory(container, documentId),
@@ -95,6 +97,7 @@ fun DocumentViewerScreen(
     var showAddTag by remember { mutableStateOf(false) }
     var confirmTrash by remember { mutableStateOf(false) }
     var deletePageId by remember { mutableStateOf<Long?>(null) }
+    var selectedPageId by remember(initialPageId) { mutableStateOf(initialPageId) }
 
     val document = state.document
 
@@ -179,6 +182,16 @@ fun DocumentViewerScreen(
             )
             else -> {
                 val pagerState = rememberPagerState(pageCount = { state.pages.size })
+                LaunchedEffect(initialPageId, state.pages) {
+                    val targetIndex = initialPageId?.let { pageId ->
+                        state.pages.indexOfFirst { it.id == pageId }
+                    } ?: -1
+                    if (targetIndex >= 0) pagerState.scrollToPage(targetIndex)
+                    selectedPageId = state.pages.getOrNull(pagerState.currentPage)?.id
+                }
+                LaunchedEffect(pagerState.currentPage, state.pages) {
+                    selectedPageId = state.pages.getOrNull(pagerState.currentPage)?.id
+                }
                 HorizontalPager(
                     state = pagerState,
                     modifier = Modifier
@@ -222,7 +235,7 @@ fun DocumentViewerScreen(
                         SIconButton(
                             glyph = Glyph.Crop,
                             contentDescription = stringResource(R.string.editor_open),
-                            onClick = onOpenEditor,
+                            onClick = { onOpenEditor(selectedPageId) },
                         )
                         Spacer(Modifier.width(spacing.xs))
                         SIconButton(
@@ -291,7 +304,7 @@ fun DocumentViewerScreen(
                 glyph = Glyph.Crop,
                 onClick = {
                     showActions = false
-                    onOpenEditor()
+                    onOpenEditor(selectedPageId)
                 },
             )
             SListItem(
