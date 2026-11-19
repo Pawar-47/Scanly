@@ -57,15 +57,19 @@ class OcrTextTest {
     }
 
     @Test
-    fun `urdu and arabic are reported as unsupported`() {
-        assertFalse(OcrLanguage.Urdu.supported)
-        assertFalse(OcrLanguage.Arabic.supported)
+    fun `arabic and urdu are supported through the adopted Tesseract engine`() {
+        // Before Tesseract was adopted these were refused; ML Kit still has no model for them, so
+        // they are routed to Tesseract instead and are now offered.
+        assertTrue(OcrLanguage.Urdu.supported)
+        assertTrue(OcrLanguage.Arabic.supported)
         assertEquals(
             listOf(
                 OcrLanguage.Latin,
                 OcrLanguage.Devanagari,
                 OcrLanguage.Chinese,
                 OcrLanguage.Japanese,
+                OcrLanguage.Arabic,
+                OcrLanguage.Urdu,
             ),
             OcrLanguage.supportedLanguages,
         )

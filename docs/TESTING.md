@@ -27,6 +27,28 @@ the designed behaviour. It must be tightened back to an error once the translati
 Job **Instrumented UI tests (API 34 emulator)** runs `connectedDebugAndroidTest` on `main` and
 on manual dispatch.
 
+## Detection benchmark
+
+`DocumentDetectionBenchmarkTest` generates frames with exact ground truth: twelve bright pages
+with mild perspective and noise on dark backgrounds (positives), and the shapes that were reported
+as false captures — a single edge, a band, a flat wall, shredable noise, a shadow gradient, dark
+furniture and a page cut off by the frame (negatives).
+
+It asserts **recall at least 0.70** and **zero false captures among the seven structured
+negatives**. Pure noise is measured and printed but not asserted, because a geometric detector has no
+straight sides to key on there — the detector's own documentation names that as its hardest case.
+
+The measured line and the names of any failing case are printed into `tests.log` and echoed into the
+CI run log by the "Unit tests" step, so a failure is diagnosable without downloading an artifact:
+
+```
+Document detection (synthetic): recall=… precision=… false-positive-rate=… on 12 positives and 8 negatives
+```
+
+These are **synthetic** frames. A good score says the geometry still works; it is not a claim about
+photographs, and the brief's 90% target on real captures remains unmeasured until a device and a
+labelled photo set are available.
+
 ## Unit tests today
 
 | Test class | Covers |

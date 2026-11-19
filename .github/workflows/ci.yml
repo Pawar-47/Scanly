@@ -58,6 +58,9 @@ jobs:
           status=$?
           echo "===== Test diagnostics ====="
           grep -E "^e: |FAILED|error:|Execution failed|tests completed" tests.log | head -120
+          # The measured benchmark line and its failing cases live only in tests.log;
+          # echoing them puts the numbers in the run log, where they can be read.
+          grep -E "Document detection|miss positive|false capture|AssertionError" tests.log | head -40
           echo "============================"
           exit $status
 

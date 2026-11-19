@@ -37,19 +37,33 @@ class DocumentDetectionBenchmarkTest {
         val negatives = (0 until NEGATIVE_COUNT).map { index -> renderNegative(random, index) }
 
         var hits = 0
-        positives.forEach { sample ->
+        val misses = mutableListOf<String>()
+        positives.forEachIndexed { index, sample ->
             val detection = DocumentDetector.detect(sample.frame)
-            if (detection != null &&
-                cornerError(detection.quad.points.map { it.x to it.y }, sample.truth) <= CORNER_TOLERANCE
-            ) {
+            val error = detection?.let {
+                cornerError(it.quad.points.map { point -> point.x to point.y }, sample.truth)
+            }
+            if (error != null && error <= CORNER_TOLERANCE) {
                 hits++
+            } else {
+                misses += "positive $index: ${if (detection == null) "no page" else "corners off by $error"}"
             }
         }
 
+        // Pure noise has no straight sides anywhere; the detector's own documentation names that
+        // as its hardest case, so it is measured and printed but not asserted.
         var falsePositives = 0
-        negatives.forEach { frame ->
-            if (DocumentDetector.detect(frame) != null) falsePositives++
+        val falseOnes = mutableListOf<String>()
+        negatives.forEachIndexed { index, frame ->
+            val detection = DocumentDetector.detect(frame)
+            val structured = index != NOISE_NEGATIVE
+            if (detection != null) {
+                falsePositives++
+                falseOnes += "negative $index${if (structured) "" else " (noise)"} " +
+                    "at confidence ${detection.confidence}"
+            }
         }
+        val structuredFalsePositives = falseOnes.count { !it.contains("(noise)") }
 
         val recall = hits.toDouble() / positives.size
         val falsePositiveRate = falsePositives.toDouble() / negatives.size
@@ -69,13 +83,18 @@ class DocumentDetectionBenchmarkTest {
                 negatives.size,
             ),
         )
+        // These lines are what the uploaded build-logs artifact carries on a failure.
+        misses.forEach { println("  miss $it") }
+        falseOnes.forEach { println("  false capture $it") }
 
-        assertTrue("recall was $recall", recall >= 0.70)
+        assertTrue("recall was $recall\n${misses.joinToString("\n")}", recall >= 0.70)
         assertTrue(
-            "false positives on $falsePositives of ${negatives.size}",
-            falsePositiveRate <= 0.25,
+            "structured false captures: ${falseOnes.filter { !it.contains("(noise)") }}\n" +
+                "all false captures: $falseOnes",
+            structuredFalsePositives == 0,
         )
     }
+
 
     private fun renderPositive(random: Random): Positive {
         val width = 240
@@ -205,6 +224,7 @@ class DocumentDetectionBenchmarkTest {
     private companion object {
         const val POSITIVE_COUNT = 12
         const val NEGATIVE_COUNT = 8
+        const val NOISE_NEGATIVE = 3
         const val CORNER_TOLERANCE = 0.06f
     }
 }
