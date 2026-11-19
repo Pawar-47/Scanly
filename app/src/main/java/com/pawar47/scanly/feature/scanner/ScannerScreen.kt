@@ -414,7 +414,12 @@ fun ScannerScreen(
                                 text = stringResource(R.string.scanner_done),
                                 onClick = {
                                     val id = viewModel.documentIdOrNull()
-                                    if (id != null) onOpenDocument(id) else onClose()
+                                    if (id != null) {
+                                        state.pages.lastOrNull()?.let { page -> onOpenDocument(id, page.pageId) }
+                                            ?: onClose()
+                                    } else {
+                                        onClose()
+                                    }
                                 },
                                 enabled = !state.busy,
                             )
@@ -502,7 +507,9 @@ fun ScannerScreen(
                     glyph = Glyph.CheckCircle,
                     onClick = {
                         showExitSheet = false
-                        viewModel.documentIdOrNull()?.let(onOpenDocument) ?: onClose()
+                        viewModel.documentIdOrNull()?.let { id ->
+                            state.pages.lastOrNull()?.let { page -> onOpenDocument(id, page.pageId) } ?: onClose()
+                        } ?: onClose()
                     },
                 )
                 SListItem(
