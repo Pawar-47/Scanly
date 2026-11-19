@@ -55,7 +55,9 @@ Jobs:
 1. **Compile, lint and unit tests** — lint, unit tests, debug APK, release APK, release AAB,
    androidTest compilation, artifact verification with `apksigner`, artifact upload. Each step
    tees its output to a log, prints the matching diagnostics on failure, and the logs are
-   uploaded as the `build-logs` artifact so failures are readable.
+   uploaded as the `build-logs` artifact so failures are readable. Test tasks log standard output
+   and full exception messages (`app/build.gradle.kts`), so a measurement or assertion message a
+   test prints appears in the run log itself, not only in the uploaded XML.
 2. **Licence inventory and secret checks** — fails when a dependency is undocumented or a
    credential appears in the tree.
 3. **Instrumented UI tests (API 34 emulator)** — runs on `main` and manual dispatch only, to keep

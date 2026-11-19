@@ -60,7 +60,13 @@ jobs:
           grep -E "^e: |FAILED|error:|Execution failed|tests completed" tests.log | head -120
           # The measured benchmark line and its failing cases live only in tests.log;
           # echoing them puts the numbers in the run log, where they can be read.
-          grep -E "Document detection|miss positive|false capture|AssertionError" tests.log | head -40
+          grep -E "Document detection|positive [0-9]|negative [0-9]|AssertionError" tests.log | head -60
+          if [ "$status" -ne 0 ]; then
+            # The failure text otherwise lives only in an uploaded artifact, which made the
+            # earlier failures impossible to diagnose from the run log. Always print it here.
+            echo "----- tail of tests.log -----"
+            tail -150 tests.log
+          fi
           echo "============================"
           exit $status
 
