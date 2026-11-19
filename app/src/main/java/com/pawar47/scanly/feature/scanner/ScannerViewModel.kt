@@ -215,7 +215,10 @@ class ScannerViewModel(
 
                 val ids = documents.appendPages(documentId, listOf(processed.page))
                 documents.setThumbnail(documentId, processed.thumbnailPath)
-                ScannedPage(pageId = ids.firstOrNull() ?: 0L, thumbnailPath = processed.thumbnailPath)
+                ScannedPage(
+                    pageId = ids.firstOrNull() ?: 0L,
+                    thumbnailPath = processed.pageThumbnailPath ?: processed.thumbnailPath,
+                )
             }.getOrNull()
         }
 
