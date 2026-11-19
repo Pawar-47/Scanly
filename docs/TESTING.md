@@ -187,6 +187,44 @@ Run before every release and record the result in `CHANGELOG.md`.
 29. Add two tags to a document, search for one in the library and confirm it matches, then
     remove a tag and confirm it stops matching.
 
+## Scanner pipeline checklist (device only, not yet run)
+
+Everything in this section is **unverified**. It is the device pass that must happen before the
+automatic scanning experience can be called working: the JVM tests cover the decision rules, not the
+camera. Record each result, with the device and Android version, in `CHANGELOG.md`.
+
+| # | Scenario | Expected |
+|---|---|---|
+| 1 | Page enters the frame | Outline appears within a second, in white while the detection is weak |
+| 2 | Page is steady | Outline turns the accent colour, "Hold steady" appears, then exactly one automatic capture |
+| 3 | Page is at an angle | The saved page is rectangular, with no keystone left and no edge of the sheet missing |
+| 4 | Page is tilted in the frame | Text is upright, or one rotation press away — no quarter-turn error |
+| 5 | Uneven lighting, lamp on one side | Paper reads evenly white across the page; text on the dark side stays legible |
+| 6 | A shadow falls across the paper | No grey band left in the saved page |
+| 7 | Dark background (dark desk, tablecloth) | The page is found; the desk is not |
+| 8 | Bright wall, door frame, window, monitor | The outline may appear, but the shutter must not fire on furniture |
+| 9 | Three consecutive captures | Each page is processed independently: no stale outline, no crop from the previous page, thumbnails differ |
+| 10 | Page removed from view | Outline disappears; nothing is captured |
+| 11 | Nothing on the table | No capture, and no hint claiming a page is ready |
+| 12 | Page partially outside the frame | No automatic capture; the hint asks for the whole page |
+| 13 | New page laid down in the same position | Captured — this is the multi-page case that used to fail |
+| 14 | Hand passes over the camera | The sheet just captured is not taken again |
+| 15 | Shutter pressed twice quickly | One page, not two |
+| 16 | Shutter pressed during an automatic capture | Ignored; the capture in flight completes |
+| 17 | Retake a page | The old page and its files are replaced, and the same position can be scanned again |
+| 18 | Crop adjusted after capture | The editor's crop matches what was saved, and saving updates the thumbnail |
+| 19 | Camera interrupted (call, home, lock screen) | Returning shows a live preview, not the last frame, and detection resumes |
+| 20 | Paper sizes: A4, A5, receipt, ID card | Auto crop follows the paper edge on all four sides |
+| 21 | Curved or folded paper | No crash; the crop is close, and the editor can correct it |
+| 22 | Low-contrast paper (newsprint, grey receipt) | Detected when the contrast allows it; nothing captured when it does not |
+| 23 | Handwriting, stamps, coloured logos | Enhancement keeps them — nothing becomes a black blob or a neon colour |
+| 24 | Black & white on a receipt | Text legible, no grey background, no dots from the paper texture |
+| 25 | Preview smoothness while detecting | No stutter at roughly four analyses per second on a mid-range device |
+
+Failures belong in the detector or the pipeline, not in a loosened threshold: lowering
+`AUTO_CAPTURE_CONFIDENCE` would start capturing walls, which is the fault that detector was
+rewritten to stop.
+
 ## Translation review status
 
 `res/values-ar` and `res/values-ur` are **partial and not reviewed by a native speaker**. They
