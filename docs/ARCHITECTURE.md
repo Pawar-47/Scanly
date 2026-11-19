@@ -63,11 +63,25 @@ on the page row. The original capture is never modified. A "processed" derivativ
 beside it for fast display, and can be rebuilt at any time. Undo/redo, before/after comparison
 and re-editing all fall out of this model.
 
-**Imaging without OpenCV.** Document detection uses a blurred Sobel edge map plus four
-extreme points by diagonal projection, then validates plausibility (area, side length, corner
-ordering) before returning a result. Perspective correction solves an 8×8 homography with
-Gauss-Jordan elimination and resamples bilinearly. Both are pure Kotlin on `IntArray`, so they
-are unit-tested on the JVM and add no native dependency.
+**Imaging without OpenCV.** Detection runs on a blurred Sobel edge map, then labels 4-connected edge
+components and takes the four extreme points of **one** component — the page's closed outline rather
+than every edge in the frame — and rejects anything that is not page-shaped: not inset from the
+frame, not convex, not near-rectangular in pixel space, a side with no edge support behind it, or a
+shape darker than its surroundings. Perspective correction solves an 8×8 homography with Gauss-Jordan
+elimination and resamples bilinearly. Both are pure Kotlin on `IntArray`, so they are unit-tested on
+the JVM and add no native dependency.
+
+**The preview never decides a crop.** `CameraSession` analyses a throttled ~4 fps luminance stream to
+draw the live outline and to decide when to capture, and for nothing else: that frame is downscaled,
+may be rotated relative to the saved JPEG, and is up to a fifth of a second old. `ScanProcessor`
+re-detects the page in the captured still (704 px), validates the outline with
+`DocumentCrop.isUsable`, and grows it by a 0.6% margin before warping, so a crop cannot be the
+previous page's outline and cannot clip the page's edge. A capture is a single transaction:
+`ScannerViewModel.beginCapture()` takes a synchronous lock *before* the shutter opens, frames that
+arrive while it is held are dropped, analysis is paused for the capture (`setAnalysisEnabled`) and
+the overlay is cleared — so no coordinate, confidence or stability window crosses from one page into
+the next. The auto-capture rules live in `domain/scanner/CaptureGate`: pure Kotlin with an injected
+clock, so the decision to fire is tested rather than pointed at paper.
 
 **One editing pipeline.** `ScanProcessor.applyEdits` is the only place pixels are rebuilt:
 perspective correction, rotation, the filter preset, manual adjustments, then signatures,
