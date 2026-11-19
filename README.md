@@ -32,9 +32,10 @@ built with Kotlin and Jetpack Compose on a design system written for this app â€
   carries the recognised Latin text, JPEG or lossless PNG pages, one `.txt` of recognised text, or
   a single ZIP of the selection â€” all staged in the export cache, never in the document
   directory.
-- **Tools** that do real work on device: import files, one PDF from many photos, QR and barcode
-  reading from a photo or from the camera, and duplicate detection with "keep the oldest, trash
-  the rest".
+- **Tools** that do real work on device: import files, one PDF from many photos, **PDF page
+  operations** (merge several files, keep, reorder, rotate or extract pages with a selection like
+  `1-3,5`, split one file into a PDF per page), QR and barcode reading from a photo or from the
+  camera, and duplicate detection with "keep the oldest, trash the rest".
 - **Read** documents in a pager with pinch zoom; rename, favourite, share pages, delete
   single pages.
 - **Sign** a page: draw a signature once, then place it as a parameter that moves, resizes,

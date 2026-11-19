@@ -7,9 +7,9 @@ Engineering milestone. Not a store release.
 ### Added
 
 - **Page-level PDF operations** for PDFs the user already has. Tools → PDF pages opens the system
-  picker: one file can be written with any selection of its pages in any order, and several files
-  can be merged in the order they were picked. Every page can be rotated by 0/90/180/270 on the way
-  out.
+  picker: one file can be written with any selection of its pages in any order, several files can be
+  merged in the order they were picked, and a single file can be split into one PDF per page and
+  shared as a ZIP. Every page can be rotated by 0/90/180/270 on the way out.
   - `data/pdf/PdfPageTools.kt` copies pages with `PDDocument.importPage` for both merging and
     extraction, so there is one copy routine rather than a second engine, and no `PDFMergerUtility`
     path to keep in step with it. Picked files are copied into the app's cache because a content
@@ -28,8 +28,8 @@ Engineering milestone. Not a store release.
 - **No PDF-file redaction.** Moving pages cannot remove text from a page, and the app still never
   presents a black rectangle over a PDF's text as redaction.
 - **No page-content editing, form fields or PDF annotations.** The tool moves whole pages.
-- Inserting pages into the middle of another file's list, and splitting into one file per page, are
-  the same copy routine with a different selection, but neither has a button yet.
+- Inserting pages into the middle of another file's list is the same copy routine with a different
+  selection, but it has no button yet.
 - Nothing here has run on a device: PdfBox `PDDocument.load` and `importPage` are unverified at
   runtime, and the minified release build has not been exercised with them.
 

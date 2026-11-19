@@ -9,6 +9,7 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.pawar47.scanly.core.imaging.BitmapIo
 import com.pawar47.scanly.core.share.ShareManager
+import com.pawar47.scanly.data.export.DocumentExporter
 import com.pawar47.scanly.data.pdf.PdfExporter
 import com.pawar47.scanly.data.pdf.PdfPageTools
 import com.pawar47.scanly.data.prefs.SettingsRepository
@@ -43,6 +44,7 @@ enum class ToolsNotice {
     DuplicatesTrashed,
     Copied,
     PdfPagesShared,
+    PdfPagesSplit,
     PdfPagesFailed,
     PdfPagesUnreadable,
     PdfPagesBadSelection,
@@ -78,6 +80,7 @@ class ToolsViewModel(
     private val barcodes: BarcodeReader,
     private val duplicates: DuplicateScanner,
     private val pdfTools: PdfPageTools,
+    private val archives: DocumentExporter,
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
 ) : ViewModel() {
 
@@ -285,6 +288,43 @@ class ToolsViewModel(
         }
     }
 
+    /** Splits every page of the single picked PDF into its own file and shares them as one ZIP. */
+    fun splitPdfPages() {
+        val current = _state.value
+        val source = current.pdfSources.singleOrNull()
+        if (source == null || current.busy) return
+        viewModelScope.launch {
+            _state.update { it.copy(busy = true, notice = null) }
+
+            val baseName = "${source.name} pages"
+            val files = pdfTools.splitEveryPage(
+                source = source,
+                rotationDegrees = current.pdfRotation,
+                baseName = baseName,
+            )
+            val archive = if (files.isEmpty()) {
+                null
+            } else {
+                withContext(ioDispatcher) { archives.zip(files, baseName) }
+            }
+            if (archive == null) {
+                _state.update { it.copy(busy = false, notice = ToolsNotice.PdfPagesFailed) }
+                return@launch
+            }
+            _state.update {
+                it.copy(
+                    busy = false,
+                    notice = ToolsNotice.PdfPagesSplit,
+                    pdfSources = emptyList(),
+                    pdfSpec = "all",
+                    pdfRotation = 0,
+                )
+            }
+            share.shareFile(archive, "application/zip", archive.nameWithoutExtension)
+            withContext(ioDispatcher) { pdfTools.discard(listOf(source)) }
+        }
+    }
+
     fun notifyCopied() = _state.update { it.copy(notice = ToolsNotice.Copied) }
 
     fun clearNotice() = _state.update { it.copy(notice = null) }
@@ -306,6 +346,7 @@ class ToolsViewModel(
                     barcodes = container.barcodeReader,
                     duplicates = container.duplicateScanner,
                     pdfTools = container.pdfPageTools,
+                    archives = container.documentExporter,
                 )
             }
         }

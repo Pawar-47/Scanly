@@ -41,9 +41,6 @@ class PdfPageTools(
     sealed interface Outcome {
         data class Written(val file: File, val pageCount: Int, val sizeBytes: Long) : Outcome
 
-        /** The file could not be read as a PDF. */
-        data object Unreadable : Outcome
-
         /** Reading worked but writing did not. */
         data object Failed : Outcome
     }
@@ -80,7 +77,7 @@ class PdfPageTools(
         val rotation = PdfPageSelection.rotation(rotationDegrees)
         val written = save(target) { output ->
             runCatching {
-                PDDocument.load(source.file).use { input ->
+                withDocument(source.file) { input ->
                     copyInto(input, output, selection, rotation)
                 }
             }.getOrDefault(0)
@@ -101,7 +98,7 @@ class PdfPageTools(
             var copied = 0
             for (source in sources) {
                 runCatching {
-                    PDDocument.load(source.file).use { input ->
+                    withDocument(source.file) { input ->
                         val all = (0 until input.numberOfPages).toList()
                         copied += copyInto(input, output, all, rotation)
                     }
@@ -115,11 +112,36 @@ class PdfPageTools(
     /** Where a tool result is written: the shared export cache, never a document directory. */
     fun exportTarget(baseName: String, extension: String = "pdf"): File {
         val directory = File(storage.exportDir, "pdf_tools").apply { mkdirs() }
-        val safeName = baseName
-            .replace(Regex("[^A-Za-z0-9 _.-]"), "_")
-            .trim()
-            .ifEmpty { "Scanly" }
-        return File(directory, "$safeName.$extension")
+        return File(directory, "${safeName(baseName)}.$extension")
+    }
+
+    /**
+     * Writes one PDF per page of [source] into its own folder in the export cache, in page order.
+     * The file is opened once for the whole split; an empty list means nothing was written.
+     */
+    suspend fun splitEveryPage(
+        source: Source,
+        rotationDegrees: Int,
+        baseName: String,
+    ): List<File> = withContext(ioDispatcher) {
+        PDFBoxResourceLoader.init(context.applicationContext)
+        val rotation = PdfPageSelection.rotation(rotationDegrees)
+        val directory = File(File(storage.exportDir, "pdf_tools"), safeName(baseName)).apply {
+            mkdirs()
+        }
+        val files = mutableListOf<File>()
+        runCatching {
+            withDocument(source.file) { input ->
+                for (index in 0 until input.numberOfPages) {
+                    val target = File(directory, "${safeName(baseName)}_${index + 1}.pdf")
+                    val written = save(target) { output ->
+                        copyInto(input, output, listOf(index), rotation)
+                    }
+                    if (written > 0) files += target
+                }
+            }
+        }
+        files
     }
 
     /** Deletes the cache copies [inspect] made. The written PDF is elsewhere and is left alone. */
@@ -166,8 +188,26 @@ class PdfPageTools(
     }
 
     private fun pageCount(file: File): Int? = runCatching {
-        PDDocument.load(file).use { it.numberOfPages }
+        withDocument(file) { it.numberOfPages }
     }.getOrNull()
+
+    private fun safeName(value: String): String = value
+        .replace(Regex("[^A-Za-z0-9 _.-]"), "_")
+        .trim()
+        .ifEmpty { "Scanly" }
+
+    /**
+     * Loads [file] and always closes it. The close is a `finally` rather than `use`, matching
+     * `PdfBoxExporter` in this package and not relying on the document being `Closeable`.
+     */
+    private fun <T> withDocument(file: File, block: (PDDocument) -> T): T {
+        val document = PDDocument.load(file)
+        try {
+            return block(document)
+        } finally {
+            runCatching { document.close() }
+        }
+    }
 
     private fun copyToCache(uri: Uri): File? = runCatching {
         val target = File(context.cacheDir, "pdfsrc_${System.nanoTime()}.pdf")

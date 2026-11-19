@@ -337,6 +337,13 @@ fun ToolsScreen(
                     enabled = !state.busy,
                     tint = colors.accent,
                 )
+                SGhostButton(
+                    text = stringResource(R.string.tools_pdf_split),
+                    onClick = viewModel::splitPdfPages,
+                    modifier = Modifier.padding(horizontal = spacing.xl),
+                    enabled = !state.busy,
+                    tint = colors.inkSecondary,
+                )
             }
 
             Spacer(Modifier.height(spacing.sm))
@@ -402,6 +409,7 @@ private fun noticeText(notice: ToolsNotice, scanned: Int): String = when (notice
     ToolsNotice.NoCodes -> stringResource(R.string.tools_no_codes)
     ToolsNotice.BarcodeUnreadable -> stringResource(R.string.tools_barcode_unreadable)
     ToolsNotice.PdfPagesShared -> stringResource(R.string.tools_pdf_shared)
+    ToolsNotice.PdfPagesSplit -> stringResource(R.string.tools_pdf_split_shared)
     ToolsNotice.PdfPagesFailed -> stringResource(R.string.tools_pdf_failed)
     ToolsNotice.PdfPagesUnreadable -> stringResource(R.string.tools_pdf_unreadable)
     ToolsNotice.PdfPagesBadSelection -> stringResource(R.string.tools_pdf_bad_selection)

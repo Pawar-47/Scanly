@@ -272,6 +272,8 @@
     <string name="tools_pdf_rotation_label">Rotate: %1$d°</string>
     <string name="tools_pdf_write">Write PDF</string>
     <string name="tools_pdf_merge">Merge into one PDF</string>
+    <string name="tools_pdf_split">Split into one file per page</string>
+    <string name="tools_pdf_split_shared">Pages split — the ZIP is ready to share</string>
     <string name="tools_pdf_unreadable">None of those files could be opened as a PDF.</string>
     <string name="tools_pdf_bad_selection">That page selection does not fit this file.</string>
     <string name="tools_duplicates_scanned">Duplicates found after scanning %1$d documents</string>
