@@ -145,12 +145,15 @@ fun DocumentViewerScreen(
                     Formatting.fileSize(state.pdfBytes),
                 )
                 ViewerNotice.PdfFailed -> stringResource(R.string.viewer_pdf_failed)
+                ViewerNotice.DocxReady -> stringResource(R.string.viewer_word_ready)
+                ViewerNotice.DocxFailed -> stringResource(R.string.viewer_word_failed)
                 ViewerNotice.OcrReady -> stringResource(R.string.viewer_ocr_ready)
                 ViewerNotice.OcrEmpty -> stringResource(R.string.viewer_ocr_empty)
                 ViewerNotice.OcrUnsupported -> stringResource(R.string.viewer_ocr_unsupported)
                 ViewerNotice.Copied -> stringResource(R.string.viewer_copied)
             }
             val problem = notice == ViewerNotice.PdfFailed ||
+                notice == ViewerNotice.DocxFailed ||
                 notice == ViewerNotice.OcrEmpty ||
                 notice == ViewerNotice.OcrUnsupported
             SText(
@@ -222,13 +225,13 @@ fun DocumentViewerScreen(
                         ),
                     )
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        if (state.exportingPdf || state.recognising) {
+                        if (state.exportingPdf || state.exportingDocx || state.recognising) {
                             SLoadingRing(size = 18.dp, modifier = Modifier.padding(end = spacing.sm))
                         }
                         SIconButton(
                             glyph = Glyph.Pdf,
                             contentDescription = stringResource(R.string.viewer_export_pdf),
-                            enabled = !state.exportingPdf,
+                            enabled = !state.exportingPdf && !state.exportingDocx,
                             onClick = viewModel::exportPdf,
                         )
                         Spacer(Modifier.width(spacing.xs))
@@ -315,10 +318,20 @@ fun DocumentViewerScreen(
                     else -> null
                 },
                 glyph = Glyph.Pdf,
-                enabled = state.pages.isNotEmpty() && !state.exportingPdf,
+                enabled = state.pages.isNotEmpty() && !state.exportingPdf && !state.exportingDocx,
                 onClick = {
                     showActions = false
                     viewModel.exportPdf()
+                },
+            )
+            SListItem(
+                title = stringResource(R.string.viewer_export_word),
+                subtitle = if (state.exportingDocx) stringResource(R.string.viewer_exporting_word) else null,
+                glyph = Glyph.TextScan,
+                enabled = state.pages.isNotEmpty() && !state.exportingPdf && !state.exportingDocx,
+                onClick = {
+                    showActions = false
+                    viewModel.exportDocx()
                 },
             )
             SListItem(

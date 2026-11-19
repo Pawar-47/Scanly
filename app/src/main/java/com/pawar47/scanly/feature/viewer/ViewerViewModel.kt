@@ -6,6 +6,7 @@ import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.pawar47.scanly.core.share.ShareManager
+import com.pawar47.scanly.data.export.DocxExporter
 import com.pawar47.scanly.data.ocr.OcrProcessor
 import com.pawar47.scanly.data.pdf.PdfExporter
 import com.pawar47.scanly.data.prefs.AppSettings
@@ -31,13 +32,14 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /** Transient feedback shown under the viewer header; never blocks the page. */
-enum class ViewerNotice { PdfReady, PdfFailed, OcrReady, OcrEmpty, OcrUnsupported, Copied }
+enum class ViewerNotice { PdfReady, PdfFailed, DocxReady, DocxFailed, OcrReady, OcrEmpty, OcrUnsupported, Copied }
 
 data class ViewerUiState(
     val document: Document? = null,
     val pages: List<DocumentPage> = emptyList(),
     val loading: Boolean = true,
     val exportingPdf: Boolean = false,
+    val exportingDocx: Boolean = false,
     val notice: ViewerNotice? = null,
     val pdfBytes: Long = 0L,
     val recognising: Boolean = false,
@@ -50,13 +52,17 @@ class ViewerViewModel(
     private val storage: DocumentStorage,
     private val settings: SettingsRepository,
     private val exporter: PdfExporter,
+    private val docxExporter: DocxExporter,
     private val ocr: OcrProcessor,
     private val share: ShareManager,
     private val documentId: Long,
 ) : ViewModel() {
 
+    private enum class ExportKind { Pdf, Docx }
+
     private data class ExportState(
         val running: Boolean = false,
+        val kind: ExportKind? = null,
         val notice: ViewerNotice? = null,
         val bytes: Long = 0L,
     )
@@ -82,7 +88,8 @@ class ViewerViewModel(
             document = document,
             pages = pages,
             loading = false,
-            exportingPdf = export.running,
+            exportingPdf = export.running && export.kind == ExportKind.Pdf,
+            exportingDocx = export.running && export.kind == ExportKind.Docx,
             notice = export.notice ?: text.notice,
             pdfBytes = export.bytes,
             recognising = text.running,
@@ -148,7 +155,7 @@ class ViewerViewModel(
         if (current.pages.isEmpty() || exportState.value.running) return
 
         viewModelScope.launch {
-            exportState.update { it.copy(running = true, notice = null) }
+            exportState.update { it.copy(running = true, kind = ExportKind.Pdf, notice = null) }
             val preferences = settings.settings.first()
             val result = exporter.export(
                 document = document,
@@ -158,7 +165,7 @@ class ViewerViewModel(
             )
 
             if (result == null) {
-                exportState.update { it.copy(running = false, notice = ViewerNotice.PdfFailed) }
+                exportState.update { it.copy(running = false, kind = null, notice = ViewerNotice.PdfFailed) }
                 return@launch
             }
 
@@ -171,9 +178,59 @@ class ViewerViewModel(
                 }
             }
             exportState.update {
-                ExportState(running = false, notice = ViewerNotice.PdfReady, bytes = result.sizeBytes)
+                ExportState(running = false, kind = null, notice = ViewerNotice.PdfReady, bytes = result.sizeBytes)
             }
             share.shareFile(result.file, "application/pdf", document.title)
+        }
+    }
+
+    /**
+     * Creates an editable Word document. Missing page text is recognised first, then exported as
+     * ordinary DOCX paragraphs rather than screenshots.
+     */
+    fun exportDocx() {
+        val current = state.value
+        val document = current.document ?: return
+        if (current.pages.isEmpty() || exportState.value.running) return
+
+        viewModelScope.launch {
+            exportState.update { it.copy(running = true, kind = ExportKind.Docx, notice = null) }
+            val preferences = settings.settings.first()
+            var pages = withContext(Dispatchers.IO) { documents.pages(documentId) }
+            if (pages.any { it.ocrText.isNullOrBlank() }) {
+                val language = primaryLanguage(preferences)
+                if (language == null || !ocr.supports(language)) {
+                    exportState.update {
+                        it.copy(running = false, kind = null, notice = ViewerNotice.OcrUnsupported)
+                    }
+                    return@launch
+                }
+                val summary = runCatching { ocr.recogniseDocument(documentId, language) }.getOrNull()
+                pages = withContext(Dispatchers.IO) { documents.pages(documentId) }
+                if (summary?.hasText != true && pages.none { !it.ocrText.isNullOrBlank() }) {
+                    exportState.update {
+                        it.copy(running = false, kind = null, notice = ViewerNotice.OcrEmpty)
+                    }
+                    return@launch
+                }
+            }
+
+            val result = docxExporter.export(document, pages)
+            if (result == null) {
+                exportState.update {
+                    it.copy(running = false, kind = null, notice = ViewerNotice.DocxFailed)
+                }
+                return@launch
+            }
+
+            exportState.update {
+                ExportState(running = false, kind = null, notice = ViewerNotice.DocxReady)
+            }
+            share.shareFile(
+                result.file,
+                "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+                document.title,
+            )
         }
     }
 
@@ -255,6 +312,7 @@ class ViewerViewModel(
                         storage = container.storage,
                         settings = container.settings,
                         exporter = container.pdfExporter,
+                        docxExporter = container.docxExporter,
                         ocr = container.ocr,
                         share = container.share,
                         documentId = documentId,

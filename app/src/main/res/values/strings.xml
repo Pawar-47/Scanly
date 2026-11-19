@@ -217,6 +217,10 @@
     <string name="viewer_pdf_exists">Replaces the PDF you exported earlier</string>
     <string name="viewer_pdf_ready">PDF ready · %1$s · tap to dismiss</string>
     <string name="viewer_pdf_failed">The PDF could not be created. Check that the pages are readable.</string>
+    <string name="viewer_export_word">Export editable Word (.docx)</string>
+    <string name="viewer_exporting_word">Recognising text and building Word document…</string>
+    <string name="viewer_word_ready">Editable Word document ready · tap to dismiss</string>
+    <string name="viewer_word_failed">The Word document could not be created. Recognise text first.</string>
 
     <!-- OCR -->
     <string name="viewer_recognise_text">Recognise text</string>
