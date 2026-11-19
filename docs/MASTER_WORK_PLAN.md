@@ -7,7 +7,7 @@ Statuses: **Not started**, **Researching**, **Planned**, **In progress**, **Impl
 additionally been exercised on a device and its tests pass. No feature is marked Verified
 without a recorded run in `TESTING.md`.
 
-Last updated: checkpoint 4 (Android 10 floor, Tools hub, duplicate detection).
+Last updated: checkpoint 10 (audit of detection, capture review, signatures, redaction, palette).
 
 ## Checkpoint log
 
@@ -357,6 +357,58 @@ are for.
 - Arabic and Urdu are partial and unreviewed; RTL layout has not been checked on a device.
 - Screen-level instrumented tests (navigation, empty states, RTL, dark mode) are still manual.
 
+### Checkpoint 10 — audit: detection, capture review, signatures, redaction, palette
+
+**Completed**
+
+- **Document detection rewritten.** The old detector took the extreme points of every edge pixel
+  in the frame, so a wall, door, floor or curtain produced a quad that was really the frame and
+  auto capture fired on it. It now labels connected edge components and takes the extreme points of
+  one component, which for a page is its closed outline. Candidates are refused unless inset from
+  the frame, convex, near-rectangular in **pixel** space, supported by real edges on all four sides
+  and not darker than the surroundings. `DocumentDetectorTest` covers a single edge, scratches, an
+  off-frame page, a tilted page and a blank frame.
+- **Auto capture gating**: 0.75 confidence to fire (overlay draws at 0.45, auto-crop needs 0.55),
+  keeping the 500 ms stability window, cooldown and same-scene suppression.
+- **Automatic cropping** no longer depends on the preview: a capture with no confident quad is
+  analysed on its own small decode, so a manual shutter press is auto-cropped too.
+- **Capture review**: tapping a session thumbnail opens the document in the editor, so the
+  processed page can be inspected and adjusted before finishing; long press still removes a page.
+- **Signature pad rebuilt.** The gesture handler sat on the weighted remainder of a column shared
+  with spacers, so only the strip below the hint text took a finger, and the saved bitmap used the
+  whole card. It is now one full-size canvas taking every pointer event from touch-down, with undo
+  and redo, saved cropped to the ink's bounds (`InkBounds`, unit-tested). Signatures carry a
+  rotation honoured by the stamp in pixel space.
+- **Redaction** can be moved and resized after drawing, and a redacted page contributes no
+  searchable text layer and no recognised text on export (a `[redacted page]` marker instead).
+- **Gesture bugs**: crop corners, the signature box and the redaction box keyed their detectors on
+  the value being dragged, restarting after one frame so a handle barely moved. They key on a
+  constant and read the latest value.
+- **Synthetic detection benchmark** (`DocumentDetectionBenchmarkTest`): recall, precision and
+  false-positive rate on generated frames with exact ground truth, printed in the unit-test log.
+- **Palette**: cool grey canvas, white cards, one blue accent, AA contrast recorded in the token
+  file; the editor's hardcoded teal highlight now uses the accent.
+
+**Files changed:** `domain/imaging/DocumentDetector.kt`, `domain/imaging/InkBounds.kt`,
+`domain/imaging/SignatureStamp.kt`, `domain/model/PageEdits.kt`, `data/scan/ScanProcessor.kt`,
+`data/export/DocumentExporter.kt`, `data/pdf/PdfBoxExporter.kt`, `feature/signature/*`,
+`feature/scanner/ScannerScreen.kt`, `feature/scanner/ScannerViewModel.kt`,
+`feature/editor/EditorScreen.kt`, `feature/editor/EditorViewModel.kt`,
+`feature/library/LibraryViewModel.kt`, `core/designsystem/token/Colors.kt`, `res/values*/colors.xml`,
+`res/values/strings.xml`, and the detector, ink-bounds, rotation and benchmark tests.
+
+**Known defects / gaps**
+
+- The benchmark is synthetic. Real-world accuracy on photographs is still unmeasured, so the
+  brief's 90% target is not claimed.
+- Nothing in this checkpoint has been exercised on a device; camera behaviour, signature drawing
+  and redaction output remain unverified.
+- The Samsung-style redesign is only the palette so far; typography, components and motion are
+  unchanged.
+
+**Next implementation task:** device run of the detector against real backgrounds, then PDF page
+operations (merge, split, reorder, rotate, extract) on imported PDFs.
+
 ## Work items
 
 | # | Feature | Priority | Status | Location | Acceptance criteria | Tests |
@@ -373,8 +425,8 @@ are for.
 | 10 | Library screen | P0 | Implemented | `feature/library` | Search, filter, sort, layouts, multi-select, bulk actions | Unit (query) |
 | 11 | Image import (picker + share intent) | P1 | Implemented | `ImportManager` | Multi-select → one document, thumbnail generated | Manual |
 | 12 | CameraX scanning session | P0 | Implemented | `feature/scanner` | Preview, capture, analysis, torch, zoom, switch, lifecycle | Manual |
-| 13 | Document detection | P0 | Implemented | `DocumentDetector` | Detects page on contrasting background; null on blank | Unit |
-| 14 | Auto capture | P0 | Implemented | `ScannerViewModel` | 500 ms stability, cooldown, same-scene suppression | Unit pending |
+| 13 | Document detection | P0 | Implemented, not device-verified | `DocumentDetector` | Connected edge components; rejects single edges, scratches, off-frame pages, non-convex, non-rectangular and darker-than-surround shapes; tilted page found; null on blank | Unit (9 cases) |
+| 14 | Auto capture | P0 | Implemented, not device-verified | `ScannerViewModel`, `DocumentDetector` | Needs 0.75 confidence (overlay 0.45), 500 ms stability, cooldown, same-scene suppression; a manual shutter press auto-crops the still too | Unit pending |
 | 15 | Perspective correction | P0 | Implemented | `PerspectiveTransform` | Homography maps corners exactly; identity copy is lossless | Unit |
 | 16 | Enhancement presets + adjustments | P0 | Implemented | `Enhancer` | All presets preserve size; channels clamped; grayscale exact | Unit |
 | 17 | Multi-page session persistence | P0 | Implemented | `ScannerViewModel`, repository | Pages survive back navigation; discard is explicit | Manual |
@@ -386,8 +438,8 @@ are for.
 | 23 | PDF viewer | P0 | In progress | `feature/viewer`, `data/pdf/PdfRasterizer.kt` | Imported PDFs are rasterised and read in the page viewer, and their embedded text is read with PdfBox so they are searchable; a PDF-file viewer for files outside the library is not built | Instrumented |
 | 24 | PDF editing (reorder/rotate/delete/extract/insert/merge/split) | P0 | **Planned** | `domain/pdf` | Each page operation unit-tested on sample PDFs | Unit |
 | 25 | PDF compression with quality levels | P1 | **Planned** | `domain/pdf` | Reports before/after size, never below readable quality | Unit |
-| 26 | Annotations, signatures | P1 | **In progress** | `feature/signature`, `domain/imaging/SignatureStamp.kt` | Drawn signatures saved as transparent PNGs, placed non-destructively, unit-tested stamping; annotations, text and form fields not built | Unit + instrumented |
-| 27 | Real redaction | P1 | **In progress** | `domain/imaging/AnnotationStamp.kt` | Page redaction burns pixels to black and is unit-tested; PDF-file redaction is not built because PdfBox 2.0 has no such API | Unit |
+| 26 | Annotations, signatures | P1 | **In progress** | `feature/signature`, `domain/imaging/SignatureStamp.kt`, `InkBounds.kt` | Signature pad covers the whole card and accepts finger and stylus from touch-down, with undo/redo; ink is cropped to its bounds before saving; placements can be moved, resized and rotated and are re-stamped from the original. Annotations, text and form fields on PDF files are not built | Unit (stamp, rotation, bounds) + instrumented pending |
+| 27 | Real redaction | P1 | **In progress** | `domain/imaging/AnnotationStamp.kt`, `feature/editor` | Page redaction burns pixels to black; the region can be moved and resized after drawing; exports carry no text layer or recognised text for a redacted page. PDF-file redaction is not built because PdfBox 2.0 has no such API | Unit + manual on device pending |
 | 28 | OCR engine + language selection | P0 | Implemented | `data/ocr`, `domain/ocr` | Latin/Devanagari/Chinese/Japanese via ML Kit behind one interface; word error rate reported on a fixture set | Unit + benchmark |
 | 29 | Urdu/Arabic OCR | P0 | **Blocked** | `domain/ocr` | ML Kit has no model; Tesseract4Android `urd`/`ara` traineddata is the candidate, not evaluated | Benchmark |
 | 30 | Searchable PDF (invisible text layer) | P1 | Implemented | `data/pdf/PdfBoxExporter.kt`, `domain/pdf/PdfTextLayer.kt` | PdfBox `RenderingMode.NEITHER` layer, Latin-only with a unit-tested rule; lines searchable, not overlaid on their pixels | Unit |
@@ -405,6 +457,8 @@ are for.
 | 42 | Duplicate detection | P2 | Implemented | `data/tools`, `domain/tools` | First-page SHA-256 grouping, oldest-first, "keep the oldest, trash the rest" | Unit |
 | 43 | Bulk PDF export from the library | P1 | Implemented | `feature/library` | Each selected document exported, path recorded, files shared | Manual |
 | 44 | Editor page management (move, duplicate, delete) | P1 | Implemented | `feature/editor` | Page actions sheet; drafts and undo stacks survive reordering | Unit pending |
+| 45 | Detection benchmark (synthetic) | P2 | Implemented | `DocumentDetectionBenchmarkTest` | Recall, precision and false-positive rate on generated frames with exact ground truth; real-photo accuracy still unmeasured | Unit |
+| 46 | Capture review of the processed page | P1 | Implemented | `feature/scanner/ScannerScreen.kt` | Tapping a session thumbnail opens the editor; long press removes the page | Manual pending |
 
 ## Risks and blockers
 

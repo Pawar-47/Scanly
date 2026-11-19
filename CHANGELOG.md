@@ -1,5 +1,48 @@
 # Changelog
 
+## Unreleased — application audit: detection, review, signatures, redaction, palette
+
+Engineering milestone. Not a store release.
+
+### Fixed
+
+- **False-positive document detection.** The detector took the extreme points of every edge pixel in
+  the frame, so walls, doors, floors, curtains and furniture were detected as pages and auto
+  captured. It now labels connected edge components and takes the corners of one closed outline,
+  refusing candidates that are not inset from the frame, convex, near-rectangular in pixel space,
+  supported by edges on all four sides, or not brighter than their surroundings. Auto capture needs
+  0.75 confidence; the preview outline still draws at 0.45.
+- **Automatic cropping** relied on a confident preview quad, so a manual shutter press often saved
+  an uncropped page. A capture without one is now analysed on its own small decode and cropped.
+- **Signature drawing.** The pad's gesture handler sat on the weighted remainder of a column shared
+  with spacers, so only the strip below the hint text accepted a finger, and the saved bitmap used
+  the whole card. The pad is one full-size canvas taking every pointer event from touch-down, with
+  undo and redo, and the PNG is cropped to the ink (`InkBounds`).
+- **Redaction leaks.** A redacted page's recognised text was still written into the searchable PDF
+  layer and the `.txt` export. Both now omit it, with a `[redacted page]` marker in text exports.
+- **Gestures that barely moved.** Crop corners, the signature box and the redaction box keyed their
+  drag detectors on the value being dragged, so the detector restarted after each frame and the
+  handle advanced one step per touch. They key on a constant and read the latest value.
+
+### Added
+
+- **Capture review**: tapping a session thumbnail opens the document in the editor; long press
+  removes the page (previously the only action was removal).
+- **Signature rotation** (15° per tap) stored on the placement and honoured by the stamp in pixel
+  space.
+- **Redaction move and resize** after drawing, with the region outlined on the preview.
+- **Synthetic detection benchmark** (`DocumentDetectionBenchmarkTest`): recall, precision and
+  false-positive rate over generated positives and the shapes that were reported as false captures,
+  printed in the unit-test log. Real-photo accuracy remains unmeasured and is not claimed.
+- Tests: `InkBoundsTest`, `SignatureRotationTest`, five new detector cases.
+
+### Changed
+
+- **Palette**: cool grey canvas, white cards, a single blue accent, with AA contrast ratios recorded
+  in `core/designsystem/token/Colors.kt`. Hardcoded teal highlights in the editor now use the accent.
+- `docs/FEATURE_MATRIX.md` and `docs/MASTER_WORK_PLAN.md` (checkpoint 10) record what is
+  device-verified and what is not. Nothing in this entry has been exercised on a device.
+
 ## [0.3.0] — Android 10 floor and the Tools hub (checkpoint 4)
 
 Engineering milestone. Not a store release.

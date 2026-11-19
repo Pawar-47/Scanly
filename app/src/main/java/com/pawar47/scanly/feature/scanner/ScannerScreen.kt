@@ -14,6 +14,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -313,11 +314,18 @@ fun ScannerScreen(
                             modifier = Modifier
                                 .size(56.dp)
                                 .clip(RoundedCornerShape(10.dp))
-                                .clickable(
-                                    interactionSource = remember { MutableInteractionSource() },
-                                    indication = null,
-                                    onClick = { pageActionTarget = page },
-                                ),
+                                // Tap opens the capture for review in the editor, which is the
+                                // step the brief's workflow puts after auto-crop and enhancement;
+                                // removing a page is the deliberate long press.
+                                .pointerInput(page.pageId) {
+                                    detectTapGestures(
+                                        onTap = {
+                                            val documentId = viewModel.documentIdOrNull()
+                                            if (documentId != null) onOpenDocument(documentId)
+                                        },
+                                        onLongPress = { pageActionTarget = page },
+                                    )
+                                },
                         ) {
                             FileImage(
                                 path = page.thumbnailPath,

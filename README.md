@@ -7,8 +7,10 @@ built with Kotlin and Jetpack Compose on a design system written for this app â€
 
 ## What it does today
 
-- **Scan** with CameraX: live preview, automatic page-edge detection, auto capture after a
-  half-second of stability, manual shutter, torch, zoom, camera switch, multi-page sessions.
+- **Scan** with CameraX: live preview, page-edge detection that refuses walls, doors and floors
+  instead of capturing them, automatic capture only at high confidence, automatic cropping of the
+  captured still, manual shutter, torch, zoom, camera switch, multi-page sessions, and a tap on a
+  captured thumbnail to review the processed page in the editor.
 - **Correct** captures in pure Kotlin: homography perspective correction with bilinear
   resampling, plus enhancement presets (Auto, Magic colour, Grayscale, Black & white,
   Shadow-free, Brighten) and manual brightness/contrast/exposure/sharpness.
@@ -35,11 +37,12 @@ built with Kotlin and Jetpack Compose on a design system written for this app â€
 - **Read** documents in a pager with pinch zoom; rename, favourite, share pages, delete
   single pages.
 - **Sign** a page: draw a signature once, then place it as a parameter that moves, resizes,
-  undoes and re-saves with the page. It is a visual mark, not a cryptographic signature, and the
-  app says so.
+  rotates, undoes and re-saves with the page. It is a visual mark, not a cryptographic signature,
+  and the app says so.
 - **Mark** a page: highlight, pen, text notes and redaction are parameters too, so they undo and
-  re-stamp from the original capture. A redaction burns the pixels away and the saved page is an
-  image with no text layer; redaction of a PDF file is not built, and the app says so.
+  re-stamp from the original capture. A redaction can be moved and resized, burns the pixels away,
+  and is kept out of the searchable text layer and text exports; redaction of a PDF file is not
+  built, and the app says so.
 - **Read an invoice**: an Invoice capture mode, and number, date, total and currency extracted
   from recognised text â€” missing fields are shown as missing, never guessed.
 - **Non-destructive by construction:** every page keeps its original capture; edits are

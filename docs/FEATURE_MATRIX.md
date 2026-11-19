@@ -12,9 +12,10 @@ from CamScanner, iScanner or Adobe Scan are used.
 | Capability | Reference | Status | Implementation | Notes / acceptance |
 |---|---|---|---|---|
 | Live camera preview | all three | Implemented | `feature/scanner/CameraSession.kt` | CameraX Preview bound to lifecycle |
-| Auto page-edge detection | CamScanner, Adobe Scan | Implemented | `domain/imaging/DocumentDetector.kt` | Blur + Sobel + extreme-point quad; returns null instead of guessing. **Accuracy not yet benchmarked** — see below |
-| Manual capture | all | Implemented | `ScannerScreen` shutter | Writes JPEG, processes immediately |
-| Auto capture with 500 ms stability | CamScanner | Implemented | `ScannerViewModel.onFrame` | Stability tolerance 0.035 of frame, 1.5 s cooldown, requires the page to move before re-firing |
+| Auto page-edge detection | CamScanner, Adobe Scan | Implemented, not device-verified | `domain/imaging/DocumentDetector.kt` | Blur + Sobel + connected-component labelling; the four corners of one closed outline, then geometric gates: inset from the frame, convex, near-rectangular in pixel space, edge support on all four sides, not darker than its surroundings. Returns null instead of guessing. **Benchmarked synthetically only** — see below |
+| Manual capture | all | Implemented | `ScannerScreen` shutter | Writes JPEG, processes immediately, auto-crops from the still when the preview had no confident quad |
+| Auto capture with 500 ms stability | CamScanner | Implemented, not device-verified | `ScannerViewModel.onFrame` | Fires only at 0.75 confidence; stability tolerance 0.035 of frame, 1.5 s cooldown, requires the page to move before re-firing |
+| Review the processed capture | CamScanner, Adobe Scan | Implemented | `ScannerScreen` thumbnail tap | Opens the document in the editor so the cropped and enhanced page can be inspected and adjusted; long press removes the page |
 | Prevent repeated capture of the same page | CamScanner | Implemented | `ScannerViewModel` `lastCapturedQuad` | Same-scene suppression at 0.10 corner delta |
 | Torch control | all | Implemented | `CameraSession.toggleTorch` | Hidden when the device has no flash |
 | Camera switch | all | Implemented | `CameraSession.switchCamera` | Checks availability before rebinding |
@@ -25,7 +26,7 @@ from CamScanner, iScanner or Adobe Scan are used.
 | Retake / remove a page | all | Implemented | `ScannerViewModel.retake` | Deletes the page and its files |
 | Device rotation / lifecycle | all | Implemented | manifest `configChanges`, `DisposableEffect` | Camera released on dispose |
 | Permission-denied state | all | Implemented | `CameraPermissionPanel` | Explains, offers retry and app settings |
-| Detection benchmark (precision/recall) | — | **Not started** | — | Needs a labelled image set; no accuracy claim is made |
+| Detection benchmark (precision/recall) | — | Synthetic only | `DocumentDetectionBenchmarkTest` | Recall, precision and false-positive rate on generated frames, whose ground truth is exact; printed in the unit-test log. Real captures are still unmeasured, so the brief's 90% target is **not** claimed |
 
 ## Image processing
 
@@ -88,11 +89,11 @@ from CamScanner, iScanner or Adobe Scan are used.
 | Compression levels with reported size | Implemented | High / Balanced / Small map to render dimension + JPEG quality; size is reported after writing |
 | PDF viewing | Implemented for imported PDFs | An imported PDF is rasterised into pages and read in the page viewer; there is no PDF-file viewer for files outside the library |
 | Merge, split, extract, insert, rotate pages | Not started | Needs a PDF reading path first |
-| Signatures on a page | Implemented (page editor) | A drawn signature saved as a transparent PNG, placed as a `SignaturePlacement` parameter so it is draggable, resizable, undoable and re-stamped from the original on save. `SignatureStamp` is unit-tested. The UI says it is a visual mark, not a cryptographic signature |
+| Signatures on a page | Implemented (page editor) | A drawn signature saved as a transparent PNG cropped to its ink, placed as a `SignaturePlacement` parameter so it is draggable, resizable, rotatable, undoable and re-stamped from the original on save. `SignatureStamp` (including rotation in pixel space) and `InkBounds` are unit-tested. The UI says it is a visual mark, not a cryptographic signature |
 | Highlights, pen ink and text notes on a page | Implemented (page editor) | `Highlight`, `InkStroke` and `TextNote` are `PageEdits` parameters; highlights and ink are pure IntArray blending (`AnnotationStamp`, unit-tested), notes use the platform text rasteriser. All are undoable and re-stamped from the original |
 | Annotation editors on a PDF file, and form fields | Not started | The app has no PDF-file editor; fields and PDF annotations need that first |
-| Real redaction | In progress | Redaction of a **page** is genuine: the pixels are burned to black and the saved page is an image with no text layer, covering and unit-tested. Redaction of a **PDF file** is not built, because PdfBox 2.0 has no rectangle-redaction API, and a black rectangle over a PDF's text will never be called redaction here |
-| Searchable PDF text layer | Not started | Depends on OCR |
+| Real redaction | In progress | Redaction of a **page** is genuine: the pixels are burned to black, the region can be moved and resized after drawing, the saved page is an image with no text layer, and a redacted page contributes no searchable layer or text export. Redaction of a **PDF file** is not built, because PdfBox 2.0 has no rectangle-redaction API, and a black rectangle over a PDF's text will never be called redaction here |
+| Searchable PDF text layer | Implemented, Latin only | `PdfBoxExporter` writes each page's recognised text with `RenderingMode.NEITHER`; `PdfTextLayer` decides what Helvetica can encode, and a page whose text is not Latin keeps its image without a layer. A page carrying a redaction gets **no** layer, so the words it removed are not written back |
 
 ## OCR
 
