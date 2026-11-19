@@ -36,6 +36,8 @@ data class AppSettings(
     val ocrDevanagari: Boolean = false,
     val ocrChinese: Boolean = false,
     val ocrJapanese: Boolean = false,
+    val ocrArabic: Boolean = false,
+    val ocrUrdu: Boolean = false,
     val aiEnabled: Boolean = false,
     val aiProviderId: String = AiProviderCatalog.openAiCompatibleId,
     val aiBaseUrl: String = AiProviderCatalog.openAiCompatibleBaseUrl,
@@ -119,6 +121,8 @@ class SettingsRepository(private val context: Context) {
     suspend fun setOcrDevanagari(value: Boolean) = edit { it[Keys.ocrDevanagari] = value }
     suspend fun setOcrChinese(value: Boolean) = edit { it[Keys.ocrChinese] = value }
     suspend fun setOcrJapanese(value: Boolean) = edit { it[Keys.ocrJapanese] = value }
+    suspend fun setOcrArabic(value: Boolean) = edit { it[Keys.ocrArabic] = value }
+    suspend fun setOcrUrdu(value: Boolean) = edit { it[Keys.ocrUrdu] = value }
     suspend fun setAiEnabled(value: Boolean) = edit { it[Keys.aiEnabled] = value }
     suspend fun setAiConsent(value: Boolean) = edit { it[Keys.aiConsent] = value }
     suspend fun setAiProvider(id: String, baseUrl: String, model: String) = edit {
@@ -150,6 +154,8 @@ class SettingsRepository(private val context: Context) {
         val ocrDevanagari = booleanPreferencesKey("ocr_devanagari")
         val ocrChinese = booleanPreferencesKey("ocr_chinese")
         val ocrJapanese = booleanPreferencesKey("ocr_japanese")
+        val ocrArabic = booleanPreferencesKey("ocr_arabic")
+        val ocrUrdu = booleanPreferencesKey("ocr_urdu")
         val aiEnabled = booleanPreferencesKey("ai_enabled")
         val aiConsent = booleanPreferencesKey("ai_consent")
         val aiProviderId = stringPreferencesKey("ai_provider_id")
@@ -187,6 +193,8 @@ class SettingsRepository(private val context: Context) {
             ocrDevanagari = this[Keys.ocrDevanagari] ?: defaults.ocrDevanagari,
             ocrChinese = this[Keys.ocrChinese] ?: defaults.ocrChinese,
             ocrJapanese = this[Keys.ocrJapanese] ?: defaults.ocrJapanese,
+            ocrArabic = this[Keys.ocrArabic] ?: defaults.ocrArabic,
+            ocrUrdu = this[Keys.ocrUrdu] ?: defaults.ocrUrdu,
             aiEnabled = this[Keys.aiEnabled] ?: defaults.aiEnabled,
             aiProviderId = this[Keys.aiProviderId] ?: defaults.aiProviderId,
             aiBaseUrl = this[Keys.aiBaseUrl] ?: defaults.aiBaseUrl,

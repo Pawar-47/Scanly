@@ -21,9 +21,10 @@ built with Kotlin and Jetpack Compose on a design system written for this app â€
   the capture, three compression levels, the real file size reported, and the share sheet offered
   on success. **Import PDF** renders an existing PDF into pages on device, and reads the text the PDF
   already carries with PdfBox so the import is searchable without OCR.
-- **Recognise text** with on-device ML Kit (Latin, Devanagari, Chinese, Japanese): text is stored
-  per page, becomes searchable in the library, and can be copied or shared. Urdu and Arabic are
-  reported as unsupported rather than guessed at.
+- **Recognise text** on device: Latin, Devanagari, Chinese and Japanese through ML Kit, and
+  **Arabic and Urdu** through an adopted Tesseract engine with its models bundled in the APK â€”
+  nothing is uploaded. Text is stored per page, becomes searchable in the library, and can be
+  copied or shared. Urdu and Arabic accuracy is not yet measured and no figure is claimed.
 - **Organise** a local library: search across names, tags and recognised text, filter,
   sort, grid/list, multi-select with bulk favourite / move / duplicate / trash / **export**,
   folders, and duplicate-document detection by first-page bytes.

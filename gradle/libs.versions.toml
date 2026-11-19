@@ -17,6 +17,7 @@ mlkitText = "16.0.0"
 mlkitTextV2 = "16.0.0"
 mlkitBarcode = "17.3.0"
 pdfbox = "2.0.27.0"
+tesseract4android = "4.9.0"
 
 coroutines = "1.10.2"
 junit4 = "4.13.2"
@@ -62,6 +63,7 @@ mlkit-text-japanese = { module = "com.google.mlkit:text-recognition-japanese", v
 mlkit-barcode = { module = "com.google.mlkit:barcode-scanning", version.ref = "mlkitBarcode" }
 
 pdfbox-android = { module = "com.tom-roush:pdfbox-android", version.ref = "pdfbox" }
+tesseract4android = { module = "cz.adaptech.tesseract4android:tesseract4android", version.ref = "tesseract4android" }
 
 kotlinx-coroutines-android = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-android", version.ref = "coroutines" }
 kotlinx-coroutines-test = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-test", version.ref = "coroutines" }

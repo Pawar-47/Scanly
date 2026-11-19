@@ -4,8 +4,10 @@ import android.content.Context
 import com.pawar47.scanly.core.share.ShareManager
 import com.pawar47.scanly.data.db.ScanlyDatabase
 import com.pawar47.scanly.data.export.DocumentExporter
+import com.pawar47.scanly.data.ocr.CompositeOcrEngine
 import com.pawar47.scanly.data.ocr.MlKitOcrEngine
 import com.pawar47.scanly.data.ocr.OcrProcessor
+import com.pawar47.scanly.data.ocr.TesseractOcrEngine
 import com.pawar47.scanly.data.ocr.TextOcrEngine
 import com.pawar47.scanly.data.pdf.PdfBoxExporter
 import com.pawar47.scanly.data.pdf.PdfExporter
@@ -73,7 +75,19 @@ class AppContainer(context: Context) {
 
     val pdfRasterizer: PdfRasterizer by lazy { PdfRasterizer(appContext, storage) }
 
-    val ocrEngine: TextOcrEngine by lazy { MlKitOcrEngine() }
+    /**
+     * ML Kit handles the four scripts it ships models for; Tesseract handles Arabic and Urdu,
+     * which ML Kit has no model for. CompositeOcrEngine routes each language to whichever
+     * engine can actually read it, so no caller has to know there are two.
+     */
+    val ocrEngine: TextOcrEngine by lazy {
+        CompositeOcrEngine(
+            listOf(
+                MlKitOcrEngine(),
+                TesseractOcrEngine(appContext),
+            ),
+        )
+    }
 
     val ocr: OcrProcessor by lazy { OcrProcessor(ocrEngine, documents) }
 

@@ -71,6 +71,8 @@ class SettingsViewModel(
     fun setOcrDevanagari(value: Boolean) = launch { settings.setOcrDevanagari(value) }
     fun setOcrChinese(value: Boolean) = launch { settings.setOcrChinese(value) }
     fun setOcrJapanese(value: Boolean) = launch { settings.setOcrJapanese(value) }
+    fun setOcrArabic(value: Boolean) = launch { settings.setOcrArabic(value) }
+    fun setOcrUrdu(value: Boolean) = launch { settings.setOcrUrdu(value) }
 
     fun clearExportCache() {
         viewModelScope.launch {

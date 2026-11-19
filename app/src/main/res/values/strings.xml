@@ -234,7 +234,9 @@
     <string name="settings_ocr_devanagari">Devanagari</string>
     <string name="settings_ocr_chinese">Chinese</string>
     <string name="settings_ocr_japanese">Japanese</string>
-    <string name="settings_ocr_unsupported_body">Urdu and Arabic are not offered: the on-device engine in this build has no model for them, and a Latin-only guess would be worse than saying so.</string>
+    <string name="settings_ocr_arabic">Arabic</string>
+    <string name="settings_ocr_urdu">Urdu</string>
+    <string name="settings_ocr_unsupported_body">Arabic and Urdu run on a bundled Tesseract model rather than ML Kit: offline, but their accuracy has not been measured yet, and the searchable PDF text layer does not cover right-to-left scripts. Recognition uses the first enabled script, so turn Latin off to read them.</string>
 
     <!-- Tools -->
     <string name="tools_title">Tools</string>

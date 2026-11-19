@@ -66,8 +66,28 @@ informed feature research only.
 | `com.google.mlkit:text-recognition-japanese` | Google ML Kit Terms of Service | Japanese OCR | Bundled model |
 | `com.google.mlkit:barcode-scanning` | Google ML Kit Terms of Service | QR and barcode reading | Bundled model |
 
-ML Kit does not ship an Arabic/Urdu text-recognition model. Urdu handling is therefore a
-separate, documented concern — see `docs/FEATURE_MATRIX.md` and `TESTING.md`.
+ML Kit ships no Arabic or Urdu text-recognition model, so those two scripts are read by the
+adopted Tesseract engine below. What is measured and what is not is recorded in
+`docs/FEATURE_MATRIX.md` and `TESTING.md`.
+
+## Tesseract OCR (Apache-2.0)
+
+| Coordinate | Version | Licence | Purpose | Modifications |
+|---|---|---|---|---|
+| `cz.adaptech.tesseract4android:tesseract4android` | 4.9.0 | Apache-2.0 | Arabic and Urdu text recognition, which ML Kit has no model for | None; used through the app's own `TextOcrEngine` interface |
+
+Tesseract4Android (Adaptech s.r.o., Robert Pösel) bundles Tesseract OCR 5.5.1, Leptonica 1.85.0,
+libjpeg v9f and libpng 1.6.48, each under its own permissive licence. It is published on JitPack,
+so `settings.gradle.kts` adds that repository behind a content filter that admits only this group.
+Its native library is reached over JNI, so `proguard-rules.pro` keeps the wrapper classes.
+
+| Bundled asset | Source | Licence | Use |
+|---|---|---|---|
+| `ara.traineddata` | `tesseract-ocr/tessdata_fast` | Apache-2.0 | Arabic model, copied to app-private storage on first use |
+| `urd.traineddata` | `tesseract-ocr/tessdata_fast` | Apache-2.0 | Urdu model, copied to app-private storage on first use |
+
+Both models ship in the APK (about 2.7 MB) so recognition needs no network. **Their accuracy is
+not measured** — see `docs/TESTING.md`.
 
 ## PDF
 
@@ -111,9 +131,13 @@ Scanly's own tokens, so no third-party design language defines the app's identit
 ## Security and maintenance review
 
 - All adopted libraries are actively maintained or stable-final: AndroidX/Compose (Google),
-  CameraX (Google), Room (Google), ML Kit (Google), PDFBox-Android (Apache port).
-- No dependency requires network access to function; ML Kit models are bundled.
-- PDFBox is the only large native-adjacent dependency (~10 MB of bytecode). It is kept
-  behind `PdfEngine` and is the single largest contributor to APK size.
-- Licence obligations: Apache-2.0 notices retained in-app; EPL JUnit is test-only;
-  ML Kit terms permit on-device use of the bundled models.
+  CameraX (Google), Room (Google), ML Kit (Google), PDFBox-Android (Apache port),
+  Tesseract4Android (Apache-2.0, Tesseract 5.5.1).
+- No dependency requires network access to function; ML Kit models and the Arabic/Urdu Tesseract
+  models are all bundled.
+- PDFBox and Tesseract are the two large dependencies: PDFBox is ~10 MB of bytecode, Tesseract
+  adds native libraries for every ABI plus 2.7 MB of traineddata. They are the main contributors to
+  APK size and are the first place to look if size becomes a problem.
+- Licence obligations: Apache-2.0 notices retained in-app; EPL JUnit is test-only; ML Kit terms
+  permit on-device use of the bundled models; Tesseract4Android and the tessdata models are
+  Apache-2.0 and require their notice to be preserved.

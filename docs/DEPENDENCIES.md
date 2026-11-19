@@ -16,8 +16,9 @@ CI fails if a coordinate in `gradle/libs.versions.toml` is missing from that inv
 | `androidx.work:work-runtime-ktx` | 2.10.1 | Reserved for deferrable OCR/export jobs | Foreground services for every job |
 | `androidx.biometric:biometric` | 1.1.0 | App lock: BiometricPrompt for biometric and device-credential unlock | Custom fingerprint API (deprecated) |
 | CameraX (`camera-core`, `camera-camera2`, `camera-lifecycle`, `camera-view`) | 1.4.2 | Preview, analysis and capture with lifecycle binding | Camera2 directly (large surface area) |
-| ML Kit text recognition (Latin, Devanagari, Chinese, Japanese) | 16.0.0 | On-device OCR, bundled models | Tesseract only (weaker Latin accuracy, needs traineddata); cloud OCR (violates local-first) |
+| ML Kit text recognition (Latin, Devanagari, Chinese, Japanese) | 16.0.0 | On-device OCR, bundled models | Tesseract for these four scripts (weaker Latin accuracy, needs traineddata); cloud OCR (violates local-first) |
 | ML Kit barcode scanning | 17.3.0 | QR and barcode tools | ZXing (older maintenance) |
+| Tesseract4Android | 4.9.0 | Arabic and Urdu OCR, which ML Kit has no model for. Bundled `ara`/`urd` tessdata, copied to app-private storage on first use | Writing a recogniser (out of scope); cloud OCR (violates local-first); ML Kit (no model for either script) |
 | PDFBox-Android | 2.0.27.0 | PDF read/write/edit/redact/text extraction | iText (AGPL), PdfBox-Android forks, hand-written PDF writer (too narrow) |
 | `kotlinx-coroutines-android` | 1.10.2 | Structured concurrency | — |
 
@@ -45,7 +46,7 @@ CI fails if a coordinate in `gradle/libs.versions.toml` is missing from that inv
 | Hilt / Dagger | One module, few collaborators; a manual container is clearer and builds faster |
 | Compose Navigation | The typed back stack is ~60 lines and keeps full control of transitions |
 | Coil / Glide | A small `LruCache` + `ImageDecoder` covers file thumbnails without another dependency |
-| OpenCV | Detection and homography are pure Kotlin here, unit-tested, and add no native payload |
+| OpenCV | Detection and homography are pure Kotlin here, unit-tested, and add no native payload. `org.opencv:opencv` (Apache-2.0) is a credible replacement for the detector if real-device accuracy proves inadequate; it is not adopted while the Kotlin detector passes its tests and no device exists to justify the ~20 MB of native libraries |
 | Lottie / Rive | Motion is done with Compose animation; no weight for decorative animation |
 | Analytics / crash SDKs | Local-first privacy model |
 

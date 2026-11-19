@@ -241,6 +241,8 @@ class ViewerViewModel(
         preferences.ocrDevanagari -> OcrLanguage.Devanagari
         preferences.ocrChinese -> OcrLanguage.Chinese
         preferences.ocrJapanese -> OcrLanguage.Japanese
+        preferences.ocrArabic -> OcrLanguage.Arabic
+        preferences.ocrUrdu -> OcrLanguage.Urdu
         else -> null
     }
 

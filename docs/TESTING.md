@@ -146,3 +146,30 @@ with Arabic and Urdu text in the dark palette; it cannot judge whether the wordi
 
 Measurements will be taken on a mid-range device at 2200 px working resolution (the app's
 current decode ceiling) and recorded here with device, resolution and timings.
+
+
+## Arabic and Urdu OCR (adopted Tesseract engine)
+
+`OcrLanguage.Arabic` and `OcrLanguage.Urdu` are now offered because Tesseract4Android and its
+bundled models are in the build. **No accuracy figure exists for either script.** Nothing below
+has been run; it is the checklist that must be run before any quality claim is made.
+
+1. Scan a printed Urdu page and a printed Arabic page at three resolutions (screen, 150 dpi,
+   300 dpi) and record the word error rate per script, separately. Do not average the two.
+2. Test mixed Urdu/English pages and mixed Arabic/English pages. Record where the scripts'
+   direction changes break word order.
+3. Test Arabic-Indic digits inside Urdu prose, and Latin digits inside Arabic prose.
+4. Copy recognised text out of the app into another editor and check the characters survive and
+   the reading direction is correct.
+5. Confirm the model extraction path: first run with no network, and confirm
+   `files/tesseract/tessdata/{ara,urd}.traineddata` appear and recognition succeeds on the second
+   run too.
+6. Confirm a page in a script with no model is still reported as unsupported rather than silently
+   read by the wrong engine.
+7. Recognised Arabic/Urdu text is searchable in the library and exported in the `.txt` file, but
+   the searchable-PDF text layer cannot carry it (Helvetica is Latin-only). Verify the PDF export
+   keeps the page image and adds no corrupted layer.
+
+Known limits, stated rather than hidden: the text layer for RTL scripts needs a bundled Unicode
+font; the models are the `tessdata_fast` variants (smaller and quicker, less accurate than
+`tessdata_best`); and Tesseract runs single-threaded inside the app.

@@ -100,12 +100,12 @@ from CamScanner, iScanner or Adobe Scan are used.
 | Capability | Status | Notes |
 |---|---|---|
 | On-device text recognition | Implemented | `data/ocr/MlKitOcrEngine.kt` behind `TextOcrEngine`; one recogniser per script, created once and reused, no network |
-| Scripts offered | Implemented | Latin (English, French, German, Spanish…), Devanagari, Chinese, Japanese — the four ML Kit text-recognition models on the classpath |
+| Scripts offered | Implemented | Latin (English, French, German, Spanish…), Devanagari, Chinese and Japanese through ML Kit's four bundled models, plus Arabic and Urdu through the adopted Tesseract4Android engine and its bundled `ara`/`urd` models |
 | Language selection | Implemented | Settings → Text recognition toggles; the first enabled script is used, and OCR refuses to run with none enabled instead of guessing |
 | Page-level and whole-document OCR | Implemented | `data/ocr/OcrProcessor.kt`; writes `ocrText` per page, marks pages `Done`/`Failed`, sets `ocrIndexed` |
 | Search over recognised text | Implemented | The library already queries `PageDao.documentIdsMatching`; OCR is what fills that column |
 | Copy and share extracted text | Implemented | Text sheet with Copy (system clipboard) and Share (plain text) |
-| Urdu and Arabic | **Blocked, stated honestly** | ML Kit text recognition v2 has no Urdu or Arabic model. `OcrLanguage.Urdu`/`Arabic` exist with `supported = false`, the UI does not offer them, and Settings says why. A bundled Tesseract `ara`/`urd` model is the candidate, not yet evaluated |
+| Urdu and Arabic | Implemented, accuracy unmeasured | ML Kit has no model for either, so the app adopts Tesseract4Android (Apache-2.0, Tesseract 5.5.1) with the `ara` and `urd` `tessdata_fast` models bundled in the APK and copied to app-private storage on first use. `CompositeOcrEngine` routes each language to the engine that can read it, so the rest of the app is unchanged. **No word-error-rate figure is claimed**: Urdu and Arabic must be measured on a fixture set before their quality is stated, and the searchable-PDF text layer cannot yet carry them (the built-in Helvetica font is Latin-only) |
 | Searchable PDF text layer | Implemented, Latin only | `data/pdf/PdfBoxExporter` writes each page's recognised text with PdfBox `RenderingMode.NEITHER` (invisible but selectable), and `domain/pdf/PdfTextLayer` decides what Helvetica can encode — a page whose text is not Latin keeps its image without a layer instead of writing mojibake. Lines are laid out on their own rows, so words are searchable but not overlaid on their pixels |
 | Word-error-rate benchmark | Not started | **No accuracy figure is claimed.** A fixture set with fonts, resolutions and conditions must be measured before any number is published |
 

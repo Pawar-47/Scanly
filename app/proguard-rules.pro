@@ -18,3 +18,8 @@
 
 # Kotlin metadata used reflectively by coroutines/Compose internals
 -keepclassmembers class kotlin.Metadata { public <methods>; }
+
+
+# Tesseract4Android reaches its native library through JNI, so the wrapper classes must keep
+# their names in a minified release build.
+-keep class com.googlecode.tesseract.android.** { *; }

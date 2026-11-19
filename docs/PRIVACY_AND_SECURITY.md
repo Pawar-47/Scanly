@@ -134,3 +134,19 @@ rather than an omission:
 
 Security issues should be reported privately to the repository owner rather than in a public
 issue.
+
+
+## OCR engines and what they do with your pages
+
+Two recognisers run, both entirely on the device:
+
+- **ML Kit** reads Latin, Devanagari, Chinese and Japanese. Its models are inside the APK.
+- **Tesseract** (Tesseract4Android 4.9.0, Apache-2.0) reads Arabic and Urdu, which ML Kit has no
+  model for. The `ara` and `urd` models ship in the APK and are copied once into app-private
+  storage (`files/tesseract/tessdata/`) the first time that language is used, because Tesseract
+  reads its data from a real directory.
+
+Neither engine has a network path: no page, thumbnail or recognised word is uploaded, and there is
+no telemetry around them. The copy of a model in private storage is covered by the same Android
+file-based encryption as the documents beside it. Deleting the app removes both the models and
+their copies.

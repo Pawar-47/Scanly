@@ -3,17 +3,18 @@ package com.pawar47.scanly.domain.ocr
 /**
  * Scripts the app can recognise.
  *
- * ML Kit's on-device recognisers cover four scripts. Arabic and Urdu are listed because users
- * ask for them and because hiding them invites the assumption that they work: [supported] is
- * the honest answer, and the UI must not offer what no bundled model can read.
+ * ML Kit's bundled recognisers cover four scripts. Arabic and Urdu have no ML Kit model, so they
+ * are read by the adopted Tesseract engine instead (Apache-2.0, bundled `ara`/`urd` models). Every
+ * entry is offered only because an engine on the device can actually read it; accuracy per script
+ * is reported in `docs/TESTING.md` rather than assumed.
  */
 enum class OcrLanguage(val supported: Boolean) {
     Latin(true),
     Devanagari(true),
     Chinese(true),
     Japanese(true),
-    Arabic(false),
-    Urdu(false),
+    Arabic(true),
+    Urdu(true),
     ;
 
     companion object {

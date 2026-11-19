@@ -1,5 +1,35 @@
 # Changelog
 
+## Unreleased — adopted Tesseract for Arabic and Urdu OCR
+
+Engineering milestone. Not a store release.
+
+### Added
+
+- **Arabic and Urdu text recognition**, by adopting a mature open-source engine instead of writing
+  one: Tesseract4Android 4.9.0 (Apache-2.0, Tesseract 5.5.1) with the `ara` and `urd` models from
+  `tesseract-ocr/tessdata_fast` bundled as assets. Both scripts were previously reported as
+  "Blocked — no ML Kit model"; they are now offered.
+  - `data/ocr/TesseractOcrEngine.kt` copies each model into app-private storage on first use,
+    reuses one `TessBaseAPI` per language, serialises calls through a `Mutex` because the API is
+    not thread-safe, and never leaves a half-written model behind.
+  - `data/ocr/CompositeOcrEngine.kt` routes a language to the engine that can actually read it, so
+    ML Kit keeps Latin, Devanagari, Chinese and Japanese and nothing else changes.
+  - `settings.gradle.kts` adds JitPack behind a content filter that admits only this one group;
+    `proguard-rules.pro` keeps the JNI wrapper classes in minified release builds.
+- `OcrLanguage.Arabic` and `OcrLanguage.Urdu` are now `supported`, so Settings offers them and
+  `OcrProcessor` runs them.
+
+### Not claimed
+
+- **No Urdu or Arabic accuracy figure.** Tesseract's quality on these scripts must be measured on
+  a fixture set before any number is published; the feature is offered, not scored.
+- The searchable-PDF text layer still cannot carry Arabic or Urdu, because the built-in Helvetica
+  font is Latin-only. Extraction, search and copy work; a layered PDF for RTL scripts needs a
+  bundled Unicode font, which is not done.
+- Nothing here has run on a device, so Tesseract initialisation, model extraction and recognition
+  are unverified at runtime.
+
 ## Unreleased — application audit: detection, review, signatures, redaction, palette
 
 Engineering milestone. Not a store release.

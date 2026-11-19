@@ -219,6 +219,20 @@ fun SettingsScreen(
                     glyph = Glyph.TextScan,
                 )
                 SHairline(modifier = Modifier.padding(horizontal = spacing.lg))
+                SToggleRow(
+                    title = stringResource(R.string.settings_ocr_arabic),
+                    checked = state.settings.ocrArabic,
+                    onCheckedChange = viewModel::setOcrArabic,
+                    glyph = Glyph.TextScan,
+                )
+                SHairline(modifier = Modifier.padding(horizontal = spacing.lg))
+                SToggleRow(
+                    title = stringResource(R.string.settings_ocr_urdu),
+                    checked = state.settings.ocrUrdu,
+                    onCheckedChange = viewModel::setOcrUrdu,
+                    glyph = Glyph.TextScan,
+                )
+                SHairline(modifier = Modifier.padding(horizontal = spacing.lg))
                 SText(
                     text = stringResource(R.string.settings_ocr_unsupported_body),
                     style = ScanlyTheme.typography.caption,
