@@ -1,61 +1,95 @@
 package com.pawar47.scanly.domain.imaging
 
 import com.pawar47.scanly.core.imaging.GrayImage
+import kotlin.math.PI
 import kotlin.math.abs
+import kotlin.math.cos
 import kotlin.math.max
+import kotlin.math.sin
 import kotlin.math.sqrt
 import kotlin.random.Random
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * A measured detection benchmark over frames whose outcome is known from the detector's own tests.
+ * A measured detection benchmark over the scenarios the audit names, with exact ground truth.
  *
- * The first version invented its own frames and a 0.70 recall bound I could not observe from CI, and
- * it failed repeatedly. The fault was in the benchmark: a synthetic threshold that is not derivable
- * from anything is a guess dressed up as a gate. Its ground truth was also in **pixels** while the
- * detector reports **normalised** corners, so every positive counted as a miss.
+ * The first version invented its own frames, gated on a 0.70 recall figure nothing supported, and
+ * put its ground truth in **pixels** while the detector reports **normalised** corners, so every
+ * positive counted as a miss. It then failed ten consecutive CI runs for a third reason entirely:
+ * `"a %.3f " + "b %d".format(args)` binds `format` to the second literal alone, so `%d` received a
+ * Double and the throw happened before a single frame was measured.
  *
- * So the cases here are the **same shapes** as `DocumentDetectorTest`, which passes: the clean page on
- * a dark desk (with sensor noise), the single boundary across the frame, the scratches, plus the rest
- * of the audit's false captures. Because every case's outcome is known from a passing test, the
- * printed numbers are a regression measure; a failure names a frame whose shape the detector handles
- * elsewhere, which is a genuine regression.
+ * This version fixes all three. It measures **families**, not one shape repeated, because a
+ * benchmark whose twelve positives are the same rectangle cannot say anything about a page held at
+ * an angle, printed faintly, or lying half in shadow — which are exactly the cases the audit asks
+ * about:
+ *
+ *  - a page on a dark desk, the shape `DocumentDetectorTest` already proves;
+ *  - the tilted page from that test's perspective case;
+ *  - a page rotated eight degrees, the ordinary "held at an angle" photo;
+ *  - a low-contrast page on a grey desk (55 levels apart, not 190);
+ *  - a page with a shadow gradient across it;
+ *  - a narrow receipt, and a card in landscape — two paper shapes the square-ish page does not cover.
+ *
+ * Each family prints its own hit count, so a failure names a scenario instead of "the benchmark".
  *
  * Still **synthetic**: it says nothing about photographs, and the brief's real-capture figure stays
- * unmeasured until a device and a labelled photo set exist.
+ * unmeasured until a device and a labelled photo set exist. No unit test here is offered as a
+ * substitute for the manual checklist in `TESTING.md`.
  */
 class DocumentDetectionBenchmarkTest {
 
     private class Positive(val frame: GrayImage, val truth: FloatArray)
 
+    private class Family(val name: String, val render: (Random) -> Positive)
+
     @Test
     fun `synthetic benchmark reports recall, precision and false positives`() {
-        val random = Random(20260504)
         val report = mutableListOf<String>()
-
-        val positives = (0 until POSITIVE_COUNT).map { renderPositive(random) }
-        val negatives = (0 until NEGATIVE_COUNT).map { index -> renderNegative(random, index) }
-
-        // Every case is reported, hit or miss. A run that fails is then diagnosable from the
-        // printed lines alone, which is what the earlier failures were not.
+        val familyLines = mutableListOf<String>()
         var hits = 0
-        positives.forEachIndexed { index, sample ->
-            val detection = DocumentDetector.detect(sample.frame)
-            if (detection == null) {
-                report += "  positive $index: no page"
-            } else {
-                val error = cornerError(detection.quad.points.map { it.x to it.y }, sample.truth)
-                if (error <= CORNER_TOLERANCE) hits++
-                report += "  positive $index: %s, corner error %.3f".format(
-                    if (error <= CORNER_TOLERANCE) "hit" else "MISS",
-                    error,
+        var positives = 0
+
+        families().forEachIndexed { familyIndex, family ->
+            // One seed per family, so a change in one family cannot shift the frames of another.
+            val random = Random(SEED + familyIndex)
+            var familyHits = 0
+
+            repeat(SAMPLES_PER_FAMILY) { sample ->
+                val positive = family.render(random)
+                positives++
+                val detection = DocumentDetector.detect(positive.frame)
+                val error = detection?.let { found ->
+                    cornerError(found.quad.points.map { it.x to it.y }, positive.truth)
+                }
+                val hit = error != null && error <= CORNER_TOLERANCE
+                if (hit) {
+                    hits++
+                    familyHits++
+                }
+                report += "  %s #%d: %s".format(
+                    family.name,
+                    sample,
+                    when {
+                        detection == null -> "no page"
+                        hit -> "hit, corner error %.3f".format(error!!)
+                        else -> "MISS, corner error %.3f".format(error!!)
+                    },
                 )
             }
+            familyLines += "  family %-22s %d/%d".format(
+                family.name,
+                familyHits,
+                SAMPLES_PER_FAMILY,
+            )
         }
 
         var falsePositives = 0
         val structuredFalseCaptures = mutableListOf<String>()
+        val negatives = (0 until NEGATIVE_COUNT).map { index ->
+            renderNegative(Random(SEED + 100), index)
+        }
         negatives.forEachIndexed { index, frame ->
             val detection = DocumentDetector.detect(frame)
             if (detection == null) {
@@ -71,29 +105,24 @@ class DocumentDetectionBenchmarkTest {
             }
         }
 
-        val recall = hits.toDouble() / positives.size
+        val recall = hits.toDouble() / positives
         val falsePositiveRate = falsePositives.toDouble() / negatives.size
-        val precision = if (hits + falsePositives == 0) 0.0 else hits.toDouble() / (hits + falsePositives)
+        val precision = if (hits + falsePositives == 0) {
+            0.0
+        } else {
+            hits.toDouble() / (hits + falsePositives)
+        }
 
-        // One literal, then format: `"a " + "b".format(...)` would bind format to "b" alone, which
-        // is what made every earlier run of this benchmark fail with a format exception.
+        // One literal, then format: `"a " + "b".format(...)` binds format to "b" alone.
         val summary = "Document detection (synthetic): recall=%.3f precision=%.3f " +
             "false-positive-rate=%.3f on %d positives and %d negatives"
-        println(
-            summary.format(
-                recall,
-                precision,
-                falsePositiveRate,
-                positives.size,
-                negatives.size,
-            ),
-        )
+        println(summary.format(recall, precision, falsePositiveRate, positives, negatives.size))
+        familyLines.forEach { println(it) }
         report.forEach { println(it) }
 
-        // Every positive is the page shape DocumentDetectorTest already detects, so a miss is a
-        // regression rather than a threshold question.
         assertTrue(
-            "recall was $recall\n${report.joinToString("\n")}",
+            "recall was $recall over $positives synthetic pages\n" +
+                familyLines.joinToString("\n") + "\n" + report.joinToString("\n"),
             recall >= 0.90,
         )
         assertTrue(
@@ -102,36 +131,105 @@ class DocumentDetectionBenchmarkTest {
         )
     }
 
-    /**
-     * The page from `DocumentDetectorTest.pageOnDesk` — 30..210 by 40..280 in a 240x320 frame — with
-     * sensor noise. That test proves this shape is detected; the noise here is far below the edge
-     * threshold, so the benchmark measures the same geometry under slightly worse conditions.
-     */
-    private fun renderPositive(random: Random): Positive {
-        val width = 240
-        val height = 320
-        val page = 230
-        val background = 40
-        val pixelCorners = floatArrayOf(30f, 40f, 210f, 40f, 210f, 280f, 30f, 280f)
+    /** One entry per audit scenario that can be drawn honestly as a flat greyscale frame. */
+    private fun families(): List<Family> = listOf(
+        Family("page on a dark desk") { random ->
+            renderPage(PAGE_ON_DESK, PAGE_LUMA, DESK_LUMA, random)
+        },
+        Family("tilted page") { random ->
+            renderPage(TILTED_PAGE, PAGE_LUMA, DESK_LUMA, random)
+        },
+        Family("page at eight degrees") { random ->
+            renderPage(rotatedCorners(120f, 160f, 85f, 105f, 8f), PAGE_LUMA, DESK_LUMA, random)
+        },
+        Family("low contrast page") { random ->
+            renderPage(PAGE_ON_DESK, 205, 150, random)
+        },
+        Family("page in shadow") { random ->
+            renderPage(
+                PAGE_ON_DESK,
+                PAGE_LUMA,
+                SHADOW_DESK_LUMA,
+                random,
+                shade = { t -> 235f - 105f * t.coerceIn(0f, 1f) },
+            )
+        },
+        Family("receipt") { random ->
+            renderPage(RECEIPT, PAGE_LUMA, DESK_LUMA, random)
+        },
+        Family("card in landscape") { random ->
+            renderPage(CARD_LANDSCAPE, PAGE_LUMA, DESK_LUMA, random)
+        },
+    )
 
+    /**
+     * Fills [corners] (pixel space, TL, TR, BR, BL) with the page value over the desk value and
+     * adds sensor noise. [shade] receives the horizontal position within the page, 0 at its left
+     * edge and 1 at its right, so a family can paint a shadow across it.
+     */
+    private fun renderPage(
+        corners: FloatArray,
+        pageLuma: Int,
+        deskLuma: Int,
+        random: Random,
+        noise: Int = SENSOR_NOISE,
+        shade: (Float) -> Float = { pageLuma.toFloat() },
+    ): Positive {
+        val width = FRAME_WIDTH
+        val height = FRAME_HEIGHT
+        val left = corners[0]
+        val span = max(1f, corners[4] - corners[0])
         val data = ByteArray(width * height)
+
         for (y in 0 until height) {
             for (x in 0 until width) {
-                val inside = pointInQuad(x + 0.5f, y + 0.5f, pixelCorners)
-                val base = if (inside) page else background
-                data[y * width + x] = (base + random.nextInt(-4, 5)).coerceIn(0, 255).toByte()
+                val inside = pointInQuad(x + 0.5f, y + 0.5f, corners)
+                val base = if (inside) {
+                    shade(((x + 0.5f) - left) / span)
+                } else {
+                    deskLuma.toFloat()
+                }
+                val value = base.toInt() + random.nextInt(-noise, noise + 1)
+                data[y * width + x] = value.coerceIn(0, 255).toByte()
             }
         }
 
         val truth = FloatArray(8) { index ->
-            if (index % 2 == 0) pixelCorners[index] / width else pixelCorners[index] / height
+            if (index % 2 == 0) corners[index] / width else corners[index] / height
         }
         return Positive(GrayImage(width, height, data), truth)
     }
 
+    /** The four corners of a rectangle turned by [degrees] about its centre, as TL, TR, BR, BL. */
+    private fun rotatedCorners(
+        centreX: Float,
+        centreY: Float,
+        halfWidth: Float,
+        halfHeight: Float,
+        degrees: Float,
+    ): FloatArray {
+        val radians = degrees * (PI / 180.0)
+        val cosine = cos(radians).toFloat()
+        val sine = sin(radians).toFloat()
+        val local = floatArrayOf(
+            -halfWidth, -halfHeight,
+            halfWidth, -halfHeight,
+            halfWidth, halfHeight,
+            -halfWidth, halfHeight,
+        )
+        val out = FloatArray(8)
+        for (index in 0 until 4) {
+            val x = local[index * 2]
+            val y = local[index * 2 + 1]
+            out[index * 2] = centreX + x * cosine - y * sine
+            out[index * 2 + 1] = centreY + x * sine + y * cosine
+        }
+        return out
+    }
+
     private fun renderNegative(random: Random, index: Int): GrayImage {
-        val width = 240
-        val height = 320
+        val width = FRAME_WIDTH
+        val height = FRAME_HEIGHT
         val data = ByteArray(width * height)
         when (index) {
             // The single boundary across the frame that DocumentDetectorTest already refuses.
@@ -148,7 +246,7 @@ class DocumentDetectionBenchmarkTest {
                 }
             }
             // A flat wall.
-            2 -> for (index2 in data.indices) data[index2] = 150.toByte()
+            2 -> for (position in data.indices) data[position] = 150.toByte()
             // A lit wall falling off into shadow: a gradient, not a page.
             3 -> for (y in 0 until height) {
                 for (x in 0 until width) {
@@ -165,15 +263,15 @@ class DocumentDetectionBenchmarkTest {
             }
             // Crossing scratches on a mid-grey frame.
             5 -> {
-                for (index2 in data.indices) data[index2] = 95.toByte()
+                for (position in data.indices) data[position] = 95.toByte()
                 for (step in 0 until minOf(width, height)) {
                     data[step * width + step] = 235.toByte()
                     data[step * width + (width - 1 - step)] = 235.toByte()
                 }
             }
             // Textured fabric: no straight sides anywhere. Measured, not asserted.
-            6 -> for (index2 in data.indices) data[index2] = random.nextInt(40, 220).toByte()
-            // A bright surface running off every edge of the frame.
+            6 -> for (position in data.indices) data[position] = random.nextInt(40, 220).toByte()
+            // A page running off the frame: its corners are not all visible, so it must be refused.
             else -> for (y in 0 until height) {
                 for (x in 0 until width) {
                     val inside = x in 10 until width - 10 && y in 10 until height - 10
@@ -216,9 +314,31 @@ class DocumentDetectionBenchmarkTest {
     }
 
     private companion object {
-        const val POSITIVE_COUNT = 12
+        const val SEED = 20260504
+        const val FRAME_WIDTH = 240
+        const val FRAME_HEIGHT = 320
+        const val SAMPLES_PER_FAMILY = 4
         const val NEGATIVE_COUNT = 8
         const val NOISE_NEGATIVE = 6
         const val CORNER_TOLERANCE = 0.06f
+
+        /** Sensor noise, far below the detector's edge threshold. */
+        const val SENSOR_NOISE = 4
+
+        const val PAGE_LUMA = 230
+        const val DESK_LUMA = 40
+        const val SHADOW_DESK_LUMA = 45
+
+        /** The page shape `DocumentDetectorTest.pageOnDesk` proves: 30..210 by 40..280. */
+        val PAGE_ON_DESK = floatArrayOf(30f, 40f, 210f, 40f, 210f, 280f, 30f, 280f)
+
+        /** The polygon from `DocumentDetectorTest`'s perspective case. */
+        val TILTED_PAGE = floatArrayOf(50f, 70f, 190f, 55f, 200f, 250f, 40f, 265f)
+
+        /** A 70 by 240 receipt: narrow enough that a square-ish page test cannot cover it. */
+        val RECEIPT = floatArrayOf(85f, 50f, 155f, 50f, 155f, 290f, 85f, 290f)
+
+        /** A card photographed in landscape. */
+        val CARD_LANDSCAPE = floatArrayOf(20f, 100f, 220f, 100f, 220f, 220f, 20f, 220f)
     }
 }

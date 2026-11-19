@@ -29,31 +29,49 @@ on manual dispatch.
 
 ## Detection benchmark
 
-`DocumentDetectionBenchmarkTest` measures the detector on frames whose outcome is known from the
-detector's own passing tests, so a failure is a regression rather than a threshold argument:
+`DocumentDetectionBenchmarkTest` measures the detector on frames whose outcome is known exactly, so a
+failure is a regression rather than a threshold argument. It measures **families**, because a
+benchmark of one repeated rectangle cannot say anything about a page held at an angle:
 
-- **positives** — twelve copies of the page from `DocumentDetectorTest` (30..210 by 40..280 in a
-  240x320 frame) with ±4 sensor noise, so the same geometry is measured under slightly worse
-  conditions. A hit means all four corners land within 0.06 of the frame from the truth.
+- **positives** — seven scenario families, four frames each, all with ±4 sensor noise so the noise
+  floor is present but far below the edge threshold. A hit means all four corners land within 0.06 of
+  the frame from the truth.
+
+| Family | What the audit asked for | Frame |
+|---|---|---|
+| page on a dark desk | the baseline | 30..210 by 40..280 in a 240x320 frame |
+| tilted page | photographed at an angle | quad from `DocumentDetectorTest`'s perspective case |
+| page at eight degrees | a hand-held page, slightly rotated | 170x210 rectangle turned 8° about its centre |
+| low contrast page | a faintly printed page | page 205 on a desk of 150 — 55 levels apart, not 190 |
+| page in shadow | shadow across the paper | page ramps 235→130 across its width, desk at 45 |
+| receipt | a different paper size | 70x240 narrow page |
+| card in landscape | the other orientation | 200x120 wide page |
+
 - **negatives** — the shapes reported as false captures in the audit: a single edge across the
   frame, a band, a flat wall, a shadow gradient, dark furniture on a bright wall, crossing
-  scratches, pure noise, and a bright surface running off every edge. Pure noise is measured and
-  printed but not asserted: a geometric detector has no straight sides to key on there, which the
-  detector's own documentation names as its hardest case.
+  scratches, pure noise, and a page running off the frame. Pure noise is measured and printed but not
+  asserted: a geometric detector has no straight sides to key on there, which the detector's own
+  documentation names as its hardest case.
 
-It asserts **recall at least 0.90** and **zero false captures among the seven structured negatives**,
-and prints every case, hit or miss, into `tests.log` and the CI run log:
+It asserts **recall at least 0.90** over the 28 positives and **zero false captures among the seven
+structured negatives**, and prints every case plus a per-family hit count into `tests.log` and the CI
+run log, so a failure names the scenario:
 
 ```
-Document detection (synthetic): recall=… precision=… false-positive-rate=… on 12 positives and 8 negatives
-  positive 0: hit, corner error 0.012
+Document detection (synthetic): recall=… precision=… false-positive-rate=… on 28 positives and 8 negatives
+  family page on a dark desk 4/4
+  family tilted page         4/4
+  …
+  page on a dark desk #0: hit, corner error 0.012
   …
   negative 0: refused
 ```
 
 These are **synthetic** frames. A good score says the geometry still works; it is not a claim about
 photographs, and the brief's 90% target on real captures remains unmeasured until a device and a
-labelled photo set are available.
+labelled photo set are available. Families that cannot be drawn honestly as a flat greyscale frame —
+curved or folded paper, real specular highlights, motion blur — are **not** claimed here; they are on
+the manual checklist below.
 
 An earlier version of this benchmark failed ten consecutive CI runs. The fault was in the benchmark,
 not the detector: `"a %.3f " + "b %d".format(args)` binds `format` to the second literal alone, so
