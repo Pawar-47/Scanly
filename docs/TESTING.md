@@ -73,6 +73,11 @@ labelled photo set are available. Families that cannot be drawn honestly as a fl
 curved or folded paper, real specular highlights, motion blur — are **not** claimed here; they are on
 the manual checklist below.
 
+A refusal is diagnosable, not just reported: `DocumentDetector.detect` takes an optional `trace` sink
+and every refused candidate reports the gate that refused it with its measured value, so a miss reads
+`no page (rejected: weakest side supported 0.55)` rather than leaving the cause to guesswork. That is
+how the landscape-card defect recorded in `MASTER_WORK_PLAN.md` checkpoint 12 was found and fixed.
+
 An earlier version of this benchmark failed ten consecutive CI runs. The fault was in the benchmark,
 not the detector: `"a %.3f " + "b %d".format(args)` binds `format` to the second literal alone, so
 `%d` received a Double and the test threw `IllegalFormatConversionException` before it reported
