@@ -94,11 +94,26 @@ class DocumentStorage(context: Context) {
         }
     }
 
-    /** Writes a 512px JPEG preview for the library grid. Returns its path. */
-    fun writeThumbnail(documentId: Long, source: File): String? {
+    /** Writes the shared 512px cover preview for the library grid. Returns its path. */
+    fun writeThumbnail(documentId: Long, source: File): String? =
+        writeThumbnailTo(source, thumbnailFile(documentId))
+
+    /**
+     * Writes a page-specific preview for the live scanner strip.
+     *
+     * A document cover is intentionally shared and overwritten as new pages arrive; it must never
+     * be used as the identity of an individual page image because image caches key by path.
+     */
+    fun writePageThumbnail(documentId: Long, pageKey: String, source: File): String? {
+        val safeKey = pageKey.replace(Regex("[^A-Za-z0-9_-]"), "_")
+            .ifBlank { System.nanoTime().toString() }
+        val destination = File(documentDir(documentId), "page_${safeKey}_thumb.jpg")
+        return writeThumbnailTo(source, destination)
+    }
+
+    private fun writeThumbnailTo(source: File, destination: File): String? {
         val bitmap = BitmapIo.decodeFile(source, maxDimension = 1024) ?: return null
         val thumb = BitmapIo.thumbnail(bitmap, maxDimension = 512)
-        val destination = thumbnailFile(documentId)
         val ok = BitmapIo.saveJpeg(thumb, destination, quality = 82)
         if (thumb !== bitmap) thumb.recycle()
         bitmap.recycle()
