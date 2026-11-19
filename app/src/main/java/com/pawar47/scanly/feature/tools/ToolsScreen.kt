@@ -46,9 +46,9 @@ import com.pawar47.scanly.di.AppContainer
  * Tools hub.
  *
  * Each row is a working pipeline, not a shortcut to a placeholder: importing files, one PDF from
- * many photos, reading codes from a still image, and finding documents whose first page is
- * byte-identical. Tools that are not built yet are simply absent, and the screen says what
- * happens to the data.
+ * many photos, page-level PDF work (merge, reorder, extract, rotate, split), reading codes from a
+ * still image, and finding documents whose first page is byte-identical. Tools that are not built
+ * yet are simply absent, and the screen says what happens to the data.
  */
 @Composable
 fun ToolsScreen(
