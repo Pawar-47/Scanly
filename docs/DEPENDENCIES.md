@@ -19,7 +19,7 @@ CI fails if a coordinate in `gradle/libs.versions.toml` is missing from that inv
 | ML Kit text recognition (Latin, Devanagari, Chinese, Japanese) | 16.0.0 | On-device OCR, bundled models | Tesseract for these four scripts (weaker Latin accuracy, needs traineddata); cloud OCR (violates local-first) |
 | ML Kit barcode scanning | 17.3.0 | QR and barcode tools | ZXing (older maintenance) |
 | Tesseract4Android | 4.9.0 | Arabic and Urdu OCR, which ML Kit has no model for. Bundled `ara`/`urd` tessdata, copied to app-private storage on first use | Writing a recogniser (out of scope); cloud OCR (violates local-first); ML Kit (no model for either script) |
-| PDFBox-Android | 2.0.27.0 | PDF read/write/edit/redact/text extraction | iText (AGPL), PdfBox-Android forks, hand-written PDF writer (too narrow) |
+| PDFBox-Android | 2.0.27.0 | Reading a PDF's embedded text, writing a searchable export with an invisible text layer, and page-level operations on existing files (merge, split, reorder, extract, rotate). Redaction of a PDF's own text is **not** built: PdfBox 2.0 has no rectangle-redaction API | iText (AGPL), PdfBox-Android forks, hand-written PDF writer (too narrow) |
 | `kotlinx-coroutines-android` | 1.10.2 | Structured concurrency | — |
 
 ## Test only
@@ -55,5 +55,5 @@ CI fails if a coordinate in `gradle/libs.versions.toml` is missing from that inv
 1. Verify the licence permits redistribution (Apache-2.0, MIT, BSD, ISC, CC0 preferred).
 2. Add it to `gradle/libs.versions.toml` with a pinned version.
 3. Document it in `OPEN_SOURCE_RESOURCES.md`, or CI fails.
-4. Wrap it behind an interface if it is load-bearing (as `PdfEngine` and the OCR engine will be)
-   so it can be replaced.
+4. Wrap it behind an interface if it is load-bearing (as `TextOcrEngine` already is for ML Kit and
+   Tesseract) so it can be replaced.
