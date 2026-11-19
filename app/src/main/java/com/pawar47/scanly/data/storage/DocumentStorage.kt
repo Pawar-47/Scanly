@@ -94,9 +94,24 @@ class DocumentStorage(context: Context) {
         }
     }
 
-    /** Writes the shared 512px cover preview for the library grid. Returns its path. */
-    fun writeThumbnail(documentId: Long, source: File): String? =
-        writeThumbnailTo(source, thumbnailFile(documentId))
+    /**
+     * Writes a versioned 512px cover preview for the library grid.
+     *
+     * FileImage caches decoded bitmaps by path. Replacing a fixed `thumb.jpg` therefore left the
+     * old cover visible after a new page was captured. A new path makes the updated cover observable
+     * without weakening the shared bitmap cache.
+     */
+    fun writeThumbnail(documentId: Long, source: File): String? {
+        val directory = documentDir(documentId)
+        val destination = File(directory, "thumb_${System.nanoTime()}.jpg")
+        val written = writeThumbnailTo(source, destination) ?: return null
+        directory.listFiles()?.forEach { file ->
+            if (file != destination && (file.name == "thumb.jpg" || file.name.startsWith("thumb_"))) {
+                file.delete()
+            }
+        }
+        return written
+    }
 
     /**
      * Writes a page-specific preview for the live scanner strip.
