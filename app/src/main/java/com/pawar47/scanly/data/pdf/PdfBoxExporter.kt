@@ -107,7 +107,14 @@ class PdfBoxExporter(
                     )
                 }
 
-                val lines = PdfTextLayer.lines(page.ocrText)
+                // A redacted page keeps its image but never its words: writing the recognised
+                // text back into the layer would hand the reader exactly what the redaction
+                // removed, which is the failure mode that makes fake redaction dangerous.
+                val lines = if (page.edits.redactions.isEmpty()) {
+                    PdfTextLayer.lines(page.ocrText)
+                } else {
+                    emptyList()
+                }
                 if (lines.isNotEmpty()) {
                     val pageHeight = pdPage.mediaBox.height
                     val lineHeight = (pageHeight / (lines.size + 2f)).coerceIn(6f, 18f)

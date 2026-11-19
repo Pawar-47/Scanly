@@ -19,6 +19,10 @@ class DocumentExporter(private val storage: DocumentStorage) {
 
     enum class Format { Jpeg, Png }
 
+    private companion object {
+        const val REDACTED_MARKER = "[redacted page]"
+    }
+
     /** Page files for one document, named after it and numbered in reading order. */
     fun pageFiles(
         document: Document,
@@ -88,6 +92,22 @@ class DocumentExporter(private val storage: DocumentStorage) {
         val target = File(storage.exportDir, "${safeName(name)}.txt")
         return if (runCatching { target.writeText(text) }.isSuccess) target else null
     }
+
+    /**
+     * Recognised text for export.
+     *
+     * A page carrying a redaction contributes a marker instead of its text. The pixels were
+     * burned away on save, so exporting the words the OCR read before that would undo the
+     * redaction in the one place nobody would think to check.
+     */
+    fun recognisedText(pages: List<DocumentPage>): String = pages.mapNotNull { page ->
+        val text = page.ocrText?.trim()
+        when {
+            page.edits.redactions.isNotEmpty() -> REDACTED_MARKER
+            text.isNullOrEmpty() -> null
+            else -> text
+        }
+    }.joinToString("\n\n")
 
     private fun safeName(value: String): String = value
         .replace(Regex("[^A-Za-z0-9 _.-]"), "_")

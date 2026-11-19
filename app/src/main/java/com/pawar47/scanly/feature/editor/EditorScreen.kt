@@ -32,6 +32,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -272,6 +273,9 @@ fun EditorScreen(
                     onHighlight = viewModel::addHighlight,
                     onInk = viewModel::addInkStroke,
                     onRedaction = viewModel::addRedaction,
+                    onRedactionDrag = viewModel::onRedactionDrag,
+                    onRedactionResize = viewModel::onRedactionResize,
+                    onRedactionCommit = viewModel::onRedactionCommit,
                     modifier = Modifier.fillMaxSize(),
                 )
                 mode == EditorMode.Sign -> SignatureSurface(
@@ -423,6 +427,12 @@ fun EditorScreen(
                     text = stringResource(R.string.signature_remove),
                     onClick = viewModel::removeSignature,
                     tint = colors.inkSecondary,
+                )
+                SIconButton(
+                    glyph = Glyph.Rotate,
+                    contentDescription = stringResource(R.string.signature_rotate),
+                    enabled = state.placedSignature != null,
+                    onClick = { viewModel.rotateSignature(15f) },
                 )
                 Spacer(Modifier.weight(1f))
             }
@@ -658,6 +668,11 @@ private fun CropCanvas(
     val colors = ScanlyTheme.colors
     var activeHandle by remember { mutableStateOf(-1) }
 
+    // The gesture reads these instead of the composition's values: keying pointerInput on `quad`
+    // restarted the detector on every drag frame, so a corner only moved one nudge per touch.
+    val latestQuad by rememberUpdatedState(quad)
+    val latestAspect by rememberUpdatedState(aspect)
+
     Box(modifier = modifier) {
         FileImage(
             path = imagePath,
@@ -669,14 +684,14 @@ private fun CropCanvas(
         Canvas(
             modifier = Modifier
                 .fillMaxSize()
-                .pointerInput(quad, aspect) {
+                .pointerInput(Unit) {
                     val handleRadius = 44.dp.toPx()
                     detectDragGestures(
                         onDragStart = { position ->
                             activeHandle = nearestHandle(
-                                quad = quad,
+                                quad = latestQuad,
                                 position = position,
-                                rect = fitRect(size.toSize(), aspect),
+                                rect = fitRect(size.toSize(), latestAspect),
                                 threshold = handleRadius,
                             )
                         },
@@ -690,14 +705,15 @@ private fun CropCanvas(
                         },
                         onDrag = { change, dragAmount ->
                             change.consume()
-                            if (activeHandle >= 0) {
-                                val rect = fitRect(size.toSize(), aspect)
-                                val current = quad.points[activeHandle]
+                            val handle = activeHandle
+                            if (handle >= 0) {
+                                val rect = fitRect(size.toSize(), latestAspect)
+                                val current = latestQuad.points[handle]
                                 val next = PointF2(
                                     current.x + dragAmount.x / rect.width,
                                     current.y + dragAmount.y / rect.height,
                                 ).clamped()
-                                onDrag(quad.withPoint(activeHandle, next))
+                                onDrag(latestQuad.withPoint(handle, next))
                             }
                         },
                     )
@@ -890,6 +906,8 @@ private fun SignatureSurface(
     val bitmap = rememberFileBitmap(previewPath, 1400)
     val aspect = bitmap?.let { it.width.toFloat() / it.height.toFloat() } ?: 0.707f
     var boxSize by remember { mutableStateOf(IntSize.Zero) }
+    val latestBoxSize by rememberUpdatedState(boxSize)
+    val latestAspect by rememberUpdatedState(aspect)
 
     Box(modifier = modifier.onSizeChanged { boxSize = it }) {
         FileImage(
@@ -931,13 +949,22 @@ private fun SignatureSurface(
                             with(density) { width.toDp() },
                             with(density) { height.toDp() },
                         )
-                        .pointerInput(active) {
+                        .pointerInput(Unit) {
                             detectDragGestures(
                                 onDragEnd = onCommit,
                                 onDragCancel = onCommit,
                                 onDrag = { change, amount ->
                                     change.consume()
-                                    onDrag(amount.x / fit.width, amount.y / fit.height)
+                                    val rect = fitRect(
+                                        Size(
+                                            latestBoxSize.width.toFloat(),
+                                            latestBoxSize.height.toFloat(),
+                                        ),
+                                        latestAspect,
+                                    )
+                                    if (rect.width > 0f && rect.height > 0f) {
+                                        onDrag(amount.x / rect.width, amount.y / rect.height)
+                                    }
                                 },
                             )
                         },
@@ -952,13 +979,22 @@ private fun SignatureSurface(
                             )
                         }
                         .size(with(density) { (handleRadius * 2f).toDp() })
-                        .pointerInput(active) {
+                        .pointerInput(Unit) {
                             detectDragGestures(
                                 onDragEnd = onCommit,
                                 onDragCancel = onCommit,
                                 onDrag = { change, amount ->
                                     change.consume()
-                                    onResize(amount.x / fit.width, amount.y / fit.height)
+                                    val rect = fitRect(
+                                        Size(
+                                            latestBoxSize.width.toFloat(),
+                                            latestBoxSize.height.toFloat(),
+                                        ),
+                                        latestAspect,
+                                    )
+                                    if (rect.width > 0f && rect.height > 0f) {
+                                        onResize(amount.x / rect.width, amount.y / rect.height)
+                                    }
                                 },
                             )
                         },
@@ -987,15 +1023,29 @@ private fun AnnotateSurface(
     onHighlight: (Highlight) -> Unit,
     onInk: (List<PointF2>) -> Unit,
     onRedaction: (Redaction) -> Unit,
+    onRedactionDrag: (Float, Float) -> Unit,
+    onRedactionResize: (Float, Float) -> Unit,
+    onRedactionCommit: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val accent = ScanlyTheme.colors.accent
+    val density = LocalDensity.current
     val bitmap = rememberFileBitmap(previewPath, 1400)
     val aspect = bitmap?.let { it.width.toFloat() / it.height.toFloat() } ?: 0.707f
     var boxSize by remember { mutableStateOf(IntSize.Zero) }
     var dragStart by remember { mutableStateOf<Offset?>(null) }
     var dragCurrent by remember { mutableStateOf<Offset?>(null) }
     var strokePoints by remember { mutableStateOf<List<Offset>>(emptyList()) }
+
+    val fit = remember(boxSize, aspect) {
+        if (boxSize.width > 0 && boxSize.height > 0) {
+            fitRect(Size(boxSize.width.toFloat(), boxSize.height.toFloat()), aspect)
+        } else {
+            Rect.Zero
+        }
+    }
+    // Read inside the gesture so moving the region does not restart the drag detector.
+    val latestFit by rememberUpdatedState(fit)
 
     Box(modifier = modifier.onSizeChanged { boxSize = it }) {
         FileImage(
@@ -1068,7 +1118,7 @@ private fun AnnotateSurface(
             }
             highlights.forEach { highlight ->
                 drawRect(
-                    color = Color(0x6600A0C0),
+                    color = accent.copy(alpha = 0.28f),
                     topLeft = Offset(
                         fit.left + highlight.left * fit.width,
                         fit.top + highlight.top * fit.height,
@@ -1113,7 +1163,7 @@ private fun AnnotateSurface(
                     color = if (tool == AnnotationTool.Redact) {
                         Color.Black
                     } else {
-                        Color(0xAA00A0C0)
+                        accent.copy(alpha = 0.55f)
                     },
                     topLeft = Offset(minOf(start.x, current.x), minOf(start.y, current.y)),
                     size = Size(
@@ -1138,6 +1188,70 @@ private fun AnnotateSurface(
                     style = Stroke(width = 3.dp.toPx(), cap = StrokeCap.Round),
                 )
             }
+        }
+
+        // The newest redaction stays adjustable: drag its body to move it, its corner to resize.
+        // Without this a redaction could be drawn but never corrected.
+        val redaction = redactions.lastOrNull()
+        if (tool == AnnotationTool.Redact && redaction != null &&
+            fit.width > 0f && fit.height > 0f
+        ) {
+            val rectLeft = fit.left + redaction.left * fit.width
+            val rectTop = fit.top + redaction.top * fit.height
+            val rectWidth = redaction.width * fit.width
+            val rectHeight = redaction.height * fit.height
+            val handleRadius = with(density) { 20.dp.toPx() }
+
+            Box(
+                modifier = Modifier
+                    .offset { IntOffset(rectLeft.roundToInt(), rectTop.roundToInt()) }
+                    .size(
+                        with(density) { rectWidth.toDp() },
+                        with(density) { rectHeight.toDp() },
+                    )
+                    .border(2.dp, Color.White, RoundedCornerShape(ScanlyTheme.radii.xs))
+                    .pointerInput(Unit) {
+                        detectDragGestures(
+                            onDragEnd = onRedactionCommit,
+                            onDragCancel = onRedactionCommit,
+                            onDrag = { change, amount ->
+                                change.consume()
+                                if (latestFit.width > 0f && latestFit.height > 0f) {
+                                    onRedactionDrag(
+                                        amount.x / latestFit.width,
+                                        amount.y / latestFit.height,
+                                    )
+                                }
+                            },
+                        )
+                    },
+            )
+
+            Box(
+                modifier = Modifier
+                    .offset {
+                        IntOffset(
+                            (rectLeft + rectWidth - handleRadius).roundToInt(),
+                            (rectTop + rectHeight - handleRadius).roundToInt(),
+                        )
+                    }
+                    .size(with(density) { (handleRadius * 2f).toDp() })
+                    .pointerInput(Unit) {
+                        detectDragGestures(
+                            onDragEnd = onRedactionCommit,
+                            onDragCancel = onRedactionCommit,
+                            onDrag = { change, amount ->
+                                change.consume()
+                                if (latestFit.width > 0f && latestFit.height > 0f) {
+                                    onRedactionResize(
+                                        amount.x / latestFit.width,
+                                        amount.y / latestFit.height,
+                                    )
+                                }
+                            },
+                        )
+                    },
+            )
         }
     }
 }

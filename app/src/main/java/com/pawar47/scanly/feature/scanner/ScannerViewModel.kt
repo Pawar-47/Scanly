@@ -77,7 +77,10 @@ class ScannerViewModel(
 
         val current = _state.value
         val quad = detection?.quad
-        if (!current.autoCapture || current.busy || quad == null || detection.confidence < 0.55f) {
+        if (
+            !current.autoCapture || current.busy || quad == null ||
+            detection.confidence < DocumentDetector.AUTO_CAPTURE_CONFIDENCE
+        ) {
             stableSince = 0L
             lastQuad = null
             return
@@ -131,7 +134,12 @@ class ScannerViewModel(
         captureInFlight = true
         _state.update { it.copy(busy = true, error = null) }
 
-        val captureQuad = _state.value.detection?.quad
+        val detection = _state.value.detection
+        // Only a confident quad is used to crop the capture; a weak guess would cut pixels off
+        // a document that the user can still see in full and crop by hand.
+        val captureQuad = detection
+            ?.takeIf { it.confidence >= DocumentDetector.CROP_CONFIDENCE }
+            ?.quad
         val mode = _state.value.mode
         val outcome = withContext(Dispatchers.IO) {
             runCatching {
@@ -166,7 +174,8 @@ class ScannerViewModel(
         }
 
         val succeeded = if (outcome != null) {
-            lastCapturedQuad = captureQuad
+            // Remember the scene, not just the crop, so the same page is not captured twice.
+            lastCapturedQuad = detection?.quad ?: captureQuad
             _state.update {
                 it.copy(
                     pages = it.pages + outcome,

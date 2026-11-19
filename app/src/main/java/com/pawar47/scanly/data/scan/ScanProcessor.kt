@@ -7,6 +7,7 @@ import com.pawar47.scanly.core.imaging.Bitmaps
 import com.pawar47.scanly.core.imaging.ImageOps
 import com.pawar47.scanly.data.storage.DocumentStorage
 import com.pawar47.scanly.domain.imaging.AnnotationStamp
+import com.pawar47.scanly.domain.imaging.DocumentDetector
 import com.pawar47.scanly.domain.imaging.Enhancer
 import com.pawar47.scanly.domain.imaging.PerspectiveTransform
 import com.pawar47.scanly.domain.imaging.SignatureStamp
@@ -55,8 +56,11 @@ class ScanProcessor(private val storage: DocumentStorage) {
             return@withContext null
         }
 
+        // A manual shutter press has no preview quad to reuse, so the still is analysed as well:
+        // an automatic crop belongs to the default capture flow, not to an extra manual step.
+        val crop = quad ?: detectPageIn(originalFile)
         val edits = PageEdits(
-            crop = quad ?: Quad.FullFrame,
+            crop = crop ?: Quad.FullFrame,
             filter = preset,
         )
         val result = applyEdits(bitmap, edits, maxDimension, emptyMap())
@@ -268,5 +272,36 @@ class ScanProcessor(private val storage: DocumentStorage) {
             }
         }
         return result
+    }
+
+    /**
+     * Finds the page in a captured still.
+     *
+     * Detection runs on its own small decode rather than on the working bitmap: converting a
+     * 12 MP capture to greyscale just to find the page would allocate tens of megabytes for
+     * an answer a 500-pixel copy gives just as well.
+     */
+    private fun detectPageIn(file: File): Quad? {
+        val small = BitmapIo.decodeFile(file, DETECT_DIMENSION) ?: return null
+        try {
+            if (small.width < 48 || small.height < 48) return null
+            val pixels = IntArray(small.width * small.height)
+            small.getPixels(pixels, 0, small.width, 0, 0, small.width, small.height)
+            val gray = ImageOps.grayOf(pixels, small.width, small.height)
+            val detection = DocumentDetector.detect(gray) ?: return null
+            return if (detection.confidence >= DocumentDetector.CROP_CONFIDENCE) {
+                detection.quad
+            } else {
+                null
+            }
+        } catch (error: Exception) {
+            return null
+        } finally {
+            small.recycle()
+        }
+    }
+
+    private companion object {
+        const val DETECT_DIMENSION = 520
     }
 }

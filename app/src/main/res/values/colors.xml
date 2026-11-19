@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="scanly_canvas">#F5F3EE</color>
-    <color name="scanly_ink">#14161A</color>
-    <color name="scanly_accent">#0E7A63</color>
+    <!-- Mirrors ScanlyLightColors; used by the window background before Compose draws. -->
+    <color name="scanly_canvas">#F2F4F7</color>
+    <color name="scanly_ink">#0F1115</color>
+    <color name="scanly_accent">#1B6EF3</color>
 </resources>

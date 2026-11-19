@@ -330,8 +330,10 @@ class LibraryViewModel(
                 ids.mapNotNull { id ->
                     val document = documents.document(id) ?: return@mapNotNull null
                     val pages = documents.pages(id)
-                    val text = OcrText.join(pages.mapNotNull { page -> page.ocrText })
-                    exporterFiles.textFile(document.title, text)
+                    exporterFiles.textFile(
+                        document.title,
+                        exporterFiles.recognisedText(pages),
+                    )
                 }
             }
             busy.value = false

@@ -185,6 +185,7 @@
     <string name="signature_title">Signature</string>
     <string name="signature_pad_hint">Draw with your finger</string>
     <string name="signature_pad_empty">Draw your signature here</string>
+    <string name="signature_rotate">Rotate signature</string>
     <string name="signature_clear">Clear</string>
     <string name="signature_save_failed">The signature could not be saved.</string>
     <string name="signature_disclaimer">A drawn signature is a visual mark, not a cryptographic signature. It contains no certificate and proves nothing about who signed.</string>

@@ -85,6 +85,7 @@ class EditorViewModel(
     private val redoStacks = mutableMapOf<Long, MutableList<PageEdits>>()
     private var cropDragStart: PageEdits? = null
     private var signatureDragStart: PageEdits? = null
+    private var redactionDragStart: PageEdits? = null
     private var previewJob: Job? = null
 
     val hasDrafts: Boolean get() = drafts.isNotEmpty()
@@ -281,6 +282,52 @@ class EditorViewModel(
         undoStacks.getOrPut(pageId) { mutableListOf() }.add(start)
         redoStacks[pageId]?.clear()
         refreshHistory()
+    }
+
+    /** Turns the placed signature inside its box; each tap is one undo step. */
+    fun rotateSignature(deltaDegrees: Float) {
+        updatePlacement(previewOnly = false) { placement ->
+            placement.copy(rotationDegrees = placement.rotationDegrees + deltaDegrees).clamped()
+        }
+    }
+
+    /** Live move of the last redaction region; one gesture is one undo step once it ends. */
+    fun onRedactionDrag(dx: Float, dy: Float) {
+        if (redactionDragStart == null) redactionDragStart = _state.value.draft
+        updateLastRedaction(previewOnly = true) { redaction ->
+            redaction.copy(left = redaction.left + dx, top = redaction.top + dy).clamped()
+        }
+    }
+
+    fun onRedactionResize(dw: Float, dh: Float) {
+        if (redactionDragStart == null) redactionDragStart = _state.value.draft
+        updateLastRedaction(previewOnly = true) { redaction ->
+            redaction.copy(width = redaction.width + dw, height = redaction.height + dh).clamped()
+        }
+    }
+
+    fun onRedactionCommit() {
+        val pageId = _state.value.currentPage?.id ?: return
+        val start = redactionDragStart ?: return
+        redactionDragStart = null
+        if (start == _state.value.draft) return
+        undoStacks.getOrPut(pageId) { mutableListOf() }.add(start)
+        redoStacks[pageId]?.clear()
+        refreshHistory()
+    }
+
+    private fun updateLastRedaction(
+        previewOnly: Boolean,
+        transform: (Redaction) -> Redaction,
+    ) {
+        val draft = _state.value.draft
+        val last = draft.redactions.lastOrNull() ?: return
+        val updated = transform(last)
+        if (updated == last) return
+        commit(
+            draft.copy(redactions = draft.redactions.dropLast(1) + updated),
+            previewOnly = previewOnly,
+        )
     }
 
     private fun updatePlacement(

@@ -6,13 +6,16 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -26,13 +29,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
@@ -45,16 +48,29 @@ import com.pawar47.scanly.core.designsystem.components.SLoadingRing
 import com.pawar47.scanly.core.designsystem.components.SPrimaryButton
 import com.pawar47.scanly.core.designsystem.components.SText
 import com.pawar47.scanly.data.repo.SignatureRepository
+import com.pawar47.scanly.domain.imaging.InkBounds
+import com.pawar47.scanly.domain.model.PointF2
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlin.math.roundToInt
+
+/** One continuous pen-down-to-up stroke, in pad pixels. */
+private data class PadStroke(val points: List<PointF2>, val width: Float)
 
 /**
- * Draws a signature with a finger and saves it as a transparent PNG.
+ * Draws a signature with a finger or a stylus and saves it as a transparent PNG.
  *
- * The strokes are kept as points and rendered to a bitmap of exactly the pad's size, so what is
- * saved is what was drawn. Nothing is typed and nothing leaves the device. The screen says
- * plainly that a drawn signature is a visual mark, not a cryptographic signature.
+ * The drawing surface is one `Canvas` that fills the whole card and owns the pointer input
+ * directly. The previous layout shared the card with weighted spacers and put the gesture handler
+ * on the weighted remainder, so only about a third of the card — the strip below the hint text —
+ * responded to a finger, and the strokes saved through it were offset from what the user saw.
+ * The pointer loop below takes every event from the moment the finger goes down, so there is no
+ * touch-slop delay and a single tap leaves a dot.
+ *
+ * Ink is cropped to its own bounds before saving ([InkBounds]), so a placed signature carries no
+ * empty margin. The screen states plainly that a drawn signature is a visual mark, not a
+ * cryptographic signature.
  */
 @Composable
 fun SignaturePadScreen(
@@ -65,8 +81,11 @@ fun SignaturePadScreen(
     val colors = ScanlyTheme.colors
     val spacing = ScanlyTheme.spacing
     val scope = rememberCoroutineScope()
+    val density = LocalDensity.current
+    val strokeWidth = with(density) { 3.5.dp.toPx() }
 
-    var strokes by remember { mutableStateOf<List<List<Offset>>>(emptyList()) }
+    var strokes by remember { mutableStateOf<List<PadStroke>>(emptyList()) }
+    var undone by remember { mutableStateOf<List<PadStroke>>(emptyList()) }
     var padSize by remember { mutableStateOf(IntSize.Zero) }
     var saving by remember { mutableStateOf(false) }
     var failed by remember { mutableStateOf(false) }
@@ -74,18 +93,25 @@ fun SignaturePadScreen(
     BackHandler(onBack = onBack)
 
     val save: () -> Unit = {
-        if (!saving && strokes.isNotEmpty() && padSize.width > 0 && padSize.height > 0) {
-            scope.launch {
-                saving = true
-                failed = false
-                val bitmap = renderStrokes(strokes, padSize)
-                val signature = withContext(Dispatchers.IO) {
-                    val saved = signatures.save(bitmap, "Signature")
-                    saved
+        if (!saving && strokes.isNotEmpty()) {
+            val box = InkBounds.of(
+                strokes = strokes.map { it.points },
+                padding = strokeWidth * 1.5f,
+                maxWidth = padSize.width.toFloat(),
+                maxHeight = padSize.height.toFloat(),
+            )
+            if (box == null) {
+                failed = true
+            } else {
+                scope.launch {
+                    saving = true
+                    failed = false
+                    val bitmap = renderStrokes(strokes, box)
+                    val saved = withContext(Dispatchers.IO) { signatures.save(bitmap, "Signature") }
+                    bitmap.recycle()
+                    saving = false
+                    if (saved == null) failed = true else onSaved(saved.id)
                 }
-                bitmap.recycle()
-                saving = false
-                if (signature == null) failed = true else onSaved(signature.id)
             }
         }
     }
@@ -133,7 +159,7 @@ fun SignaturePadScreen(
 
         Spacer(Modifier.height(spacing.md))
 
-        Column(
+        Box(
             modifier = Modifier
                 .weight(1f)
                 .fillMaxWidth()
@@ -142,101 +168,155 @@ fun SignaturePadScreen(
                 .border(1.dp, colors.hairline, RoundedCornerShape(ScanlyTheme.radii.md))
                 .onSizeChanged { padSize = it },
         ) {
-            if (strokes.isEmpty()) {
-                Spacer(Modifier.weight(1f))
-                SText(
-                    text = stringResource(R.string.signature_pad_empty),
-                    style = ScanlyTheme.typography.caption,
-                    color = colors.inkTertiary,
-                    modifier = Modifier.align(Alignment.CenterHorizontally),
-                )
-                Spacer(Modifier.weight(1f))
-            }
             Canvas(
                 modifier = Modifier
-                    .weight(1f)
-                    .fillMaxWidth()
-                    .pointerInput(padSize) {
-                        detectDragGestures(
-                            onDragStart = { position ->
-                                strokes = strokes + listOf(listOf(position))
-                            },
-                            onDrag = { change, _ ->
+                    .fillMaxSize()
+                    .pointerInput(Unit) {
+                        awaitEachGesture {
+                            val down = awaitFirstDown(requireUnconsumed = false)
+                            var points = listOf(PointF2(down.position.x, down.position.y))
+                            strokes = strokes + PadStroke(points, strokeWidth)
+                            undone = emptyList()
+                            down.consume()
+                            while (true) {
+                                val event = awaitPointerEvent()
+                                val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                                if (!change.pressed) break
+                                points = points + PointF2(change.position.x, change.position.y)
+                                strokes = strokes.dropLast(1) + PadStroke(points, strokeWidth)
                                 change.consume()
-                                val last = strokes.lastOrNull() ?: return@detectDragGestures
-                                strokes = strokes.dropLast(1) + listOf(last + change.position)
-                            },
-                        )
+                            }
+                        }
                     },
             ) {
                 strokes.forEach { stroke ->
-                    if (stroke.size < 2) return@forEach
+                    if (stroke.points.size < 2) {
+                        val point = stroke.points.firstOrNull() ?: return@forEach
+                        drawCircle(
+                            color = colors.ink,
+                            radius = stroke.width / 2f,
+                            center = Offset(point.x, point.y),
+                        )
+                        return@forEach
+                    }
                     val path = Path().apply {
-                        moveTo(stroke.first().x, stroke.first().y)
-                        stroke.drop(1).forEach { point -> lineTo(point.x, point.y) }
+                        moveTo(stroke.points.first().x, stroke.points.first().y)
+                        stroke.points.drop(1).forEach { point -> lineTo(point.x, point.y) }
                     }
                     drawPath(
                         path = path,
                         color = colors.ink,
                         style = Stroke(
-                            width = 3.5.dp.toPx(),
+                            width = stroke.width,
                             cap = StrokeCap.Round,
                             join = StrokeJoin.Round,
                         ),
                     )
                 }
             }
+
+            if (strokes.isEmpty()) {
+                SText(
+                    text = stringResource(R.string.signature_pad_empty),
+                    style = ScanlyTheme.typography.caption,
+                    color = colors.inkTertiary,
+                    modifier = Modifier.align(Alignment.Center),
+                )
+            }
         }
 
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(vertical = spacing.md),
+                .padding(vertical = spacing.sm),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            SGhostButton(
-                text = stringResource(R.string.signature_clear),
-                onClick = { strokes = emptyList() },
-                tint = colors.inkSecondary,
+            SIconButton(
+                glyph = Glyph.Undo,
+                contentDescription = stringResource(R.string.editor_undo),
+                enabled = strokes.isNotEmpty() && !saving,
+                onClick = {
+                    if (strokes.isNotEmpty()) {
+                        undone = undone + strokes.last()
+                        strokes = strokes.dropLast(1)
+                    }
+                },
+            )
+            SIconButton(
+                glyph = Glyph.Redo,
+                contentDescription = stringResource(R.string.editor_redo),
+                enabled = undone.isNotEmpty() && !saving,
+                onClick = {
+                    if (undone.isNotEmpty()) {
+                        strokes = strokes + undone.last()
+                        undone = undone.dropLast(1)
+                    }
+                },
             )
             Spacer(Modifier.weight(1f))
-            if (failed) {
-                SText(
-                    text = stringResource(R.string.signature_save_failed),
-                    style = ScanlyTheme.typography.caption,
-                    color = colors.danger,
-                )
-            }
+            SGhostButton(
+                text = stringResource(R.string.signature_clear),
+                onClick = {
+                    strokes = emptyList()
+                    undone = emptyList()
+                },
+                tint = colors.inkSecondary,
+            )
+        }
+
+        if (failed) {
+            SText(
+                text = stringResource(R.string.signature_save_failed),
+                style = ScanlyTheme.typography.caption,
+                color = colors.danger,
+            )
         }
 
         SText(
             text = stringResource(R.string.signature_disclaimer),
             style = ScanlyTheme.typography.caption,
             color = colors.inkTertiary,
-            modifier = Modifier.padding(bottom = spacing.lg),
+            modifier = Modifier
+                .navigationBarsPadding()
+                .padding(bottom = spacing.lg),
         )
     }
 }
 
 /**
- * Renders the strokes into a transparent bitmap of exactly the pad's size, so the saved image
- * matches what the user saw, with no scaling guesswork.
+ * Renders the strokes into a transparent bitmap of exactly the ink's bounds, so the saved image
+ * is the signature and its small padding rather than a rectangle of empty space.
  */
-private fun renderStrokes(strokes: List<List<Offset>>, size: IntSize): Bitmap {
-    val bitmap = Bitmap.createBitmap(size.width, size.height, Bitmap.Config.ARGB_8888)
+private fun renderStrokes(strokes: List<PadStroke>, box: InkBounds.Box): Bitmap {
+    val width = box.width.roundToInt().coerceAtLeast(1)
+    val height = box.height.roundToInt().coerceAtLeast(1)
+    val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
     val canvas = android.graphics.Canvas(bitmap)
     val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = android.graphics.Color.BLACK
-        style = Paint.Style.STROKE
-        strokeWidth = 9f
         strokeCap = Paint.Cap.ROUND
         strokeJoin = Paint.Join.ROUND
     }
+
     strokes.forEach { stroke ->
-        if (stroke.size < 2) return@forEach
+        paint.strokeWidth = stroke.width
+        if (stroke.points.size < 2) {
+            val point = stroke.points.firstOrNull() ?: return@forEach
+            paint.style = Paint.Style.FILL
+            canvas.drawCircle(
+                point.x - box.left,
+                point.y - box.top,
+                stroke.width / 2f,
+                paint,
+            )
+            return@forEach
+        }
+        paint.style = Paint.Style.STROKE
         val path = android.graphics.Path().apply {
-            moveTo(stroke.first().x, stroke.first().y)
-            stroke.drop(1).forEach { point -> lineTo(point.x, point.y) }
+            moveTo(stroke.points.first().x - box.left, stroke.points.first().y - box.top)
+            stroke.points.drop(1).forEach { point ->
+                lineTo(point.x - box.left, point.y - box.top)
+            }
         }
         canvas.drawPath(path, paint)
     }

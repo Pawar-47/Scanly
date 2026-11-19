@@ -72,6 +72,8 @@ data class SignaturePlacement(
     val top: Float,
     val width: Float,
     val height: Float,
+    /** Clockwise turn of the ink inside its box, in degrees, normalised to -180..180. */
+    val rotationDegrees: Float = 0f,
 ) {
     /** Keeps the signature inside the page and above a legible minimum size. */
     fun clamped(): SignaturePlacement {
@@ -83,11 +85,19 @@ data class SignaturePlacement(
             top = top.coerceIn(0f, 1f - safeHeight),
             width = safeWidth,
             height = safeHeight,
+            rotationDegrees = normaliseAngle(rotationDegrees),
         )
     }
 
     companion object {
         const val MIN_SIZE = 0.04f
+
+        /** Wraps any angle into -180..180 so a stored value is always comparable. */
+        fun normaliseAngle(value: Float): Float {
+            if (value.isNaN() || value.isInfinite()) return 0f
+            val wrapped = ((value % 360f) + 360f) % 360f
+            return if (wrapped > 180f) wrapped - 360f else wrapped
+        }
     }
 }
 
@@ -392,7 +402,8 @@ object PageEditsCodec {
     private fun encodeSignatures(placements: List<SignaturePlacement>): String =
         placements.joinToString(";") { placement ->
             "${placement.signatureId}:${placement.left.round()},${placement.top.round()}," +
-                "${placement.width.round()},${placement.height.round()}"
+                "${placement.width.round()},${placement.height.round()}," +
+                placement.rotationDegrees.round()
         }
 
     private fun decodeSignatures(value: String): List<SignaturePlacement> {
@@ -403,12 +414,14 @@ object PageEditsCodec {
             val id = entry.substring(0, separator).toLongOrNull() ?: return@mapNotNull null
             if (id <= 0L) return@mapNotNull null
             val parts = entry.substring(separator + 1).split(",")
-            if (parts.size != 4) return@mapNotNull null
+            // Four parts is the format written before rotation existed; five includes it.
+            if (parts.size != 4 && parts.size != 5) return@mapNotNull null
             val left = parts[0].toFloatOrNull() ?: return@mapNotNull null
             val top = parts[1].toFloatOrNull() ?: return@mapNotNull null
             val width = parts[2].toFloatOrNull() ?: return@mapNotNull null
             val height = parts[3].toFloatOrNull() ?: return@mapNotNull null
-            SignaturePlacement(id, left, top, width, height).clamped()
+            val rotation = if (parts.size == 5) parts[4].toFloatOrNull() ?: 0f else 0f
+            SignaturePlacement(id, left, top, width, height, rotation).clamped()
         }
     }
 
