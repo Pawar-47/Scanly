@@ -103,7 +103,6 @@ class ScanProcessor(private val storage: DocumentStorage) {
                 width = result.width,
                 height = result.height,
             ),
-            thumbnailPath = thumbnailPath,
         )
     }
 
