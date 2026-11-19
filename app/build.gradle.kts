@@ -103,6 +103,17 @@ kotlin {
     }
 }
 
+// Gradle swallows a test's stdout and assertion message by default, which kept the detection
+// benchmark's measured line invisible in CI. Printing both puts the numbers in the run log.
+tasks.withType<org.gradle.api.tasks.testing.Test>().configureEach {
+    testLogging {
+        events("failed", "standardOut", "standardError")
+        exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL
+        showCauses = true
+        showExceptions = true
+    }
+}
+
 dependencies {
     implementation(platform(libs.androidx.compose.bom))
 

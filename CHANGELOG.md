@@ -141,6 +141,9 @@ Engineering milestone. Not a store release.
 - **Lint policy**: `app/lint.xml` treats `MissingTranslation` as a warning while Arabic and Urdu
   are partial, and `app_name` is marked non-translatable. It must be tightened once they are
   native-reviewed.
+- The unit-test step now echoes the detection benchmark line, its misses and false captures into
+  the run log, because they were only in `tests.log`, which cannot be downloaded from here.
+- `OcrTextTest` asserts that Arabic and Urdu are supported through the adopted Tesseract engine`.
 - `DuplicateFinderTest`.
 
 ### Changed
