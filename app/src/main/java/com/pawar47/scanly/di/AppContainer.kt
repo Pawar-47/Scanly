@@ -108,6 +108,7 @@ class AppContainer(context: Context) {
             storage = storage,
             settings = settings,
             pdfs = pdfRasterizer,
+            ocr = ocr,
         )
     }
 
