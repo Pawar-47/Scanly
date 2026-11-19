@@ -1,5 +1,49 @@
 # Changelog
 
+## Unreleased — detection measured across scenarios, and the defect that found
+
+Engineering milestone. Not a store release. **Nothing here has been verified on a device**, and the
+benchmark is still synthetic: what follows is a better regression net and one real detector fix, not
+a claim about photographs.
+
+### Fixed
+
+- **A page wider than it is tall was refused.** The benchmark's new landscape-card family returned
+  *no page* for all four frames (200x120 in a 240x320), so recall fell to 24/28 while every other
+  family was detected — the ordinary way a card, receipt or ID is photographed, and the audit's own
+  table lists orientation. The cause was in `sideSupport`: a quad's corners are the extreme points of
+  a mask **dilated by two pixels**, so each side sits up to that far outside the edge it traces, and
+  the support search reached only ±2 px — putting the real edge exactly on the boundary of its
+  window. It now reaches `DILATE_RADIUS + 2`.
+- **A failed first capture left an empty document** in the library, with no pages and no thumbnail,
+  plus a stray derivative file. The session document is created lazily by the first capture, so it is
+  now deleted when that capture produces nothing.
+- **Five unnamed buttons in the library's multi-select bar.** Every bar action passed
+  `contentDescription = null`, so TalkBack announced them with no name; each now takes the existing
+  action string as its label. The viewer's page image, a long-press target, had no description
+  either.
+- **The camera chrome's controls were 44 dp** against the design system's own 48 dp minimum touch
+  target; they are 48 dp now.
+
+### Added
+
+- **`DocumentDetector.detect` takes an optional `trace` sink.** Every refused candidate reports the
+  gate that refused it with its measured value, and a run that produces nothing says so, so a
+  refusal can be diagnosed from a log instead of guessed at. `DocumentDetectorTest` and every caller
+  are unchanged, because the parameter defaults to null.
+- **The detection benchmark measures seven scenario families** — baseline, tilted, rotated 8°, low
+  contrast (55 levels apart), shadow across the page, receipt, landscape card — four frames each,
+  with a per-family hit count, instead of the same rectangle twelve times. It found the card defect
+  on its first run.
+
+### Not claimed
+
+- No real-photo recall, capture-reliability or latency figure. The brief's 90% target on photographs
+  remains unmeasured, and the seven families do not narrow that: curved or folded paper, specular
+  highlights and motion blur cannot be drawn honestly as a flat greyscale frame and stay on the
+  manual checklist.
+- Nothing is physical-device verified.
+
 ## Unreleased — scanner pipeline: independent still detection, one lock, no stale state
 
 Engineering milestone. Not a store release. **Nothing here has been verified on a device**: it is
