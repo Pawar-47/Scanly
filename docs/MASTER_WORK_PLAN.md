@@ -406,9 +406,37 @@ are for.
 - The Samsung-style redesign is only the palette so far; typography, components and motion are
   unchanged.
 
-**Next implementation task:** device run of the detector against real backgrounds. PDF page
-operations (merge, reorder, rotate, extract) are built and need the same device run; splitting into
-one file per page, inserting pages mid-list and page-content editing are not built.
+## Checkpoint 11 — scanner pipeline
+
+The audit's P0 finding was correct, and the code confirmed it. `saveCapture` handed the live preview
+quad to `ScanProcessor.processCapture`, and the processor only ran detection on the still when no
+quad was supplied — so the ordinary capture path cropped using coordinates from a throttled,
+downscaled analysis frame whose rotation, aspect and age need not match the saved JPEG.
+
+| Finding | Fix | Status |
+|---|---|---|
+| Preview coordinates used as the final crop | `ScanProcessor` re-detects every still from its own file (704 px), validates the quad with `DocumentCrop.isUsable` and grows it by a 0.6% margin. The preview quad is no longer a parameter of `processCapture` at all | Implemented, JVM-tested, **not device-verified** |
+| Capture lock established too late | `ScannerViewModel.beginCapture()` takes the lock synchronously before the shutter opens; `saveCapture` shares that lock instead of taking its own | Implemented, JVM-tested, **not device-verified** |
+| Previous state reused by the next capture | Frames arriving while the lock is held are ignored, the overlay's detection is cleared when the lock is taken, and `CameraSession.setAnalysisEnabled(false)` pauses analysis for the capture | Implemented, **not device-verified** |
+| Multi-page scan stopped after the first page | The "same sheet" memory now expires after 900 ms out of view; `CaptureGateTest` covers it | Implemented, JVM-tested |
+| Stale preview after a capture | Analysis pauses for the capture and the throttle is cleared on resume, so detection restarts from a fresh frame | Implemented, **not device-verified** |
+| Decoder hiccup held the shutter back | A failed analysis frame is dropped instead of being reported as "no detection" | Implemented |
+| Stability measured by elapsed time alone | Three consecutive still samples **and** the 500 ms window, in `CaptureGate` | Implemented, JVM-tested |
+| Enhancement not professional enough | `FilterPreset.Auto` now runs `Enhancer.autoDocument`: illumination flattening, grey-world paper balance, ink-versus-paper stretch, cross-median denoise, light unsharp, and no saturation lift. `binarize` uses Bradley's ratio | Implemented, JVM-tested, **not device-verified** |
+
+**Still open, and deliberately not claimed**
+
+- **No physical-device verification of anything in this checkpoint.** The emulator job has no usable
+  camera, so automatic detection, automatic capture and the enhancement result on real paper are
+  unverified. The manual checklist in `TESTING.md` is the gate, and it has not been run.
+- No real-photo accuracy figure for detection, and none for capture reliability or latency.
+- Measurement, object counting and maths recognition are still not built; they need calibration.
+- Camera transitions and the rest of the One UI component work are not done.
+
+**Next implementation task:** a device run through the manual checklist — paper sizes, orientations,
+backgrounds, distances, lighting, shadows, curved pages, low contrast, handwriting, stamps and
+consecutive captures — with every failure fixed in the detector or the pipeline rather than by
+loosening a threshold.
 
 ## Work items
 

@@ -7,6 +7,7 @@ import com.pawar47.scanly.core.imaging.Bitmaps
 import com.pawar47.scanly.core.imaging.ImageOps
 import com.pawar47.scanly.data.storage.DocumentStorage
 import com.pawar47.scanly.domain.imaging.AnnotationStamp
+import com.pawar47.scanly.domain.imaging.DocumentCrop
 import com.pawar47.scanly.domain.imaging.DocumentDetector
 import com.pawar47.scanly.domain.imaging.Enhancer
 import com.pawar47.scanly.domain.imaging.PerspectiveTransform
@@ -43,7 +44,6 @@ class ScanProcessor(private val storage: DocumentStorage) {
         documentId: Long,
         originalFile: File,
         processedFile: File,
-        quad: Quad?,
         preset: FilterPreset,
         quality: Int = 88,
         maxDimension: Int = 2400,
@@ -56,11 +56,16 @@ class ScanProcessor(private val storage: DocumentStorage) {
             return@withContext null
         }
 
-        // A manual shutter press has no preview quad to reuse, so the still is analysed as well:
-        // an automatic crop belongs to the default capture flow, not to an extra manual step.
-        val crop = quad ?: detectPageIn(originalFile)
+        // Every captured still is analysed on its own, from this file. Preview coordinates are
+        // deliberately not reused here. They come from a throttled, downscaled analysis frame
+        // whose geometry is not guaranteed to match the saved JPEG, so feeding them to
+        // PerspectiveTransform is exactly how a capture gets cropped to the *previous* page's
+        // outline, or rotated by a quarter turn. The preview quad is for drawing the overlay and
+        // deciding when to capture; the crop comes from this image and nothing else.
+        val detected = detectPageIn(originalFile)
+        val crop = detected?.let { DocumentCrop.expand(it) } ?: Quad.FullFrame
         val edits = PageEdits(
-            crop = crop ?: Quad.FullFrame,
+            crop = crop,
             filter = preset,
         )
         val result = applyEdits(bitmap, edits, maxDimension, emptyMap())
@@ -277,9 +282,11 @@ class ScanProcessor(private val storage: DocumentStorage) {
     /**
      * Finds the page in a captured still.
      *
-     * Detection runs on its own small decode rather than on the working bitmap: converting a
-     * 12 MP capture to greyscale just to find the page would allocate tens of megabytes for
-     * an answer a 500-pixel copy gives just as well.
+     * Detection runs on its own decode rather than on the working bitmap: converting a 12 MP
+     * capture to greyscale just to find the page would allocate tens of megabytes for an answer a
+     * 700-pixel copy gives just as well. The result is validated before it is used as a crop, so a
+     * shape that cannot be a page comes back as "no crop" and the user adjusts it, rather than as a
+     * page with its edges sliced off.
      */
     private fun detectPageIn(file: File): Quad? {
         val small = BitmapIo.decodeFile(file, DETECT_DIMENSION) ?: return null
@@ -289,11 +296,9 @@ class ScanProcessor(private val storage: DocumentStorage) {
             small.getPixels(pixels, 0, small.width, 0, 0, small.width, small.height)
             val gray = ImageOps.grayOf(pixels, small.width, small.height)
             val detection = DocumentDetector.detect(gray) ?: return null
-            return if (detection.confidence >= DocumentDetector.CROP_CONFIDENCE) {
-                detection.quad
-            } else {
-                null
-            }
+            if (detection.confidence < DocumentDetector.CROP_CONFIDENCE) return null
+            val quad = detection.quad
+            return if (DocumentCrop.isUsable(quad)) quad else null
         } catch (error: Exception) {
             return null
         } finally {
@@ -302,6 +307,10 @@ class ScanProcessor(private val storage: DocumentStorage) {
     }
 
     private companion object {
-        const val DETECT_DIMENSION = 520
+        /**
+         * Long side used for detection. Large enough that a corner lands within a couple of pixels
+         * of the full-resolution one, small enough to analyse in tens of milliseconds.
+         */
+        const val DETECT_DIMENSION = 704
     }
 }

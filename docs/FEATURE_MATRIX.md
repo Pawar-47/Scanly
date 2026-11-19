@@ -13,10 +13,11 @@ from CamScanner, iScanner or Adobe Scan are used.
 |---|---|---|---|---|
 | Live camera preview | all three | Implemented | `feature/scanner/CameraSession.kt` | CameraX Preview bound to lifecycle |
 | Auto page-edge detection | CamScanner, Adobe Scan | Implemented, not device-verified | `domain/imaging/DocumentDetector.kt` | Blur + Sobel + connected-component labelling; the four corners of one closed outline, then geometric gates: inset from the frame, convex, near-rectangular in pixel space, edge support on all four sides, not darker than its surroundings. Returns null instead of guessing. **Benchmarked synthetically only** — see below |
-| Manual capture | all | Implemented | `ScannerScreen` shutter | Writes JPEG, processes immediately, auto-crops from the still when the preview had no confident quad |
-| Auto capture with 500 ms stability | CamScanner | Implemented, not device-verified | `ScannerViewModel.onFrame` | Fires only at 0.75 confidence; stability tolerance 0.035 of frame, 1.5 s cooldown, requires the page to move before re-firing |
+| Manual capture | all | Implemented | `ScannerScreen` shutter | Takes the capture lock synchronously (`beginCapture`) before opening the shutter, then processes the still independently |
+| Independent crop detection on the still | all | Implemented, not device-verified | `ScanProcessor.detectPageIn`, `domain/imaging/DocumentCrop.kt` | Every capture is re-detected from its own JPEG at 704 px, validated and grown by a 0.6% margin. Preview coordinates are never used as the crop, so a capture cannot be cropped to the previous page's outline or rotated by the analysis frame's orientation. A shape that cannot be a page becomes "no crop", not a page sliced to the wrong outline |
+| Auto capture with a stability gate | CamScanner | Implemented, not device-verified | `domain/scanner/CaptureGate.kt` | Pure Kotlin and unit-tested: fires only above 0.75 confidence, after 500 ms **and** three consecutive still frames (0.035 of the frame), with a 1.5 s cooldown after every capture. `CaptureGateTest` covers steady, never-still, empty, held, moved-away-and-back and cooldown cases |
 | Review the processed capture | CamScanner, Adobe Scan | Implemented | `ScannerScreen` thumbnail tap | Opens the document in the editor so the cropped and enhanced page can be inspected and adjusted; long press removes the page |
-| Prevent repeated capture of the same page | CamScanner | Implemented | `ScannerViewModel` `lastCapturedQuad` | Same-scene suppression at 0.10 corner delta |
+| Prevent repeated capture of the same page | CamScanner | Implemented | `CaptureGate` held quad | Same-sheet suppression at 0.10 corner delta. The memory **expires once the page has been out of view for 900 ms**, so the next sheet laid down in the same place is still captured — before, a multi-page scan stopped after the first page. A brief occlusion does not re-arm it |
 | Torch control | all | Implemented | `CameraSession.toggleTorch` | Hidden when the device has no flash |
 | Camera switch | all | Implemented | `CameraSession.switchCamera` | Checks availability before rebinding |
 | Zoom | all | Implemented | pinch → `setLinearZoom` | 0–1 linear zoom |
@@ -36,9 +37,11 @@ from CamScanner, iScanner or Adobe Scan are used.
 | Rotation | Implemented | `PageEdits.rotationDegrees` | 90° steps, normalised 0–359 |
 | Crop quad storage | Implemented | `Quad` + `PageEditsCodec` | Normalised coordinates, clamped on decode |
 | Grayscale | Implemented | `Enhancer.grayscale` | Tested |
-| Black & white (adaptive) | Implemented | `Enhancer.binarize` | Bradley threshold via summed-area table, tested |
-| Magic colour / Auto | Implemented | `Enhancer.magicColor` | Grey-world balance + percentile stretch + saturation |
-| Shadow removal | Implemented | `Enhancer.shadowFree` | Divide by large-radius blur |
+| Black & white (adaptive) | Implemented | `Enhancer.binarize` | Bradley **ratio** threshold (86% of the local mean) via a summed-area table; the output is pure black and white. Tested |
+| Automatic document enhancement (the default) | Implemented, not device-verified | `Enhancer.autoDocument` | Illumination flattening, grey-world paper balance, ink-versus-paper stretch (skipped when there is no ink to separate), cross-median denoise, then a light unsharp. Deliberately **no** saturation lift. `EnhancerDocumentTest` covers flat paper, a shadow gradient, thin ink and a hot pixel |
+| Magic colour (explicit preset) | Implemented | `Enhancer.magicColor` | Grey-world balance + percentile stretch + saturation lift — the vivid option, no longer what the default runs |
+| Shadow removal | Implemented | `Enhancer.shadowFree` | Divide by a large-radius blur; the same flattening the auto path uses |
+| Noise reduction | Implemented | `Enhancer.denoise` | Five-point cross median of luminance with the colour scaled to it: removes a hot pixel and keeps a two-pixel stroke, which a 3x3 block does not. Tested |
 | Brightness / contrast / exposure / sharpness | Implemented | `Enhancer.applyAdjustments` | Exposure in stops, unsharp mask sharpening, clamped |
 | On-screen editor | Implemented | `feature/editor` | Crop handles, preset bar, brightness/contrast sliders, rotate, save-all; needs device validation |
 | Before/after comparison | Implemented | `EditorScreen` "Hold to compare" | Shows the untouched original while pressed |

@@ -12,7 +12,7 @@ import com.pawar47.scanly.data.storage.DocumentStorage
 import com.pawar47.scanly.di.AppContainer
 import com.pawar47.scanly.domain.imaging.DocumentDetector
 import com.pawar47.scanly.domain.model.DocumentSource
-import com.pawar47.scanly.domain.model.Quad
+import com.pawar47.scanly.domain.scanner.CaptureGate
 import com.pawar47.scanly.domain.scanner.CaptureMode
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -43,8 +43,20 @@ data class ScannerUiState(
 /**
  * Drives one scanning session.
  *
- * Pages are written to the library as they are captured, so backing out of the camera never
- * loses work; "discard" is an explicit, confirmed action instead of the default one.
+ * Pages are written to the library as they are captured, so backing out of the camera never loses
+ * work; "discard" is an explicit, confirmed action instead of the default one.
+ *
+ * Two rules keep consecutive captures independent, and both were bugs before they became rules:
+ *
+ *  1. the capture lock is taken by [beginCapture] *before* the shutter, not by [saveCapture] after
+ *     the file has been written, so two captures can never overlap;
+ *  2. a frame that arrives while the lock is held is dropped, and the preview's detection is
+ *     cleared when the lock is taken, so nothing about the page just captured — its outline, its
+ *     confidence or its stability window — reaches the next one.
+ *
+ * The crop is never taken from the preview. [ScanProcessor.processCapture] re-detects the page in
+ * the still it is handed, because the preview quad comes from a throttled, downscaled frame whose
+ * geometry does not have to match the saved JPEG.
  */
 class ScannerViewModel(
     private val documents: DocumentRepository,
@@ -59,10 +71,10 @@ class ScannerViewModel(
     private val _autoCaptureRequests = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
     val autoCaptureRequests = _autoCaptureRequests.asSharedFlow()
 
-    private var lastQuad: Quad? = null
-    private var stableSince = 0L
-    private var lastAutoCaptureAt = 0L
-    private var lastCapturedQuad: Quad? = null
+    /** Stability, cooldown and "same sheet" rules, in a class unit-tested on the JVM. */
+    private val gate = CaptureGate()
+
+    /** True from the moment a capture starts until its page is written, or it fails. */
     private var captureInFlight = false
 
     init {
@@ -72,44 +84,36 @@ class ScannerViewModel(
         }
     }
 
+    /**
+     * One analysed frame from the camera.
+     *
+     * [detection] is published only while no capture is running, so the outline on screen always
+     * belongs to the scene in front of the camera and never to the page just taken.
+     */
     fun onFrame(detection: DocumentDetector.Detection?, aspect: Float) {
+        if (captureInFlight) return
+
         _state.update { it.copy(detection = detection, frameAspect = aspect) }
 
-        val current = _state.value
-        val quad = detection?.quad
-        if (
-            !current.autoCapture || current.busy || quad == null ||
-            detection.confidence < DocumentDetector.AUTO_CAPTURE_CONFIDENCE
-        ) {
-            stableSince = 0L
-            lastQuad = null
+        if (!_state.value.autoCapture) {
+            gate.reset()
             return
         }
 
-        val now = System.currentTimeMillis()
-        val previous = lastQuad
-        if (previous != null && maxCornerDelta(previous, quad) < STABILITY_TOLERANCE) {
-            if (stableSince == 0L) stableSince = now
-            val stableFor = now - stableSince
-            val sameSceneAsLastCapture = lastCapturedQuad?.let {
-                maxCornerDelta(it, quad) < SAME_DOCUMENT_TOLERANCE
-            } ?: false
-            if (stableFor >= STABLE_WINDOW_MS &&
-                now - lastAutoCaptureAt >= AUTO_CAPTURE_COOLDOWN_MS &&
-                !sameSceneAsLastCapture
-            ) {
-                lastAutoCaptureAt = now
-                stableSince = 0L
-                _autoCaptureRequests.tryEmit(Unit)
-            }
-        } else {
-            stableSince = now
-            lastQuad = quad
+        val confident = detection?.takeIf {
+            it.confidence >= DocumentDetector.AUTO_CAPTURE_CONFIDENCE
+        }
+        val decision = gate.onFrame(confident?.quad, System.currentTimeMillis())
+        if (decision == CaptureGate.Decision.Capture) {
+            _autoCaptureRequests.tryEmit(Unit)
         }
     }
 
     fun setAutoCapture(enabled: Boolean) {
         if (_state.value.autoCapture == enabled) return
+        // Turning it back on starts from a clean slate: a window left over from before must not
+        // fire the shutter the instant the switch is pressed.
+        gate.reset()
         _state.update { it.copy(autoCapture = enabled) }
         viewModelScope.launch { settings.setAutoCapture(enabled) }
     }
@@ -119,6 +123,7 @@ class ScannerViewModel(
     /** Switches what is being scanned; the guide, the starting preset and the title follow it. */
     fun setMode(mode: CaptureMode) {
         if (_state.value.mode == mode) return
+        gate.reset()
         _state.update { it.copy(mode = mode) }
     }
 
@@ -128,19 +133,47 @@ class ScannerViewModel(
 
     fun clearError() = _state.update { it.copy(error = null) }
 
-    /** Processes a freshly captured JPEG into the open session. */
-    suspend fun saveCapture(tempFile: File): Boolean {
+    /**
+     * Takes the capture lock and marks the session busy. Returns false when a capture is already
+     * running, in which case the caller must not open the shutter.
+     *
+     * Called synchronously before any work is launched, which is what makes overlapping captures
+     * impossible rather than merely unlikely.
+     */
+    fun beginCapture(): Boolean {
         if (captureInFlight) return false
         captureInFlight = true
-        _state.update { it.copy(busy = true, error = null) }
 
-        val detection = _state.value.detection
-        // Only a confident quad is used to crop the capture; a weak guess would cut pixels off
-        // a document that the user can still see in full and crop by hand.
-        val captureQuad = detection
-            ?.takeIf { it.confidence >= DocumentDetector.CROP_CONFIDENCE }
-            ?.quad
+        // Remember the sheet being captured, then clear the overlay: the page on screen belongs to
+        // this capture, and nothing about it may be drawn over the next one.
+        val confident = _state.value.detection?.takeIf {
+            it.confidence >= DocumentDetector.AUTO_CAPTURE_CONFIDENCE
+        }
+        gate.onCaptured(confident?.quad, System.currentTimeMillis())
+        _state.update { it.copy(busy = true, error = null, detection = null) }
+        return true
+    }
+
+    /** Releases the lock when the shutter itself failed, so the scanner is never left stuck. */
+    fun abortCapture() {
+        if (!captureInFlight) return
+        captureInFlight = false
+        _state.update { it.copy(busy = false) }
+    }
+
+    /**
+     * Processes a freshly captured JPEG into the open session.
+     *
+     * [beginCapture] must have been called first: the shutter and the processing of one capture
+     * deliberately share a single lock, so this does not take one of its own.
+     */
+    suspend fun saveCapture(tempFile: File): Boolean {
+        if (!captureInFlight) {
+            tempFile.delete()
+            return false
+        }
         val mode = _state.value.mode
+
         val outcome = withContext(Dispatchers.IO) {
             runCatching {
                 val documentId = _state.value.documentId ?: createSessionDocument()
@@ -154,11 +187,11 @@ class ScannerViewModel(
                 } else {
                     mode.defaultPreset
                 }
+                // No preview geometry is passed in: the still is detected and cropped on its own.
                 val processed = processor.processCapture(
                     documentId = documentId,
                     originalFile = files.original,
                     processedFile = files.processed,
-                    quad = captureQuad,
                     preset = preset,
                     quality = current.jpegQuality,
                 )
@@ -173,23 +206,18 @@ class ScannerViewModel(
             }.getOrNull()
         }
 
-        val succeeded = if (outcome != null) {
-            // Remember the scene, not just the crop, so the same page is not captured twice.
-            lastCapturedQuad = detection?.quad ?: captureQuad
-            _state.update {
-                it.copy(
-                    pages = it.pages + outcome,
-                    busy = false,
-                    error = null,
-                    flashAt = System.currentTimeMillis(),
-                )
-            }
-            true
-        } else {
-            _state.update {
-                it.copy(busy = false, error = "That page could not be processed. Try capturing it again.")
-            }
-            false
+        val succeeded = outcome != null
+        _state.update {
+            it.copy(
+                pages = if (outcome == null) it.pages else it.pages + outcome,
+                busy = false,
+                error = if (succeeded) {
+                    null
+                } else {
+                    "That page could not be processed. Try capturing it again."
+                },
+                flashAt = if (succeeded) System.currentTimeMillis() else it.flashAt,
+            )
         }
         captureInFlight = false
         return succeeded
@@ -201,7 +229,9 @@ class ScannerViewModel(
         _state.update { current ->
             current.copy(pages = current.pages.filterNot { it.pageId == pageId })
         }
-        lastCapturedQuad = null
+        // The page is about to be scanned again, quite possibly in the same spot: forget that this
+        // position was already captured so the automatic path works there again.
+        gate.reset()
     }
 
     /** Session document id, or null when nothing has been captured yet. */
@@ -210,6 +240,8 @@ class ScannerViewModel(
     fun discard() {
         val documentId = _state.value.documentId ?: return
         viewModelScope.launch(Dispatchers.IO) { documents.deleteForever(documentId) }
+        gate.reset()
+        captureInFlight = false
         _state.value = ScannerUiState()
     }
 
@@ -223,21 +255,6 @@ class ScannerViewModel(
     }
 
     companion object {
-        private const val STABLE_WINDOW_MS = 500L
-        private const val AUTO_CAPTURE_COOLDOWN_MS = 1500L
-        private const val STABILITY_TOLERANCE = 0.035f
-        private const val SAME_DOCUMENT_TOLERANCE = 0.10f
-
-        private fun maxCornerDelta(first: Quad, second: Quad): Float {
-            val a = first.points
-            val b = second.points
-            var delta = 0f
-            for (index in 0 until 4) {
-                delta = maxOf(delta, kotlin.math.abs(a[index].x - b[index].x), kotlin.math.abs(a[index].y - b[index].y))
-            }
-            return delta
-        }
-
         fun factory(container: AppContainer): ViewModelProvider.Factory = viewModelFactory {
             initializer {
                 ScannerViewModel(

@@ -61,6 +61,28 @@ not the detector: `"a %.3f " + "b %d".format(args)` binds `format` to the second
 anything. The measurement is one literal, formatted as a whole, and the lesson is recorded because it
 was about the test rather than the code under test.
 
+## Capture pipeline
+
+The decision to capture without the shutter lives in `domain/scanner/CaptureGate`: a pure Kotlin
+class with an injected clock, so the rule can be exercised on the JVM instead of by pointing a phone
+at paper. `CaptureGateTest` covers the scenarios from the audit that are expressible as logic:
+
+| Scenario | Covered by |
+|---|---|
+| Document remains steady | captured exactly once |
+| Document removed | state resets and nothing is captured |
+| New document in the same place | captured once the previous one has been out of view |
+| Brief occlusion | the sheet already captured is not captured again |
+| No document present | never captured |
+| Low-confidence detection | rejected before the gate sees it, so it waits |
+| Rapid capture attempts | no second capture inside the 1.5 s cooldown |
+| Document keeps moving | the stability window restarts on every frame |
+
+Two things these tests cannot say: whether the detector finds the right four corners in a
+photograph, and whether the camera delivers the frames the gate reasons about. Both need a device.
+The crop is validated separately (`DocumentCropTest`) and the enhancement has its own property tests
+(`EnhancerDocumentTest`), but none of them is evidence that the scanner works in a room.
+
 ## Unit tests today
 
 | Test class | Covers |
@@ -83,6 +105,9 @@ was about the test rather than the code under test.
 | `PdfTextLayerTest` | Latin text is encodable by the built-in font; Urdu, Devanagari and CJK are not; lines keep order and drop blanks and non-Latin lines; missing text yields none |
 | `InvoiceParserTest` | Number, date, total and currency from a typical invoice; the grand total wins over a subtotal; a symbol is reported; an unlabelled date is found; missing fields stay null |
 | `PdfPageSelectionTest` | Page selection grammar (`1-3,5`, `4`, `2-`, `-2`, `all`, `*`) into 0-based indices in output order; duplicates kept; out-of-range, backwards-range and malformed refusals; rotation snapped to a quarter turn and normalised |
+| `CaptureGateTest` | The automatic capture rule: a steady page captured exactly once, a page that never settles never captured, an empty frame never captured, a held sheet not re-taken, a new sheet in the same place taken after the old one leaves, a brief occlusion not re-arming, the cooldown, and a reset |
+| `DocumentCropTest` | Crop validation and the safety margin: a normal outline accepted, a speck, an out-of-frame quad and a folded quad rejected, expansion grows away from the centre, clamps at the frame and never inverts, a full-frame crop stays full frame |
+| `EnhancerDocumentTest` | The automatic document treatment: flat paper stays flat and does not blow out, a shadow gradient is flattened, thin ink stays clearly darker than its paper, a hot pixel is removed without erasing a two-pixel stroke, a hard edge survives denoising, and black & white keeps pure black text on pure white paper |
 
 All of these run on the JVM with no Android dependencies, which is why the imaging pipeline is
 written against `IntArray`/`ByteArray` rather than `Bitmap`.

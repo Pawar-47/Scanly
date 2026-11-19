@@ -1,5 +1,62 @@
 # Changelog
 
+## Unreleased — scanner pipeline: independent still detection, one lock, no stale state
+
+Engineering milestone. Not a store release. **Nothing here has been verified on a device**: it is
+implemented and covered by JVM tests, which is a different claim.
+
+### Fixed
+
+- **The crop no longer comes from the preview.** `ScannerViewModel` used to pass the live preview
+  quad to `ScanProcessor.processCapture`, and the processor only ran detection on the still when no
+  preview quad existed — so the ordinary capture path cropped with preview coordinates. Those come
+  from a throttled, downscaled analysis frame whose geometry is not guaranteed to match the saved
+  JPEG: a different rotation, a different aspect and a frame that is a fifth of a second old are all
+  reachable. Every capture is now detected independently from its own file
+  (`ScanProcessor.detectPageIn`, 704 px), validated (`DocumentCrop.isUsable`) and grown by a 0.6%
+  margin (`DocumentCrop.expand`) so the page's edge is not clipped. A shape that cannot be a page
+  becomes "no crop, adjust it in the editor", never a page sliced to the wrong outline.
+- **The capture lock is taken before the shutter.** It used to be taken inside `saveCapture`, which
+  only runs once the JPEG exists, so a second shutter press or a second automatic request could
+  start an overlapping capture. `beginCapture()` is synchronous, is the first thing the screen
+  calls, and `saveCapture` shares that one lock.
+- **A frame can no longer leak across a capture.** While the lock is held, `onFrame` ignores
+  analysis results, the overlay's detection is cleared when the lock is taken, and `CameraSession`
+  pauses analysis (`setAnalysisEnabled`) so nothing analysed before the shutter is delivered after
+  it. Detection resumes on the next frame with the throttle cleared, which is what stops the
+  previous page's outline appearing over the new scene.
+- **Multi-page scanning no longer stops after the first page.** The "same document" memory was kept
+  forever, so the next sheet laid down in the same position was suppressed. It now expires after
+  900 ms of frames without a page; a brief occlusion does not re-arm it, so the sheet just captured
+  cannot be taken twice.
+- **A decoder hiccup no longer holds the shutter back.** A failed analysis frame used to report "no
+  detection", which restarted the stability window. It is now dropped silently.
+
+### Added
+
+- `domain/scanner/CaptureGate.kt` — the stability, cooldown and duplicate rules, extracted from the
+  ViewModel so they can be tested: `CaptureGateTest` covers a steady page, a page that never settles,
+  an empty frame, a held sheet, a new sheet in the same place, a brief occlusion, the cooldown, and
+  a reset. Consecutive **still samples** (three) are now required, not elapsed time alone.
+- `domain/imaging/DocumentCrop.kt` — crop validation and the safety margin, with `DocumentCropTest`.
+- `Enhancer.autoDocument` — the default document treatment, replacing `magicColor(0.55)` for
+  `FilterPreset.Auto`: flatten the lighting, neutralise the paper colour, stretch ink against paper
+  (only when there is real separation), median-denoise, then sharpen. No saturation lift — that
+  belongs to the explicit Magic colour preset. `Enhancer.denoise` is a five-point cross median, which
+  removes a hot pixel but keeps a two-pixel stroke, which a 3x3 block does not.
+- `EnhancerDocumentTest` — flat paper does not speckle or blow out, a shadow gradient is flattened,
+  thin ink stays clearly darker than its paper, a hot pixel is removed, a hard edge survives, and
+  black & white keeps pure black text on pure white paper.
+- `Enhancer.binarize` now compares each pixel with 86% of its local mean (Bradley's ratio) instead of
+  the local mean minus eight, which printed faint grey text as white.
+
+### Not claimed
+
+- **No device verification.** Camera behaviour, real-photo detection accuracy, the automatic capture
+  feel and the enhancement result on real paper are all unverified. CI runs the JVM suite and an
+  emulator with no usable camera; the manual checklist in `docs/TESTING.md` is still the gate.
+- No accuracy or latency figure is claimed for detection or enhancement.
+
 ## Unreleased — PDF page tools: merge, reorder, extract, rotate
 
 Engineering milestone. Not a store release.

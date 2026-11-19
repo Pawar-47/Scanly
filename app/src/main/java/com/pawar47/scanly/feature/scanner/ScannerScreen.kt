@@ -81,6 +81,7 @@ import com.pawar47.scanly.core.ui.FileImage
 import com.pawar47.scanly.di.AppContainer
 import com.pawar47.scanly.domain.imaging.DocumentDetector
 import com.pawar47.scanly.domain.model.PointF2
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.launch
 import java.io.File
@@ -144,7 +145,12 @@ fun ScannerScreen(
     var linearZoom by remember { mutableFloatStateOf(0f) }
 
     val capturePage: () -> Unit = {
-        if (!state.busy && hasPermission) {
+        // The lock is taken here — synchronously, before anything is launched — so a second shutter
+        // press or a second automatic request cannot start a capture while one is in flight. It
+        // used to be taken inside saveCapture, which only runs after the JPEG exists.
+        if (hasPermission && viewModel.beginCapture()) {
+            // Nothing analysed before the shutter may reach the detector after it.
+            session.setAnalysisEnabled(false)
             scope.launch {
                 val target = File(context.cacheDir, "scanly_capture_${System.currentTimeMillis()}.jpg")
                 val flashMode = if (state.flashOn) {
@@ -152,12 +158,27 @@ fun ScannerScreen(
                 } else {
                     ImageCapture.FLASH_MODE_OFF
                 }
-                val saved = session.capture(target, flashMode)
-                if (saved) {
-                    viewModel.saveCapture(target)
-                } else {
+                try {
+                    if (session.capture(target, flashMode)) {
+                        // saveCapture processes and saves the still, then releases the lock.
+                        viewModel.saveCapture(target)
+                    } else {
+                        target.delete()
+                        viewModel.abortCapture()
+                        viewModel.onCameraError(context.getString(R.string.scanner_capture_failed))
+                    }
+                } catch (cancellation: CancellationException) {
                     target.delete()
+                    viewModel.abortCapture()
+                    throw cancellation
+                } catch (error: Exception) {
+                    target.delete()
+                    viewModel.abortCapture()
                     viewModel.onCameraError(context.getString(R.string.scanner_capture_failed))
+                } finally {
+                    // Detection resumes on the next frame, with the throttle cleared, so the
+                    // preview and the outline come back from the scene in front of the camera.
+                    session.setAnalysisEnabled(true)
                 }
             }
         }

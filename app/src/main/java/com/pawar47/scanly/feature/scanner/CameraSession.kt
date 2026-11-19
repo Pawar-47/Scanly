@@ -45,6 +45,9 @@ class CameraSession(
     private var lastAnalysisAt = 0L
     private var bound = false
 
+    /** Cleared while a capture is in flight; see [setAnalysisEnabled]. */
+    @Volatile private var analysisEnabled = true
+
     fun attach(view: PreviewView) {
         previewView = view
         bind()
@@ -60,6 +63,19 @@ class CameraSession(
         detach()
         analysisExecutor.shutdown()
         captureExecutor.shutdown()
+    }
+
+    /**
+     * Stops feeding the detector, or resumes it on the very next frame.
+     *
+     * Capture pauses analysis so that no frame taken before the shutter can be delivered after it:
+     * a detection published late is what made the previous page's outline appear over the new one
+     * and let a stale confidence decide the next capture. Resuming clears the frame throttle, so
+     * detection restarts immediately instead of up to a fifth of a second later.
+     */
+    fun setAnalysisEnabled(enabled: Boolean) {
+        analysisEnabled = enabled
+        if (enabled) lastAnalysisAt = 0L
     }
 
     private fun bind() {
@@ -136,10 +152,14 @@ class CameraSession(
 
     private fun analyze(proxy: ImageProxy) {
         try {
+            // Paused for the duration of a capture: nothing analysed before the shutter may be
+            // published after it.
+            if (!analysisEnabled) return
+
             val now = System.currentTimeMillis()
             // Analyse roughly four frames per second: enough for a live overlay, cheap enough
             // to leave the preview smooth.
-            if (now - lastAnalysisAt < 220) return
+            if (now - lastAnalysisAt < ANALYSIS_INTERVAL_MS) return
             lastAnalysisAt = now
 
             // `planes` instead of `image`: the same Y plane without the experimental accessor.
@@ -172,10 +192,14 @@ class CameraSession(
             )
             val detection = DocumentDetector.detect(upright)
             val aspect = upright.width.toFloat() / upright.height.toFloat()
+            // The flag can flip while this frame is being analysed: drop the result rather than
+            // publish a detection that belongs to the capture just taken.
+            if (!analysisEnabled) return
             onDetection(detection, aspect)
         } catch (error: Exception) {
-            // A dropped frame must never take the scanner down.
-            onDetection(null, 1f)
+            // A frame that fails to read is dropped. Reporting `null` from here would restart the
+            // capture gate's stability window on a decoder hiccup and hold the shutter back; a
+            // page that has genuinely left produces continuous null detections instead.
         } finally {
             proxy.close()
         }
@@ -201,5 +225,10 @@ class CameraSession(
                 },
             )
         }
+    }
+
+    private companion object {
+        /** Minimum gap between analysed frames: roughly four per second. */
+        const val ANALYSIS_INTERVAL_MS = 220L
     }
 }
