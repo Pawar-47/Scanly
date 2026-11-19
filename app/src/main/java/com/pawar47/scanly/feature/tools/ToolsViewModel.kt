@@ -10,6 +10,7 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import com.pawar47.scanly.core.imaging.BitmapIo
 import com.pawar47.scanly.core.share.ShareManager
 import com.pawar47.scanly.data.pdf.PdfExporter
+import com.pawar47.scanly.data.pdf.PdfPageTools
 import com.pawar47.scanly.data.prefs.SettingsRepository
 import com.pawar47.scanly.data.repo.DocumentRepository
 import com.pawar47.scanly.data.repo.ImportManager
@@ -17,6 +18,7 @@ import com.pawar47.scanly.data.tools.BarcodeReader
 import com.pawar47.scanly.data.tools.DuplicateScanner
 import com.pawar47.scanly.di.AppContainer
 import com.pawar47.scanly.domain.model.Document
+import com.pawar47.scanly.domain.pdf.PdfPageSelection
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -40,6 +42,10 @@ enum class ToolsNotice {
     NoDuplicates,
     DuplicatesTrashed,
     Copied,
+    PdfPagesShared,
+    PdfPagesFailed,
+    PdfPagesUnreadable,
+    PdfPagesBadSelection,
 }
 
 data class ToolsUiState(
@@ -48,14 +54,19 @@ data class ToolsUiState(
     val codes: List<BarcodeReader.Detected> = emptyList(),
     val groups: List<List<Document>> = emptyList(),
     val scanned: Int = 0,
+    /** PDFs picked for the page tools, held until the sheet is dismissed. */
+    val pdfSources: List<PdfPageTools.Source> = emptyList(),
+    val pdfSpec: String = "all",
+    val pdfRotation: Int = 0,
 )
 
 /**
  * The Tools tab.
  *
  * Every tool here does real work on this device: importing files, turning a batch of photos into
- * one PDF, reading codes from a still image, and finding documents whose first page bytes match.
- * Nothing runs unfinished, and nothing here needs the network.
+ * one PDF, merging or reordering the pages of a PDF, reading codes from a still image, and finding
+ * documents whose first page bytes match. Nothing runs unfinished, and nothing here needs the
+ * network.
  */
 class ToolsViewModel(
     private val context: Context,
@@ -66,6 +77,7 @@ class ToolsViewModel(
     private val share: ShareManager,
     private val barcodes: BarcodeReader,
     private val duplicates: DuplicateScanner,
+    private val pdfTools: PdfPageTools,
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
 ) : ViewModel() {
 
@@ -188,6 +200,91 @@ class ToolsViewModel(
         }
     }
 
+    /**
+     * Reads the picked PDFs and opens the page sheet. Nothing is written until the user asks, and
+     * the cache copies are deleted when the sheet closes.
+     */
+    fun openPdfPages(uris: List<Uri>) {
+        if (uris.isEmpty() || _state.value.busy) return
+        viewModelScope.launch {
+            _state.update { it.copy(busy = true, notice = null) }
+            val sources = pdfTools.inspect(uris)
+            _state.update {
+                it.copy(
+                    busy = false,
+                    pdfSources = sources,
+                    pdfSpec = "all",
+                    pdfRotation = 0,
+                    notice = if (sources.isEmpty()) ToolsNotice.PdfPagesUnreadable else null,
+                )
+            }
+        }
+    }
+
+    fun setPdfSpec(spec: String) = _state.update { it.copy(pdfSpec = spec) }
+
+    fun cyclePdfRotation() = _state.update { it.copy(pdfRotation = (it.pdfRotation + 90) % 360) }
+
+    fun clearPdfSources() {
+        val sources = _state.value.pdfSources
+        _state.update { it.copy(pdfSources = emptyList(), pdfSpec = "all", pdfRotation = 0) }
+        if (sources.isEmpty()) return
+        viewModelScope.launch { withContext(ioDispatcher) { pdfTools.discard(sources) } }
+    }
+
+    /**
+     * Writes the result and opens the share sheet. One PDF keeps the pages named in the spec, in the
+     * order written; several are concatenated in the order they were picked.
+     */
+    fun writePdfPages() {
+        val current = _state.value
+        val sources = current.pdfSources
+        if (sources.isEmpty() || current.busy) return
+        viewModelScope.launch {
+            _state.update { it.copy(busy = true, notice = null) }
+
+            val outcome = if (sources.size == 1) {
+                val source = sources.first()
+                when (val selection = PdfPageSelection.parse(current.pdfSpec, source.pageCount)) {
+                    is PdfPageSelection.Result.Invalid -> {
+                        _state.update {
+                            it.copy(busy = false, notice = ToolsNotice.PdfPagesBadSelection)
+                        }
+                        return@launch
+                    }
+                    is PdfPageSelection.Result.Pages -> pdfTools.writeSelection(
+                        source = source,
+                        selection = selection.indices,
+                        rotationDegrees = current.pdfRotation,
+                        target = pdfTools.exportTarget("${source.name} pages"),
+                    )
+                }
+            } else {
+                pdfTools.merge(
+                    sources = sources,
+                    rotationDegrees = current.pdfRotation,
+                    target = pdfTools.exportTarget("Merged ${sources.size} PDFs"),
+                )
+            }
+
+            if (outcome !is PdfPageTools.Outcome.Written) {
+                _state.update { it.copy(busy = false, notice = ToolsNotice.PdfPagesFailed) }
+                return@launch
+            }
+            _state.update {
+                it.copy(
+                    busy = false,
+                    notice = ToolsNotice.PdfPagesShared,
+                    pdfSources = emptyList(),
+                    pdfSpec = "all",
+                    pdfRotation = 0,
+                )
+            }
+            share.shareFile(outcome.file, "application/pdf", outcome.file.nameWithoutExtension)
+            withContext(ioDispatcher) { pdfTools.discard(sources) }
+        }
+    }
+
     fun notifyCopied() = _state.update { it.copy(notice = ToolsNotice.Copied) }
 
     fun clearNotice() = _state.update { it.copy(notice = null) }
@@ -208,6 +305,7 @@ class ToolsViewModel(
                     share = container.share,
                     barcodes = container.barcodeReader,
                     duplicates = container.duplicateScanner,
+                    pdfTools = container.pdfPageTools,
                 )
             }
         }

@@ -406,8 +406,9 @@ are for.
 - The Samsung-style redesign is only the palette so far; typography, components and motion are
   unchanged.
 
-**Next implementation task:** device run of the detector against real backgrounds, then PDF page
-operations (merge, split, reorder, rotate, extract) on imported PDFs.
+**Next implementation task:** device run of the detector against real backgrounds. PDF page
+operations (merge, reorder, rotate, extract) are built and need the same device run; splitting into
+one file per page, inserting pages mid-list and page-content editing are not built.
 
 ## Work items
 
@@ -436,7 +437,7 @@ operations (merge, split, reorder, rotate, extract) on imported PDFs.
 | 21 | On-screen editor (crop, filters, compare, undo/redo) | P0 | Implemented | `feature/editor` | Drag corner handles, live filter preview, undo/redo, extreme points guarded to the frame, back asks before losing changes | Unit + instrumented |
 | 22 | PDF creation (images → PDF) | P0 | Implemented | `domain/pdf`, `data/pdf` | Page size, margins, compression levels, measured size | Unit |
 | 23 | PDF viewer | P0 | In progress | `feature/viewer`, `data/pdf/PdfRasterizer.kt` | Imported PDFs are rasterised and read in the page viewer, and their embedded text is read with PdfBox so they are searchable; a PDF-file viewer for files outside the library is not built | Instrumented |
-| 24 | PDF editing (reorder/rotate/delete/extract/insert/merge/split) | P0 | **Planned** | `domain/pdf` | Each page operation unit-tested on sample PDFs | Unit |
+| 24 | PDF editing (reorder/rotate/extract/merge) | P0 | Implemented | `data/pdf/PdfPageTools.kt`, `domain/pdf/PdfPageSelection.kt` | Selection grammar and rotation snapping unit-tested (`PdfPageSelectionTest`); merge, reorder, extract and rotate share one `importPage` copy routine. Deleting a page and splitting into one file per page are that same routine with a different selection and have no button yet; page-content editing is not built | Unit + manual on device pending |
 | 25 | PDF compression with quality levels | P1 | **Planned** | `domain/pdf` | Reports before/after size, never below readable quality | Unit |
 | 26 | Annotations, signatures | P1 | **In progress** | `feature/signature`, `domain/imaging/SignatureStamp.kt`, `InkBounds.kt` | Signature pad covers the whole card and accepts finger and stylus from touch-down, with undo/redo; ink is cropped to its bounds before saving; placements can be moved, resized and rotated and are re-stamped from the original. Annotations, text and form fields on PDF files are not built | Unit (stamp, rotation, bounds) + instrumented pending |
 | 27 | Real redaction | P1 | **In progress** | `domain/imaging/AnnotationStamp.kt`, `feature/editor` | Page redaction burns pixels to black; the region can be moved and resized after drawing; exports carry no text layer or recognised text for a redacted page. PDF-file redaction is not built because PdfBox 2.0 has no such API | Unit + manual on device pending |

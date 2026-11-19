@@ -92,8 +92,11 @@ the PdfBox-Android `JPEGFactory`, with `LosslessFactory` as the fallback. Page g
 they are unit-tested without a device. The choice of what each engine does came from research
 through the project's MCP servers. Compression is honest: pages are downsampled to the level's render
 dimension before they are embedded, and writes go to a scratch file that is moved into place only
-when every page succeeded. PDFBox remains on the classpath for the text layer and
-redaction work, which has not been built.
+when every page succeeded. `data/pdf/PdfPageTools` does the page-level work on PDFs that already
+exist — merge, reorder, extract and rotate — through a single `PDDocument.importPage` copy routine,
+so there is no second engine to keep in step; `domain/pdf/PdfPageSelection` owns the selection
+grammar, which means what a user types is tested on the JVM instead of inside a PDF write. PDF-file
+redaction is still not built, and the app does not offer it.
 
 **Storage layout.** `filesDir/documents/<documentId>/` holds
 `page_<token>_original.jpg`, `page_<token>_processed.jpg` and `thumb.jpg`. A document is one

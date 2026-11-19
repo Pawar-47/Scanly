@@ -34,6 +34,7 @@ import com.pawar47.scanly.core.designsystem.components.Glyph
 import com.pawar47.scanly.core.designsystem.components.SCard
 import com.pawar47.scanly.core.designsystem.components.SGhostButton
 import com.pawar47.scanly.core.designsystem.components.SHairline
+import com.pawar47.scanly.core.designsystem.components.SInputDialog
 import com.pawar47.scanly.core.designsystem.components.SListItem
 import com.pawar47.scanly.core.designsystem.components.SLoadingRing
 import com.pawar47.scanly.core.designsystem.components.SPrimaryButton
@@ -62,6 +63,7 @@ fun ToolsScreen(
     val context = LocalContext.current
 
     var showLiveScanner by remember { mutableStateOf(false) }
+    var showPdfSpec by remember { mutableStateOf(false) }
 
     if (showLiveScanner) {
         BarcodeLiveScreen(
@@ -82,6 +84,10 @@ fun ToolsScreen(
     val batchPdfLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenMultipleDocuments(),
     ) { uris -> viewModel.imagesToPdf(uris) }
+
+    val pdfPagesLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenMultipleDocuments(),
+    ) { uris -> viewModel.openPdfPages(uris) }
 
     Column(
         modifier = Modifier
@@ -151,6 +157,14 @@ fun ToolsScreen(
             )
             SHairline(modifier = Modifier.padding(horizontal = spacing.lg))
             SListItem(
+                title = stringResource(R.string.tools_pdf_pages),
+                subtitle = stringResource(R.string.tools_pdf_pages_body),
+                glyph = Glyph.Layers,
+                enabled = !state.busy,
+                onClick = { pdfPagesLauncher.launch(arrayOf("application/pdf")) },
+            )
+            SHairline(modifier = Modifier.padding(horizontal = spacing.lg))
+            SListItem(
                 title = stringResource(R.string.tools_duplicates),
                 subtitle = stringResource(R.string.tools_duplicates_body),
                 glyph = Glyph.Duplicate,
@@ -166,7 +180,10 @@ fun ToolsScreen(
                 text = noticeText(notice, state.scanned),
                 style = ScanlyTheme.typography.caption,
                 color = if (notice == ToolsNotice.ImportFailed || notice == ToolsNotice.PdfFailed ||
-                    notice == ToolsNotice.NoCodes || notice == ToolsNotice.BarcodeUnreadable
+                    notice == ToolsNotice.NoCodes || notice == ToolsNotice.BarcodeUnreadable ||
+                    notice == ToolsNotice.PdfPagesFailed ||
+                    notice == ToolsNotice.PdfPagesUnreadable ||
+                    notice == ToolsNotice.PdfPagesBadSelection
                 ) {
                     colors.danger
                 } else {
@@ -282,6 +299,84 @@ fun ToolsScreen(
             Spacer(Modifier.height(spacing.lg))
         }
     }
+
+    val pdfSources = state.pdfSources
+    if (pdfSources.isNotEmpty()) {
+        SSheet(onDismiss = viewModel::clearPdfSources) {
+            SText(
+                text = stringResource(R.string.tools_pdf_pages),
+                style = ScanlyTheme.typography.section,
+                modifier = Modifier.padding(horizontal = spacing.xl),
+            )
+            Spacer(Modifier.height(spacing.sm))
+            SText(
+                text = if (pdfSources.size == 1) {
+                    stringResource(
+                        R.string.tools_pdf_single_source,
+                        pdfSources.first().name,
+                        pdfSources.first().pageCount,
+                    )
+                } else {
+                    stringResource(
+                        R.string.tools_pdf_multi_source,
+                        pdfSources.size,
+                        pdfSources.sumOf { it.pageCount },
+                    )
+                },
+                style = ScanlyTheme.typography.caption,
+                color = colors.inkSecondary,
+                modifier = Modifier.padding(horizontal = spacing.xl),
+            )
+
+            if (pdfSources.size == 1) {
+                Spacer(Modifier.height(spacing.md))
+                SGhostButton(
+                    text = stringResource(R.string.tools_pdf_pages_spec_label, state.pdfSpec),
+                    onClick = { showPdfSpec = true },
+                    modifier = Modifier.padding(horizontal = spacing.xl),
+                    enabled = !state.busy,
+                    tint = colors.accent,
+                )
+            }
+
+            Spacer(Modifier.height(spacing.sm))
+            SGhostButton(
+                text = stringResource(R.string.tools_pdf_rotation_label, state.pdfRotation),
+                onClick = viewModel::cyclePdfRotation,
+                modifier = Modifier.padding(horizontal = spacing.xl),
+                enabled = !state.busy,
+                tint = colors.inkSecondary,
+            )
+
+            Spacer(Modifier.height(spacing.md))
+            SPrimaryButton(
+                text = if (pdfSources.size == 1) {
+                    stringResource(R.string.tools_pdf_write)
+                } else {
+                    stringResource(R.string.tools_pdf_merge)
+                },
+                onClick = viewModel::writePdfPages,
+                modifier = Modifier.padding(horizontal = spacing.xl),
+                enabled = !state.busy,
+                loading = state.busy,
+            )
+            Spacer(Modifier.height(spacing.lg))
+        }
+    }
+
+    if (showPdfSpec) {
+        SInputDialog(
+            title = stringResource(R.string.tools_pdf_pages_spec),
+            confirmLabel = stringResource(R.string.action_done),
+            initialValue = state.pdfSpec,
+            placeholder = stringResource(R.string.tools_pdf_pages_hint),
+            onConfirm = { value ->
+                viewModel.setPdfSpec(value)
+                showPdfSpec = false
+            },
+            onDismiss = { showPdfSpec = false },
+        )
+    }
 }
 
 @Composable
@@ -306,5 +401,9 @@ private fun noticeText(notice: ToolsNotice, scanned: Int): String = when (notice
     ToolsNotice.CodesFound -> stringResource(R.string.tools_codes_title)
     ToolsNotice.NoCodes -> stringResource(R.string.tools_no_codes)
     ToolsNotice.BarcodeUnreadable -> stringResource(R.string.tools_barcode_unreadable)
+    ToolsNotice.PdfPagesShared -> stringResource(R.string.tools_pdf_shared)
+    ToolsNotice.PdfPagesFailed -> stringResource(R.string.tools_pdf_failed)
+    ToolsNotice.PdfPagesUnreadable -> stringResource(R.string.tools_pdf_unreadable)
+    ToolsNotice.PdfPagesBadSelection -> stringResource(R.string.tools_pdf_bad_selection)
     ToolsNotice.Copied -> stringResource(R.string.viewer_copied)
 }

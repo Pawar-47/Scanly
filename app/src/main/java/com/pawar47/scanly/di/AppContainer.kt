@@ -11,6 +11,7 @@ import com.pawar47.scanly.data.ocr.TesseractOcrEngine
 import com.pawar47.scanly.data.ocr.TextOcrEngine
 import com.pawar47.scanly.data.pdf.PdfBoxExporter
 import com.pawar47.scanly.data.pdf.PdfExporter
+import com.pawar47.scanly.data.pdf.PdfPageTools
 import com.pawar47.scanly.data.pdf.PdfRasterizer
 import com.pawar47.scanly.data.prefs.SettingsRepository
 import com.pawar47.scanly.data.repo.DocumentRepository
@@ -74,6 +75,9 @@ class AppContainer(context: Context) {
     val pdfBoxExporter: PdfBoxExporter by lazy { PdfBoxExporter(appContext, storage) }
 
     val pdfRasterizer: PdfRasterizer by lazy { PdfRasterizer(appContext, storage) }
+
+    /** Page-level PDF operations on files the user already has: merge, extract, reorder, rotate. */
+    val pdfPageTools: PdfPageTools by lazy { PdfPageTools(appContext, storage) }
 
     /**
      * ML Kit handles the four scripts it ships models for; Tesseract handles Arabic and Urdu,
