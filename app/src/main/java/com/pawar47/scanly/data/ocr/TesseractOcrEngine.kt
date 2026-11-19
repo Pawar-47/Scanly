@@ -49,15 +49,18 @@ class TesseractOcrEngine(
         withContext(ioDispatcher) {
             val code = tessLanguage(language) ?: return@withContext null
             mutex.withLock {
-                val engine = prepare(code) ?: return@withContext null
-                try {
-                    engine.setImage(bitmap)
-                    val text = engine.utf8Text
+                val engine = prepare(code)
+                if (engine == null) {
+                    null
+                } else {
+                    // Called as a method, not as a property: this binding of TessBaseAPI exposes
+                    // getUTF8Text() only as a function.
+                    val text = runCatching {
+                        engine.setImage(bitmap)
+                        engine.getUTF8Text()
+                    }.getOrNull()
                     engine.clear()
                     text?.takeIf { it.isNotBlank() }
-                } catch (error: RuntimeException) {
-                    // A native failure must not take down the OCR run for the other pages.
-                    null
                 }
             }
         }
