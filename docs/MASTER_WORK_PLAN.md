@@ -438,6 +438,37 @@ backgrounds, distances, lighting, shadows, curved pages, low contrast, handwriti
 consecutive captures — with every failure fixed in the detector or the pipeline rather than by
 loosening a threshold.
 
+## Checkpoint 12 — detection measured across the audit's scenarios
+
+The audit's section 6 asks for regression coverage of angle, lighting, shadow, paper size and
+orientation, and its section 2 asks for detection that survives them. The detector's own tests covered
+nine single cases, and the benchmark measured **one rectangle twelve times** — so a page held at an
+angle, printed faintly or lying half in shadow was not measured at all. A benchmark that repeats one
+shape cannot fail for the reason the audit cares about.
+
+| Change | Detail | Status |
+|---|---|---|
+| Benchmark measures scenario families | `DocumentDetectionBenchmarkTest` runs seven families of four frames each: the baseline page on a dark desk, the tilted page from `DocumentDetectorTest`, a page rotated eight degrees, a low-contrast page (55 levels apart instead of 190), a page with a shadow gradient across it, a narrow receipt and a landscape card | Implemented, JVM-tested |
+| Per-family reporting | Every frame prints hit or miss with its corner error, and each family prints `hits/total`, so a failure names a scenario instead of "the benchmark" | Implemented |
+| False captures | The eight audit negatives are unchanged — single edge, band, flat wall, gradient, dark furniture, scratches, noise (measured only) and a page running off the frame, which must be refused rather than cropped | Implemented |
+| Gate | Recall ≥ 0.90 over the 28 positives, and zero false captures among the seven structured negatives | Implemented |
+
+**Known limits**
+
+- Still **synthetic**. Families that cannot be drawn honestly as a flat greyscale frame — curved or
+  folded paper, specular highlights, motion blur, real sensor response — are **not** claimed here and
+  remain on the manual checklist in `TESTING.md`.
+- No device run, so no real-photo recall, capture-reliability or latency figure is claimed. The
+  brief's 90% target on photographs is still unmeasured, and this checkpoint does not narrow that.
+
+**Next implementation task:** unchanged from checkpoint 11 — the device run through the manual
+checklist — since every remaining scanner question is a real-camera question. The P3 product work
+(camera transitions, the rest of the One UI components, a native review of the Arabic and Urdu
+strings) can proceed in parallel because it does not need a camera.
+
+**Files changed:** `app/src/test/java/com/pawar47/scanly/domain/imaging/DocumentDetectionBenchmarkTest.kt`,
+`docs/TESTING.md`, `docs/FEATURE_MATRIX.md`.
+
 ## Work items
 
 | # | Feature | Priority | Status | Location | Acceptance criteria | Tests |

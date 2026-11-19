@@ -27,7 +27,7 @@ from CamScanner, iScanner or Adobe Scan are used.
 | Retake / remove a page | all | Implemented | `ScannerViewModel.retake` | Deletes the page and its files |
 | Device rotation / lifecycle | all | Implemented | manifest `configChanges`, `DisposableEffect` | Camera released on dispose |
 | Permission-denied state | all | Implemented | `CameraPermissionPanel` | Explains, offers retry and app settings |
-| Detection benchmark (precision/recall) | — | Synthetic only | `DocumentDetectionBenchmarkTest` | Recall, precision and false-positive rate on generated frames, whose ground truth is exact; printed in the unit-test log. Real captures are still unmeasured, so the brief's 90% target is **not** claimed |
+| Detection benchmark (precision/recall) | — | Synthetic only | `DocumentDetectionBenchmarkTest` | Seven scenario families — baseline, tilted, rotated 8°, low contrast, shadow across the page, receipt, landscape card — four frames each, plus the audit's eight false-capture shapes. Prints a per-family hit count and recall, precision and false-positive rate; a page running off the frame must be refused. Real captures are still unmeasured, so the brief's 90% target is **not** claimed |
 
 ## Image processing
 

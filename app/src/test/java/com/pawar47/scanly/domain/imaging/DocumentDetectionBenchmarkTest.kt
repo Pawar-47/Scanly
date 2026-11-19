@@ -59,7 +59,10 @@ class DocumentDetectionBenchmarkTest {
             repeat(SAMPLES_PER_FAMILY) { sample ->
                 val positive = family.render(random)
                 positives++
-                val detection = DocumentDetector.detect(positive.frame)
+                // The detector reports the gate that refused a candidate, so a miss names its
+                // cause instead of printing "no page" and leaving the reason to guesswork.
+                val trace = mutableListOf<String>()
+                val detection = DocumentDetector.detect(positive.frame) { trace += it }
                 val error = detection?.let { found ->
                     cornerError(found.quad.points.map { it.x to it.y }, positive.truth)
                 }
@@ -72,7 +75,7 @@ class DocumentDetectionBenchmarkTest {
                     family.name,
                     sample,
                     when {
-                        detection == null -> "no page"
+                        detection == null -> "no page (${trace.distinct().joinToString("; ")})"
                         hit -> "hit, corner error %.3f".format(error!!)
                         else -> "MISS, corner error %.3f".format(error!!)
                     },

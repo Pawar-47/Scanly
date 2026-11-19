@@ -67,10 +67,22 @@ object DocumentDetector {
         gray: GrayImage,
         minAreaFraction: Float = 0.10f,
         maxAreaFraction: Float = 0.82f,
+        /**
+         * Optional diagnostic sink. Every candidate that is refused is reported with the gate that
+         * refused it, and the reason a run produced nothing at all is reported when it does.
+         *
+         * A geometric detector answering "no page" is worth nothing to whoever has to decide
+         * whether the frame was wrong or the gate was: this is how `DocumentDetectionBenchmarkTest`
+         * names the gate instead of printing "no page" and leaving the cause to guesswork.
+         */
+        trace: ((String) -> Unit)? = null,
     ): Detection? {
         val width = gray.width
         val height = gray.height
-        if (width < 24 || height < 24) return null
+        if (width < 24 || height < 24) {
+            trace?.invoke("frame too small: ${width}x$height")
+            return null
+        }
 
         val blurred = ImageOps.boxBlur(gray, 1)
         val edges = ImageOps.sobelMagnitude(blurred)
@@ -176,6 +188,7 @@ object DocumentDetector {
                 supportThreshold = supportThreshold,
                 minArea = minAreaFraction,
                 maxArea = maxAreaFraction,
+                trace = trace,
             )
             if (score > bestScore) {
                 bestScore = score
@@ -183,7 +196,16 @@ object DocumentDetector {
             }
         }
 
-        return best?.takeIf { bestScore >= DISPLAY_CONFIDENCE }
+        val chosen = best
+        if (chosen == null) {
+            trace?.invoke("no component formed a candidate")
+        } else if (bestScore < DISPLAY_CONFIDENCE) {
+            trace?.invoke(
+                "best candidate scored %.3f, below the %.2f display gate"
+                    .format(bestScore, DISPLAY_CONFIDENCE),
+            )
+        }
+        return chosen?.takeIf { bestScore >= DISPLAY_CONFIDENCE }
     }
 
     /** Shoelace area of the quad, as a fraction of the frame. */
@@ -208,33 +230,59 @@ object DocumentDetector {
         supportThreshold: Float,
         minArea: Float,
         maxArea: Float,
+        trace: ((String) -> Unit)? = null,
     ): Float {
         val area = areaFraction(quad)
-        if (area < minArea || area > maxArea) return 0f
-        if (!insideFrame(quad)) return 0f
-        if (!isPlausible(quad)) return 0f
-
+        if (area < minArea || area > maxArea) {
+            return reject(trace, "area %.3f outside %.2f..%.2f".format(area, minArea, maxArea))
+        }
+        if (!insideFrame(quad)) {
+            return reject(trace, "outline too close to the frame edge or too large")
+        }
+        if (!isPlausible(quad)) return reject(trace, "not a plausible quad")
         val corners = pixelCorners(quad, width, height)
-        if (!isConvex(corners)) return 0f
+        if (!isConvex(corners)) return reject(trace, "not convex")
 
         val angles = cornerAngles(corners)
         for (angle in angles) {
-            if (angle < MIN_ANGLE || angle > MAX_ANGLE) return 0f
+            if (angle < MIN_ANGLE || angle > MAX_ANGLE) {
+                return reject(trace, "corner angle %.0f° outside %d°..%d°".format(
+                    angle,
+                    MIN_ANGLE.toInt(),
+                    MAX_ANGLE.toInt(),
+                ))
+            }
         }
 
         val sides = sideLengths(corners)
-        if (oppositeRatio(sides) < MIN_OPPOSITE_RATIO) return 0f
+        val opposite = oppositeRatio(sides)
+        if (opposite < MIN_OPPOSITE_RATIO) {
+            return reject(trace, "opposite sides differ: ratio %.2f".format(opposite))
+        }
 
         val aspect = pixelAspect(sides)
-        if (aspect < MIN_PIXEL_ASPECT || aspect > MAX_PIXEL_ASPECT) return 0f
+        if (aspect < MIN_PIXEL_ASPECT || aspect > MAX_PIXEL_ASPECT) {
+            return reject(trace, "aspect %.2f outside %.2f..%.2f".format(
+                aspect,
+                MIN_PIXEL_ASPECT,
+                MAX_PIXEL_ASPECT,
+            ))
+        }
 
         val support = sideSupport(edges, quad, supportThreshold)
         val weakestSide = smallest(support)
-        if (weakestSide < MIN_SUPPORT) return 0f
+        if (weakestSide < MIN_SUPPORT) {
+            return reject(trace, "weakest side supported %.2f".format(weakestSide))
+        }
 
         val interior = interiorLuma(gray, quad)
         val exterior = exteriorLuma(gray, quad)
-        if (!exterior.isNaN() && interior < exterior - 25f) return 0f
+        if (!exterior.isNaN() && interior < exterior - 25f) {
+            return reject(trace, "darker than its surroundings: %.0f vs %.0f".format(
+                interior,
+                exterior,
+            ))
+        }
 
         val areaScore = ((area - minArea) / 0.35f).coerceIn(0f, 1f)
         val angleScore = 1f - (maxDeviation(angles) / 45f).coerceIn(0f, 1f)
@@ -246,6 +294,12 @@ object DocumentDetector {
 
         return 0.30f * areaScore + 0.45f * weakestSide + 0.15f * angleScore +
             0.10f * brightnessScore
+    }
+
+    /** Reports the gate that refused a candidate and scores it zero. */
+    private fun reject(trace: ((String) -> Unit)?, reason: String): Float {
+        trace?.invoke("rejected: $reason")
+        return 0f
     }
 
     /** Every corner must sit inside the frame, and the page must not span almost all of it. */
