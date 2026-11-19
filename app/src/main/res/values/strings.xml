@@ -330,6 +330,8 @@
     <string name="scanner_auto">Auto</string>
     <string name="scanner_manual">Manual</string>
     <string name="scanner_auto_capture">Auto capture</string>
+    <string name="scanner_hint_hold_steady">Hold steady</string>
+    <string name="scanner_hint_align">Fit the whole page in the frame</string>
     <string name="scanner_flash">Flash</string>
     <string name="scanner_switch_camera">Switch camera</string>
     <string name="scanner_capture">Capture page</string>

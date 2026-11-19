@@ -218,6 +218,7 @@ fun ScannerScreen(
             DetectionOverlay(
                 detection = state.detection,
                 aspect = state.frameAspect,
+                ready = state.readyToCapture,
                 modifier = Modifier.fillMaxSize(),
             )
             ModeGuide(
@@ -362,6 +363,28 @@ fun ScannerScreen(
             }
 
             if (hasPermission) {
+                // Detection and readiness are separate signals: the outline says a page is there,
+                // this line says whether it is confident and steady enough to be taken on its own.
+                if (state.autoCapture && !state.busy) {
+                    val hint = when {
+                        state.readyToCapture -> R.string.scanner_hint_hold_steady
+                        state.detection != null -> R.string.scanner_hint_align
+                        else -> null
+                    }
+                    if (hint != null) {
+                        SText(
+                            text = stringResource(hint),
+                            style = ScanlyTheme.typography.caption,
+                            color = if (state.readyToCapture) {
+                                ScanlyTheme.colors.accent
+                            } else {
+                                Color.White.copy(alpha = 0.8f)
+                            },
+                        )
+                        Spacer(Modifier.height(ScanlyTheme.spacing.xs))
+                    }
+                }
+
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -569,9 +592,14 @@ private fun ShutterButton(busy: Boolean, enabled: Boolean, onClick: () -> Unit) 
 private fun DetectionOverlay(
     detection: DocumentDetector.Detection?,
     aspect: Float,
+    ready: Boolean,
     modifier: Modifier = Modifier,
 ) {
     val accent = ScanlyTheme.colors.accent
+    // The outline only takes the accent colour once the page is confident enough for the
+    // automatic path. A shape that is merely visible stays white, so "found" and "ready to be
+    // taken" are not the same signal on screen.
+    val outline = if (ready) accent else Color.White.copy(alpha = 0.85f)
     Canvas(modifier = modifier) {
         val result = detection ?: return@Canvas
         val viewAspect = size.width / size.height
@@ -604,12 +632,16 @@ private fun DetectionOverlay(
         drawPath(outside, Color.Black.copy(alpha = 0.22f))
         drawPath(
             path = quadPath,
-            color = accent,
+            color = outline,
             style = Stroke(width = 2.5.dp.toPx(), join = StrokeJoin.Round),
         )
         points.forEach { point ->
-            drawCircle(color = accent, radius = 4.5.dp.toPx(), center = point)
-            drawCircle(color = Color.White, radius = 2.dp.toPx(), center = point)
+            drawCircle(color = outline, radius = 4.5.dp.toPx(), center = point)
+            drawCircle(
+                color = if (ready) Color.White else Color.Black.copy(alpha = 0.35f),
+                radius = 2.dp.toPx(),
+                center = point,
+            )
         }
     }
 }

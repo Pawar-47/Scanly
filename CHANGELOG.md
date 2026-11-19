@@ -49,6 +49,10 @@ implemented and covered by JVM tests, which is a different claim.
   black & white keeps pure black text on pure white paper.
 - `Enhancer.binarize` now compares each pixel with 86% of its local mean (Bradley's ratio) instead of
   the local mean minus eight, which printed faint grey text as white.
+- **Capture readiness is now visible.** With auto capture on, the page outline takes the accent
+  colour only when the detection is confident enough to be taken on its own, and a line above the
+  shutter reads "Hold steady" or "Fit the whole page in the frame". Previously a page that was merely
+  detected and a page that was ready to capture looked identical.
 
 ### Not claimed
 

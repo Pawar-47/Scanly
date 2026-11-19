@@ -31,6 +31,8 @@ data class ScannerUiState(
     val documentId: Long? = null,
     val pages: List<ScannedPage> = emptyList(),
     val detection: DocumentDetector.Detection? = null,
+    /** True when the page in view is confident enough for the automatic capture path. */
+    val readyToCapture: Boolean = false,
     val frameAspect: Float = 0.75f,
     val autoCapture: Boolean = true,
     val flashOn: Boolean = false,
@@ -93,16 +95,22 @@ class ScannerViewModel(
     fun onFrame(detection: DocumentDetector.Detection?, aspect: Float) {
         if (captureInFlight) return
 
-        _state.update { it.copy(detection = detection, frameAspect = aspect) }
+        val confident = detection?.takeIf {
+            it.confidence >= DocumentDetector.AUTO_CAPTURE_CONFIDENCE
+        }
+        _state.update {
+            it.copy(
+                detection = detection,
+                frameAspect = aspect,
+                readyToCapture = confident != null,
+            )
+        }
 
         if (!_state.value.autoCapture) {
             gate.reset()
             return
         }
 
-        val confident = detection?.takeIf {
-            it.confidence >= DocumentDetector.AUTO_CAPTURE_CONFIDENCE
-        }
         val decision = gate.onFrame(confident?.quad, System.currentTimeMillis())
         if (decision == CaptureGate.Decision.Capture) {
             _autoCaptureRequests.tryEmit(Unit)
@@ -150,7 +158,9 @@ class ScannerViewModel(
             it.confidence >= DocumentDetector.AUTO_CAPTURE_CONFIDENCE
         }
         gate.onCaptured(confident?.quad, System.currentTimeMillis())
-        _state.update { it.copy(busy = true, error = null, detection = null) }
+        _state.update {
+            it.copy(busy = true, error = null, detection = null, readyToCapture = false)
+        }
         return true
     }
 
