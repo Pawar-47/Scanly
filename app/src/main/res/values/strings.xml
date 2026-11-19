@@ -325,6 +325,7 @@
     <string name="cd_more">More options</string>
     <string name="cd_search">Search</string>
     <string name="cd_document_thumbnail">Document thumbnail</string>
+    <string name="cd_document_page">Document page</string>
 
     <!-- Scanner -->
     <string name="scanner_auto">Auto</string>

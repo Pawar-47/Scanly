@@ -544,7 +544,9 @@ private fun CameraChromeButton(
 ) {
     Box(
         modifier = Modifier
-            .size(44.dp)
+            // 48dp: the design system's minimum touch target. The glyph inside stays 21dp, so the
+            // control changes only in how easy it is to hit.
+            .size(48.dp)
             .clip(CircleShape)
             .background(if (selected) ScanlyTheme.colors.accent else Color.Black.copy(alpha = 0.42f))
             .clickable(

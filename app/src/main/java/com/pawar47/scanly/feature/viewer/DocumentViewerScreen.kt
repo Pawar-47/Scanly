@@ -527,7 +527,9 @@ private fun ZoomablePage(page: DocumentPage, onLongPress: () -> Unit) {
     ) {
         FileImage(
             path = page.displayPath,
-            contentDescription = null,
+            // The page is a long-press target, so it is a control without a visible name: without
+            // a description TalkBack announces it as an unlabelled image.
+            contentDescription = stringResource(R.string.cd_document_page),
             modifier = Modifier
                 .fillMaxSize()
                 .graphicsLayer {

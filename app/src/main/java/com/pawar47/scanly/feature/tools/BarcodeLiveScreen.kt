@@ -320,7 +320,8 @@ private fun ChromeButton(
     val colors = ScanlyTheme.colors
     Box(
         modifier = Modifier
-            .size(44.dp)
+            // 48dp: the design system's minimum touch target, matching the scanner's chrome.
+            .size(48.dp)
             .clip(CircleShape)
             .background(if (selected) colors.accent else Color.Black.copy(alpha = 0.42f))
             .clickable(

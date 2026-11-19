@@ -500,20 +500,26 @@ private fun SelectionBar(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (inTrash) {
-            BarAction(Glyph.CheckCircle, onRestore)
+            BarAction(Glyph.CheckCircle, stringResource(R.string.action_restore), onRestore)
         } else {
-            BarAction(Glyph.Star, onFavourite)
-            BarAction(Glyph.Move, onMove)
-            BarAction(Glyph.Download, onExport)
-            BarAction(Glyph.Duplicate, onDuplicate)
+            BarAction(Glyph.Star, stringResource(R.string.action_favourite), onFavourite)
+            BarAction(Glyph.Move, stringResource(R.string.action_move), onMove)
+            BarAction(Glyph.Download, stringResource(R.string.action_export), onExport)
+            BarAction(Glyph.Duplicate, stringResource(R.string.action_duplicate), onDuplicate)
         }
-        BarAction(Glyph.Trash, onDelete, tint = colors.danger)
+        BarAction(
+            Glyph.Trash,
+            stringResource(R.string.action_delete),
+            onDelete,
+            tint = colors.danger,
+        )
     }
 }
 
 @Composable
 private fun BarAction(
     glyph: Glyph,
+    label: String,
     onClick: () -> Unit,
     tint: Color? = null,
 ) {
@@ -531,7 +537,10 @@ private fun BarAction(
     ) {
         ScanlyIcon(
             glyph = glyph,
-            contentDescription = null,
+            // The icon's description is merged into the clickable node, so TalkBack reads
+            // "Favourite, button". Passing null here — which this bar did — left five unnamed
+            // buttons in a row: the action was only discoverable by sight.
+            contentDescription = label,
             tint = tint ?: colors.surface,
             size = 21.dp,
         )
