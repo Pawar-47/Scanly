@@ -474,6 +474,11 @@ strings) can proceed in parallel because it does not need a camera.
 
 ## Work items
 
+Statuses follow the audit's ladder and are not interchangeable: **Not started** → **In progress** →
+**Implemented** → **Automated tests passed** → **CI verified** → **Physical-device verified** →
+**Completed**. A row is never called Completed on the strength of code and CI: the emulator has no
+usable camera, so the camera path stays at Implemented until a device run is recorded.
+
 | # | Feature | Priority | Status | Location | Acceptance criteria | Tests |
 |---|---|---|---|---|---|---|
 | 1 | Project scaffolding, version catalog, CI | P0 | Implemented | `build.gradle.kts`, `.github/` | CI builds APK + AAB, lint and unit tests pass | CI |

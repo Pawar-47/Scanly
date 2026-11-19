@@ -1,8 +1,21 @@
 # Feature matrix
 
-Statuses: **Verified** = implemented, tested in CI and exercised end to end • **Implemented**
-= code complete, unit tests where the logic allows, needs device validation • **In progress**
-• **Not started** • **Blocked**.
+Statuses use the audit's ladder verbatim, and they are **not interchangeable**:
+
+- **Not started** — nothing exists.
+- **In progress** — partly built; what is missing is named in the row.
+- **Implemented** — code complete, compiles, unit tests where the logic allows.
+- **Automated tests passed** — that row's tests run green in CI.
+- **CI verified** — every CI job for the commit is green: lint, unit tests, debug and release
+  builds, and the instrumented tests on the emulator.
+- **Physical-device verified** — exercised on a real Android device through the manual checklist in
+  `TESTING.md`, with the result recorded.
+- **Completed** — implemented, CI verified **and** physical-device verified.
+
+No row says **Completed** on the strength of code and CI alone. Nothing here has reached
+**Physical-device verified** yet, because this workflow has no device and an emulator has no usable
+camera; rows that would otherwise be finished are marked **Implemented**, and the gap is stated
+rather than papered over.
 
 Reference products informed feature research only. No proprietary code, assets or trademarks
 from CamScanner, iScanner or Adobe Scan are used.
