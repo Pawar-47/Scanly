@@ -34,7 +34,11 @@ import java.io.File
  */
 class ScanProcessor(private val storage: DocumentStorage) {
 
-    data class Outcome(val page: NewPage, val thumbnailPath: String?)
+    data class Outcome(
+        val page: NewPage,
+        val thumbnailPath: String?,
+        val pageThumbnailPath: String?,
+    )
 
     data class Rendered(val path: String?, val width: Int, val height: Int)
 
@@ -79,14 +83,19 @@ class ScanProcessor(private val storage: DocumentStorage) {
             if (saved) processedFile.absolutePath else null
         }
 
-        val thumbnailPath = storage.writeThumbnail(
-            documentId,
-            File(processedPath ?: originalFile.absolutePath),
+        val thumbnailSource = File(processedPath ?: originalFile.absolutePath)
+        val thumbnailPath = storage.writeThumbnail(documentId, thumbnailSource)
+        val pageThumbnailPath = storage.writePageThumbnail(
+            documentId = documentId,
+            pageKey = originalFile.nameWithoutExtension,
+            source = thumbnailSource,
         )
 
         if (!bitmap.isRecycled) bitmap.recycle()
 
         Outcome(
+            pageThumbnailPath = pageThumbnailPath,
+            thumbnailPath = thumbnailPath,
             page = NewPage(
                 originalPath = originalFile.absolutePath,
                 processedPath = processedPath,
