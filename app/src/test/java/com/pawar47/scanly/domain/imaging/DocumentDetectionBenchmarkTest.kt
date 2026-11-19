@@ -75,9 +75,12 @@ class DocumentDetectionBenchmarkTest {
         val falsePositiveRate = falsePositives.toDouble() / negatives.size
         val precision = if (hits + falsePositives == 0) 0.0 else hits.toDouble() / (hits + falsePositives)
 
+        // One literal, then format: `"a " + "b".format(...)` would bind format to "b" alone, which
+        // is what made every earlier run of this benchmark fail with a format exception.
+        val summary = "Document detection (synthetic): recall=%.3f precision=%.3f " +
+            "false-positive-rate=%.3f on %d positives and %d negatives"
         println(
-            "Document detection (synthetic): recall=%.3f precision=%.3f false-positive-rate=%.3f " +
-                "on %d positives and %d negatives".format(
+            summary.format(
                 recall,
                 precision,
                 falsePositiveRate,
