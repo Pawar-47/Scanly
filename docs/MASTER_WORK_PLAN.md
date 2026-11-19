@@ -452,6 +452,9 @@ shape cannot fail for the reason the audit cares about.
 | Per-family reporting | Every frame prints hit or miss with its corner error, and each family prints `hits/total`, so a failure names a scenario instead of "the benchmark" | Implemented |
 | False captures | The eight audit negatives are unchanged — single edge, band, flat wall, gradient, dark furniture, scratches, noise (measured only) and a page running off the frame, which must be refused rather than cropped | Implemented |
 | Gate | Recall ≥ 0.90 over the 28 positives, and zero false captures among the seven structured negatives | Implemented |
+| **Found: a landscape card is refused** | The first run of the new families detected six of the seven — and returned **no page** for all four landscape cards (200x120 in a 240x320 frame), so recall fell to 24/28 = 0.857 and the gate failed. A page wider than it is tall is the ordinary way a card, receipt or ID is photographed, and the audit's table lists orientation explicitly. This is a real defect that the single-shape benchmark could never have surfaced | **Fixed, CI verification pending** |
+| Cause and fix | A quad's corners are the extreme points of a mask that was **dilated** by `DILATE_RADIUS` (2), so every side sits up to that many pixels outside the edge it traces, and integer sampling of the side line adds one more. `sideSupport` searched only ±2 px, putting the real edge exactly on the boundary of its window — a page whose sides landed there scored as unsupported and was refused outright, while a slightly different geometry passed. The search now reaches `DILATE_RADIUS + 2` | Implemented |
+| Diagnosing it | `DocumentDetector.detect` takes an optional `trace` sink: every refused candidate reports the gate that refused it and its measured value, and a run that produces nothing says so. The benchmark prints that trace for a miss, so the next run names the cause instead of reporting "no page" | Implemented |
 
 **Known limits**
 

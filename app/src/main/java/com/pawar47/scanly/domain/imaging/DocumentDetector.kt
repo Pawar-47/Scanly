@@ -425,10 +425,19 @@ object DocumentDetector {
         return if (down <= 0f) 0f else across / down
     }
 
-    /** Fraction of sampled points on each side that land on a real edge. */
+    /**
+     * Fraction of sampled points on each side that land on a real edge.
+     *
+     * The search reach is [DILATE_RADIUS] + 2 rather than a round number chosen by feel: a quad's
+     * corners are the extreme points of a mask that was **dilated** by [DILATE_RADIUS], so every
+     * side sits up to that many pixels outside the edge it is supposed to trace, and sampling the
+     * side line at integer pixels adds one more. A reach of 2 put the real edge exactly on the
+     * boundary of the window, which is why a page whose sides landed there could be scored as
+     * unsupported and refused outright while a slightly different geometry passed.
+     */
     private fun sideSupport(edges: GrayImage, quad: Quad, threshold: Float): FloatArray {
         val samples = 20
-        val reach = 2
+        val reach = DILATE_RADIUS + 2
         val out = FloatArray(4)
         val points = quad.points
         for (side in 0 until 4) {
