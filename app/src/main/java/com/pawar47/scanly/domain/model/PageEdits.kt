@@ -25,6 +25,24 @@ data class Quad(
         else -> this
     }
 
+    /**
+     * One corner moved by [dx], [dy] and clamped to the frame.
+     *
+     * The editor's nudge pad uses this, a per cent per tap: clamping on every step is what stops a
+     * corner being pushed off the page, where the crop would be rejected as unusable and the page
+     * would silently fall back to the full frame. An index outside 0..3 returns the quad unchanged.
+     */
+    fun nudged(index: Int, dx: Float, dy: Float): Quad {
+        val point = points.getOrNull(index) ?: return this
+        return withPoint(
+            index,
+            PointF2(
+                x = (point.x + dx).coerceIn(0f, 1f),
+                y = (point.y + dy).coerceIn(0f, 1f),
+            ),
+        )
+    }
+
     /** True when the quad is the untouched full frame. */
     val isFullFrame: Boolean
         get() = topLeft == PointF2(0f, 0f) &&

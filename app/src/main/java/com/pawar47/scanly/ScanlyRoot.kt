@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -26,6 +27,7 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.isSystemInDarkTheme
@@ -164,30 +166,37 @@ fun ScanlyRoot(
                 label = "destination",
             ) { dest ->
                 when (dest) {
-                    Dest.Home -> HomeScreen(
-                        container = container,
-                        onScan = { navigator.push(Dest.SmartScan) },
-                        onOpenDocument = { id -> navigator.push(Dest.Viewer(id)) },
-                        onOpenLibrary = { navigator.switchTo(Dest.Library) },
-                        onOpenSettings = { navigator.push(Dest.Settings) },
-                    )
+                    Dest.Home -> CenteredPane {
+                        HomeScreen(
+                            container = container,
+                            onScan = { navigator.push(Dest.SmartScan) },
+                            onOpenDocument = { id -> navigator.push(Dest.Viewer(id)) },
+                            onOpenLibrary = { navigator.switchTo(Dest.Library) },
+                            onOpenSettings = { navigator.push(Dest.Settings) },
+                        )
+                    }
 
+                    // The library owns its own two-pane layout, so it is never wrapped here.
                     Dest.Library -> LibraryScreen(
                         container = container,
                         onOpenDocument = { id -> navigator.push(Dest.Viewer(id)) },
                         onScan = { navigator.push(Dest.SmartScan) },
                     )
 
-                    Dest.Tools -> ToolsScreen(
-                        container = container,
-                        onScan = { navigator.push(Dest.SmartScan) },
-                        onOpenDocument = { id -> navigator.push(Dest.Viewer(id)) },
-                    )
+                    Dest.Tools -> CenteredPane {
+                        ToolsScreen(
+                            container = container,
+                            onScan = { navigator.push(Dest.SmartScan) },
+                            onOpenDocument = { id -> navigator.push(Dest.Viewer(id)) },
+                        )
+                    }
 
-                    Dest.Settings -> SettingsScreen(
-                        container = container,
-                        onBack = { navigator.pop() },
-                    )
+                    Dest.Settings -> CenteredPane {
+                        SettingsScreen(
+                            container = container,
+                            onBack = { navigator.pop() },
+                        )
+                    }
 
                     // The scan action: Google's scanner opens by itself, with no screen in between.
                     Dest.SmartScan -> SmartScanScreen(
@@ -205,12 +214,14 @@ fun ScanlyRoot(
                         onOpenEditor = { pageId -> navigator.push(Dest.Editor(dest.documentId, pageId)) },
                     )
 
-                    is Dest.Editor -> EditorScreen(
-                        container = container,
-                        documentId = dest.documentId,
-                        initialPageId = dest.pageId,
-                        onBack = { navigator.pop() },
-                    )
+                    is Dest.Editor -> CenteredPane {
+                        EditorScreen(
+                            container = container,
+                            documentId = dest.documentId,
+                            initialPageId = dest.pageId,
+                            onBack = { navigator.pop() },
+                        )
+                    }
                 }
             }
 
@@ -228,6 +239,32 @@ fun ScanlyRoot(
 
 private fun Dest.showsTabBar(): Boolean =
     this is Dest.Home || this is Dest.Library || this is Dest.Tools || this is Dest.Settings
+
+/** The widest a single-column screen is allowed to grow: a tablet holds it at a readable measure. */
+private val SINGLE_COLUMN_MAX_WIDTH = 720.dp
+
+/**
+ * Centres a single-column screen on an expanded window.
+ *
+ * A phone never reaches the cap, so nothing changes there. On a tablet the alternative is a 200 dp
+ * slider and a line of text across 1200 dp, which is neither readable nor reachable; the library is
+ * left out because it uses the whole width for its two panes.
+ */
+@Composable
+private fun CenteredPane(content: @Composable () -> Unit) {
+    Box(
+        modifier = Modifier.fillMaxSize(),
+        contentAlignment = Alignment.TopCenter,
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxHeight()
+                .widthIn(max = SINGLE_COLUMN_MAX_WIDTH),
+        ) {
+            content()
+        }
+    }
+}
 
 /**
  * Floating bottom bar: four destinations plus the raised scan action in the thumb zone.

@@ -24,6 +24,16 @@
   `ScanlyTheme` supplies it when the device's animation scale is zero. Compose does not apply that
   scale to an explicit `tween`, and the navigation transition used a hardcoded 200 ms, so a device with
   animations switched off was still shown a fade; it now reads the theme's durations.
+- **Crop corners can be nudged instead of dragged.** The crop was a drag-only gesture, which excludes
+  TalkBack, a keyboard and a hand that cannot hold a phone steady: a corner is now chosen by name
+  (TL / TR / BR / BL) and stepped a per cent per tap, and each tap applies and commits at once, so it
+  is one undo step exactly like one short drag.
+- **The library is two panes on an expanded window.** At 840 dp the filter pills become a navigation
+  rail and the documents keep the rest, instead of a two-column grid stretched across 1200 dp with its
+  controls at the far edge. The documents pane moved into one composable that both layouts compose, so
+  the grid, the list, loading and the three empty states cannot drift apart. Every other screen is
+  single-column and is centred at a 720 dp measure through `CenteredPane`, so a slider is never 1200 dp
+  wide.
 
 ### Not claimed
 

@@ -24,8 +24,10 @@ is listed under **Deliberate deviations** in `UX_STATUS.md`, not ticked here.
 - [x] Dark mode — every screen, from the app's palette and the system night flag
 - [x] Reduced motion — the theme zeroes every duration when the system animation scale is zero
 - [x] Launcher shortcuts — Scan and Import, routed to the real flows, handled once under `singleTop`
-- [x] Non-gesture alternatives — page reorder has Move left/right; delete and trash confirm first
-- [ ] Adaptive layouts — compact and medium exist; the expanded two-pane layout is not built
+- [x] Non-gesture alternatives — page reorder has Move left/right; delete and trash confirm first;
+      crop corners are nudged by name one per cent per tap instead of dragged
+- [x] Adaptive layouts — the library is two panes at 840 dp (filters become a rail), and every
+      single-column screen is centred at a 720 dp measure on expanded windows
 - [ ] Screenshot tests — not built; would need Robolectric or the emulator job that was removed
 - [x] UI tests — three instrumented Compose suites (`AppNavigationTest`, `DesignSystemTest`,
       `RtlAndDarkThemeTest`); they run on demand against a device, never in CI

@@ -829,21 +829,6 @@ private fun nearestHandle(quad: Quad, position: Offset, rect: Rect, threshold: F
 /** How far one nudge moves a corner: one per cent of the page. */
 private const val CORNER_NUDGE_STEP = 0.01f
 
-/** [this] corner moved by [dx], [dy] and clamped to the page, as a new quad. */
-private fun Quad.nudged(index: Int, dx: Float, dy: Float): Quad {
-    val moved = points.mapIndexed { position, point ->
-        if (position != index) {
-            point
-        } else {
-            PointF2(
-                x = (point.x + dx).coerceIn(0f, 1f),
-                y = (point.y + dy).coerceIn(0f, 1f),
-            )
-        }
-    }
-    return Quad(moved[0], moved[1], moved[2], moved[3])
-}
-
 /**
  * Button alternative to dragging a corner handle.
  *

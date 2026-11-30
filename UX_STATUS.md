@@ -41,6 +41,10 @@ carrying a control for a feature the app no longer has.
 - [x] Reduced motion: `ScanlyMotion.reduced()` zeroes every duration when the system animation scale
       is zero, and the navigation transition reads the theme's durations instead of a hardcoded 200 ms
 - [x] Reorder has a non-gesture path: the page actions offer Move left and Move right
+- [x] Crop corners have a button alternative: pick TL / TR / BR / BL, then nudge a per cent per tap;
+      each tap applies and commits at once, so it is one undo step exactly like one short drag
+- [x] Adaptive layouts: the library is two panes at 840 dp — filters become a navigation rail and the
+      documents keep the rest — and every single-column screen is centred at a 720 dp measure
 
 ## In progress
 
@@ -71,8 +75,8 @@ carrying a control for a feature the app no longer has.
 
 ## Next action
 
-The unblocked half of this loop is closed: tokens, splash, shortcuts, reduced motion, confirmations
-and the non-gesture reorder path all exist. What is left needs a device (TalkBack order, 200 % text,
-night contrast, any measured figure) or is a deliberate non-goal (Material 3, screenshot tests, the
-emulator job). The next real step is therefore the device pass, and the one code item that pass will
-produce is nudge controls for the editor's crop corners, which are drag-only today.
+Everything the loop can settle without hardware is settled: tokens, splash, shortcuts, reduced
+motion, confirmations, non-gesture reorder, the crop nudge pad and the adaptive layouts all exist.
+What is left is the device pass (TalkBack order, 200 % text, night contrast, any measured figure) and
+screenshot tests, which would need Robolectric or the emulator job that was removed on purpose —
+both stated rather than faked.

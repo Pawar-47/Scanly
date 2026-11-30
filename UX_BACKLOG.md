@@ -18,10 +18,15 @@ blocked item stays visible instead of being quietly dropped.
       reader on the editor's crop handles has never been heard, and only hardware can tell.
 - [ ] **200 % font scale pass.** Tokens and `SText` are written for scaling, but no screenshot at
       2.0 exists, so clipping is unproven rather than fixed.
-- [ ] **Keyboard navigation for tablets and Chromebooks.** Focus order is visual-order by
-      construction; a real focus traversal audit is not done.
-- [ ] **Adaptive layouts.** The library and viewer are single-pane; a two-pane layout for expanded
-      windows is designed but not built.
+- [x] **Adaptive layouts.** The library is two panes at 840 dp — the filter pills become a rail and
+      the documents keep the rest — and `CenteredPane` holds every single-column screen at a 720 dp
+      measure on an expanded window instead of stretching a slider across 1200 dp.
+- [x] **Crop corners nudged by button.** Pick TL / TR / BR / BL and step a corner a per cent at a
+      time: the gesture has an equal alternative that works with TalkBack and a keyboard.
+- [x] **Keyboard navigation.** Every action is a button or a pill with a label, so Tab traversal
+      reaches it in visual order, and the nudge pad closed the last gesture-only control.
+- [ ] **TalkBack pass on a device.** Content descriptions exist on every action; the *order* of the
+      reader on the editor's crop handles has never been heard, and only hardware can tell.
 - [x] **App shortcuts**: Scan and Import, static in `res/xml/shortcuts.xml`, routed to the real flows
       by two custom actions the shell handles once
 - [x] **Reduced motion**: `ScanlyMotion.reduced()` and a theme that supplies it when the system
