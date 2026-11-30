@@ -49,6 +49,11 @@ data class ScannerUiState(
     val quality: FrameQuality? = null,
     /** The one thing the capture screen should ask for next. */
     val coaching: Coaching = Coaching.Idle,
+    /**
+     * True when the frame is dim enough that the camera's own low-light boost should be on. The
+     * screen applies it, because the camera belongs to the screen's session rather than to here.
+     */
+    val lowLight: Boolean = false,
 )
 
 /**
@@ -89,6 +94,9 @@ class ScannerViewModel(
     /** True from the moment a capture starts until its page is written, or it fails. */
     private var captureInFlight = false
 
+    /** Mirrors the last verdict handed to the camera, so a mode is set once, not every frame. */
+    private var lowLightRequested = false
+
     init {
         viewModelScope.launch {
             val current = settings.settings.first()
@@ -117,6 +125,7 @@ class ScannerViewModel(
         // frame: `null` leaves the decision to the detector alone.
         val qualityOk = quality?.isUsable ?: true
         val ready = confident != null && qualityOk
+        val lowLight = trackLowLight(quality)
 
         if (!_state.value.autoCapture) {
             gate.reset()
@@ -126,6 +135,7 @@ class ScannerViewModel(
                     frameAspect = aspect,
                     quality = quality,
                     readyToCapture = ready,
+                    lowLight = lowLight,
                     coaching = CaptureCoach.advise(
                         hasPage = detection != null,
                         confident = confident != null,
@@ -144,6 +154,7 @@ class ScannerViewModel(
                 frameAspect = aspect,
                 quality = quality,
                 readyToCapture = ready,
+                lowLight = lowLight,
                 coaching = CaptureCoach.advise(
                     hasPage = detection != null,
                     confident = confident != null,
@@ -155,6 +166,21 @@ class ScannerViewModel(
         if (decision == CaptureGate.Decision.Capture) {
             _autoCaptureRequests.tryEmit(Unit)
         }
+    }
+
+    /**
+     * Hysteresis for the low-light boost: it comes on below [DIM_LUMINANCE] and goes off again only
+     * above [BRIGHT_LUMINANCE], so a page under a lamp that sits near one threshold cannot make the
+     * camera flip the mode on alternate frames.
+     */
+    private fun trackLowLight(quality: FrameQuality?): Boolean {
+        val brightness = quality?.brightness ?: return lowLightRequested
+        if (!lowLightRequested && brightness < DIM_LUMINANCE) {
+            lowLightRequested = true
+        } else if (lowLightRequested && brightness > BRIGHT_LUMINANCE) {
+            lowLightRequested = false
+        }
+        return lowLightRequested
     }
 
     fun setAutoCapture(enabled: Boolean) {
@@ -344,6 +370,12 @@ class ScannerViewModel(
     }
 
     companion object {
+        /** Below this mean luminance the low-light boost is asked for. */
+        private const val DIM_LUMINANCE = 0.30f
+
+        /** Above this it is released again; the gap is the hysteresis. */
+        private const val BRIGHT_LUMINANCE = 0.45f
+
         fun factory(container: AppContainer): ViewModelProvider.Factory = viewModelFactory {
             initializer {
                 ScannerViewModel(

@@ -1,5 +1,41 @@
 # Changelog
 
+## Unreleased — a trained-model path, low-light boost, and the research behind the rest
+
+Engineering milestone, not a store release. **Nothing here has been verified on a device.**
+
+### Added
+
+- **Smart scan (ML Kit document scanner).** An optional second capture path in Tools, running
+  Google's on-device scanner (`SCANNER_MODE_FULL`: crop, rotation, filters, image cleaning) and
+  importing the returned pages through the same `ImportManager` as the picker, so the result is an
+  ordinary document. It is not the default: its flow is a Google-owned activity, so Scanly's
+  overlay, coaching, auto-capture and frame-quality gate do not apply inside it, and the scanning
+  module is delivered by Google Play services, which may download on first use. The screen says so,
+  and a device without Play services falls back to the app's own scanner.
+- **Low-light boost.** `CameraControl.enableLowLightBoostAsync` (CameraX 1.5+, Android 15+, vendor
+  dependent) is asked for when the analysed frame's mean luminance falls below 0.30 and released
+  above 0.45, so the camera brightens the preview *and the analysis stream* — the stream detection
+  runs on — instead of leaving a dark page undetectable. No UI: it is an automatic response, and
+  the coaching line already asks for more light when the frame is unusable.
+- **`docs/RESEARCH_NOTES.md`.** What was looked up for the parts this app does not build: the
+  CameraX extensions API and the constraint that decides its design, the ML Kit scanner's Play
+  services dependency, a licensed pretrained corner detector whose 5–10 px error is exactly what
+  `CornerRefiner` corrects, and why dense-mesh dewarping still needs a model.
+
+### Changed
+
+- **CameraX 1.4.2 → 1.5.3.** The floor for low-light boost. No other camera behaviour was changed.
+
+### Not claimed
+
+- No device run, so the smart scan flow, the boost and CameraX 1.5.3 itself are unverified here.
+- The pretrained corner model is **identified and licence-checked, not shipped**: it needs a
+  runtime, weights, and a measurement against the classical detector on real paper.
+- CameraX HDR/Night extensions are **not wired**: with an extension bound, `ImageAnalysis` may not
+  be bindable, so enabling one can silently disable detection unless it is gated and explained.
+- detekt/ktlint still absent; adding them as their own change is the honest sequence.
+
 ## Unreleased — corners refined, pages straightened, focus where you tap
 
 Engineering milestone, not a store release. **Nothing here has been verified on a device**: the

@@ -63,12 +63,25 @@ fun ToolsScreen(
     val context = LocalContext.current
 
     var showLiveScanner by remember { mutableStateOf(false) }
+    var showSmartScan by remember { mutableStateOf(false) }
     var showPdfSpec by remember { mutableStateOf(false) }
 
     if (showLiveScanner) {
         BarcodeLiveScreen(
             reader = container.barcodeReader,
             onBack = { showLiveScanner = false },
+        )
+        return
+    }
+
+    if (showSmartScan) {
+        SmartScanScreen(
+            container = container,
+            onBack = { showSmartScan = false },
+            onImported = { documentId ->
+                showSmartScan = false
+                onOpenDocument(documentId)
+            },
         )
         return
     }
@@ -125,6 +138,15 @@ fun ToolsScreen(
                 glyph = Glyph.Import,
                 enabled = !state.busy,
                 onClick = { importLauncher.launch(arrayOf("image/*", "application/pdf")) },
+            )
+            SHairline(modifier = Modifier.padding(horizontal = spacing.lg))
+            // The trained-model path, kept beside the app's own viewfinder rather than replacing it.
+            SListItem(
+                title = stringResource(R.string.tools_smart_scan_title),
+                subtitle = stringResource(R.string.tools_smart_scan_body),
+                glyph = Glyph.Camera,
+                enabled = !state.busy,
+                onClick = { showSmartScan = true },
             )
         }
 

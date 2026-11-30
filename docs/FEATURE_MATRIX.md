@@ -36,6 +36,7 @@ from CamScanner, iScanner or Adobe Scan are used.
 | Zoom | all | Implemented | pinch → `setLinearZoom` | 0–1 linear zoom |
 | Tap to focus and meter | all | Implemented, not device-verified | `CameraSession.focusAt` | `FocusMeteringAction` with AF and AE at the tapped point, released to continuous autofocus after 4 s; a ring marks where the tap landed |
 | On-device indicator | — | Implemented | `ScannerScreen` top bar | States that the capture stays on the device, visible where the camera is rather than only in Settings |
+| Low-light boost | all | Implemented, not device-verified | `CameraSession.setLowLightBoost`, `ScannerViewModel.trackLowLight` | Asked for when the analysed frame's mean luminance falls below 0.30 and released above 0.45 (hysteresis), through `CameraControl.enableLowLightBoostAsync` — CameraX 1.5+, Android 15+, ignored where unsupported. It brightens preview and analysis so the detector has something to find; night mode is a different thing (an extension, see the research notes) |
 | Grid guides | Adobe Scan | Implemented | `GridGuides` | Rule-of-thirds overlay |
 | Multi-page session | all | Implemented | `ScannerViewModel.pages` | Pages are persisted as captured |
 | Page thumbnails in session | all | Implemented | `ScannerScreen` strip | Tap opens page actions |
@@ -135,6 +136,7 @@ from CamScanner, iScanner or Adobe Scan are used.
 | Capability | Status | Notes |
 |---|---|---|
 | Tools hub | Implemented | `feature/tools` — fourth bottom-bar destination; every row is a real pipeline |
+| Smart scan (ML Kit document scanner) | Implemented, not device-verified | `data/scan/SmartScanner.kt`, `feature/tools/SmartScanScreen.kt` — launches Google's on-device scanner (`SCANNER_MODE_FULL`: crop, rotation, filters, cleaning), imports the returned JPEG pages through the same `ImportManager` as the picker, so the result is an ordinary document. **Not the default path**: its flow is a Google-owned activity, so Scanly's overlay, coaching, auto-capture and frame-quality gate do not apply inside it, and it needs Google Play services, which may download a module on first use. A device without Play services falls back to the app's own scanner, and the screen says so |
 | Import files (photos + PDFs) | Implemented | `ImportManager.importSelection`; images become one document, each PDF its own |
 | Images → one PDF | Implemented | `ToolsViewModel.imagesToPdf` — import, export with the PDF defaults, share |
 | QR and barcode reading | Implemented | `data/tools/BarcodeReader.kt` on a still image or on a camera capture (QR, Data Matrix, Aztec, PDF417, EAN, Code 128/39). The camera mode is a viewfinder and shutter, not a continuous video stream |

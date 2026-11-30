@@ -11,8 +11,9 @@ built with Kotlin and Jetpack Compose on a design system written for this app �
   instead of capturing them, corners refined onto the edges actually in the frame, automatic capture
   only at high confidence and only when the frame is sharp, lit and glare-free, automatic cropping
   of the captured still, manual shutter, torch, zoom, **tap to focus and meter at the point you
-  touch**, camera switch, multi-page sessions, and a tap on a captured thumbnail to review the
-  processed page in the editor.
+  touch**, the camera's own **low-light boost** switched on when the frames say the room is dim,
+  camera switch, multi-page sessions, and a tap on a captured thumbnail to review the processed page
+  in the editor.
 - **Correct** captures in pure Kotlin: homography perspective correction with bilinear resampling,
   **curvature correction** for a page that bows towards the camera and **straightening** measured
   from the tilt of the text lines — all three in one resampling, so the page is never softened
@@ -36,10 +37,12 @@ built with Kotlin and Jetpack Compose on a design system written for this app �
   carries the recognised Latin text, JPEG or lossless PNG pages, one `.txt` of recognised text, or
   a single ZIP of the selection — all staged in the export cache, never in the document
   directory.
-- **Tools** that do real work on device: import files, one PDF from many photos, **PDF page
-  operations** (merge several files, keep, reorder, rotate or extract pages with a selection like
-  `1-3,5`, split one file into a PDF per page), QR and barcode reading from a photo or from the
-  camera, and duplicate detection with "keep the oldest, trash the rest".
+- **Tools** that do real work on device: import files, **Smart scan (ML Kit)** for the cases a
+  trained model handles better than classical geometry — a stain, a finger over a corner, a curled
+  receipt — one PDF from many photos, **PDF page operations** (merge several files, keep, reorder,
+  rotate or extract pages with a selection like `1-3,5`, split one file into a PDF per page), QR and
+  barcode reading from a photo or from the camera, and duplicate detection with "keep the oldest,
+  trash the rest".
 - **Read** documents in a pager with pinch zoom; rename, favourite, share pages, delete
   single pages.
 - **Sign** a page: draw a signature once, then place it as a parameter that moves, resizes,

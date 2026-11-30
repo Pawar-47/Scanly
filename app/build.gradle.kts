@@ -149,6 +149,7 @@ dependencies {
     implementation(libs.mlkit.text.chinese)
     implementation(libs.mlkit.text.japanese)
     implementation(libs.mlkit.barcode)
+    implementation(libs.mlkit.doc.scanner)
 
     implementation(libs.pdfbox.android)
     implementation(libs.tesseract4android)

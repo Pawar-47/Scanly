@@ -48,6 +48,9 @@ class CameraSession(
     private var lastAnalysisAt = 0L
     private var bound = false
 
+    /** What the camera has been told about low-light boost; a freshly bound camera starts at false. */
+    private var lowLightBoost = false
+
     /** Cleared while a capture is in flight; see [setAnalysisEnabled]. */
     @Volatile private var analysisEnabled = true
 
@@ -118,6 +121,8 @@ class CameraSession(
             camera = cameraProvider.bindToLifecycle(lifecycleOwner, selector, preview, capture, analysis)
             imageCapture = capture
             bound = true
+            // A new session starts with the boost off, whatever the previous one was told.
+            lowLightBoost = false
         } catch (error: Exception) {
             onCameraError(error.message ?: "The camera could not be started.")
         }
@@ -151,6 +156,30 @@ class CameraSession(
 
     fun setLinearZoom(zoom: Float) {
         camera?.cameraControl?.setLinearZoom(zoom.coerceIn(0f, 1f))
+    }
+
+    /**
+     * Turns low-light boost on or off where the device supports it.
+     *
+     * Low-light boost brightens the *preview and analysis stream*, not the still: it is what makes
+     * the page visible — and therefore detectable — in a dim room, while night mode (a camera
+     * extension) is what makes one still look good. CameraX exposes it from 1.5.0 on devices running
+     * Android 15+, quietly ignoring it elsewhere, so the support flag is checked rather than assumed
+     * and `false` means "nothing to do", not "failed".
+     *
+     * It is mutually exclusive with the torch and follows "last setting wins", so switching the
+     * torch on turns this off; the caller re-asks when the frame goes dark again.
+     */
+    fun setLowLightBoost(enabled: Boolean): Boolean {
+        val current = camera ?: return false
+        val supported = runCatching { current.cameraInfo.isLowLightBoostSupported }.getOrDefault(false)
+        if (!supported) return false
+        if (lowLightBoost == enabled) return true
+        lowLightBoost = enabled
+        return runCatching {
+            current.cameraControl.enableLowLightBoostAsync(enabled)
+            true
+        }.getOrDefault(false)
     }
 
     /**

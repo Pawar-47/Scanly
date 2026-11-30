@@ -268,6 +268,13 @@
     <string name="tools_no_codes">No code was found in that image.</string>
     <string name="tools_barcode_unreadable">That image could not be read.</string>
     <string name="tools_imported">Files imported — open Documents to see them</string>
+    <string name="tools_smart_scan_title">Smart scan (ML Kit)</string>
+    <string name="tools_smart_scan_body">Google\'s on-device scanner: auto-crop, cleaning and its own review step</string>
+    <string name="smart_scan_title">Smart scan</string>
+    <string name="smart_scan_body">Opens the ML Kit document scanner. Its trained models find the page, crop it, straighten it and clean the paper, and you can fix its suggestions before it finishes. Pages come back into this library as a normal document you can edit, recognise text on, export or redact.</string>
+    <string name="smart_scan_start">Start smart scan</string>
+    <string name="smart_scan_failed">The smart scan could not start. It needs Google Play services and a working camera; the app\'s own scanner does not.</string>
+    <string name="smart_scan_privacy">The scan runs on the device through Google Play services, and the first use may download a small module. Scanly itself uploads nothing.</string>
     <string name="tools_import_failed">The files could not be imported.</string>
     <string name="tools_pdf_shared">PDF ready — the share sheet is open</string>
     <string name="tools_pdf_failed">The PDF could not be created.</string>

@@ -65,10 +65,17 @@ informed feature research only.
 | `com.google.mlkit:text-recognition-chinese` | Google ML Kit Terms of Service | Chinese OCR | Bundled model |
 | `com.google.mlkit:text-recognition-japanese` | Google ML Kit Terms of Service | Japanese OCR | Bundled model |
 | `com.google.mlkit:barcode-scanning` | Google ML Kit Terms of Service | QR and barcode reading | Bundled model |
+| `com.google.android.gms:play-services-mlkit-document-scanner` | Google ML Kit Terms of Service | The optional **Smart scan** path: page detection, crop, rotation, cleaning and its own review step, all on device | The scanning logic and models are **delivered by Google Play services**, not bundled in the APK: the first use may download a small module (~300 KB of app-size increase, more in Play services cache) and a device without Play services cannot run it. The app's own CameraX pipeline remains the default and needs neither |
 
 ML Kit ships no Arabic or Urdu text-recognition model, so those two scripts are read by the
 adopted Tesseract engine below. What is measured and what is not is recorded in
 `docs/FEATURE_MATRIX.md` and `TESTING.md`.
+
+Two ML Kit entries are worth separating: the **text-recognition and barcode models are bundled**,
+so those features work with no network and no Play services; the **document scanner is a Play
+services module**, so its first use may download and a device without Play services cannot use it.
+That is why it is an optional tool rather than the app's scanner, and why the app says so on the
+screen that launches it.
 
 ## Tesseract OCR (Apache-2.0)
 

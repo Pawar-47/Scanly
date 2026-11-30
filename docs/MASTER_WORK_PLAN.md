@@ -544,6 +544,39 @@ straightened, and for tap-to-focus. Three gaps, all in the pipeline rather than 
 `feature/scanner/CameraSession.kt`, `feature/scanner/ScannerScreen.kt`, `res/values/strings.xml`,
 and the tests `CornerRefinerTest`, `SkewEstimatorTest`, `MeshDewarpTest`, `PageEditsCodecTest`.
 
+## Checkpoint 15 — the missing machine learning, and the research behind what is still missing
+
+The audit's "still not adopted" list was: ML segmentation, dense mesh, LiteRT/NPU, CameraX
+extensions, multi-module, detekt/ktlint, device verification. This checkpoint answers each with
+either code or a verified finding, and `docs/RESEARCH_NOTES.md` holds the sources.
+
+| Item | Outcome | Status |
+|---|---|---|
+| Trained page model | **Adopted via ML Kit's document scanner**, as an optional Tools path. Its flow is Google-owned, so none of this app's live overlay, coaching, auto-capture or frame-quality gating applies inside it, and its module comes from Play services. Pages return through `ImportManager` and are ordinary documents | Implemented, not device-verified |
+| Low-light capture | **Adopted**: `enableLowLightBoostAsync` (CameraX 1.5+), requested below 0.30 mean luminance, released above 0.45, guarded by `isLowLightBoostSupported`. CameraX pinned at 1.5.3 | Implemented, not device-verified |
+| Own segmentation model | **Not shipped, candidate found**: DocAligner (Apache-2.0, ONNX, PP-LCNet heatmap regression) returns four corners; its own README documents a 5–10 px scaling error at 128–256 px input — exactly what `CornerRefiner` already corrects, so the hybrid is half-built. Needs a runtime, weights and a measurement against the classical path | Researched, not adopted |
+| Dense mesh dewarping | **Needs a model.** The consumer side is already in place: `MeshDewarp` composes a homography with a displacement and one resampling, so a predicted field drops in. Repo locations for the benchmark models could not be verified in this session | Researched, blocked on a model |
+| CameraX HDR/Night extensions | **Not wired, deliberately.** With an extension bound, `ImageAnalysis` may not be bindable (`isImageAnalysisSupported`), so enabling night mode can silently disable detection. That needs its own gate and its own explanation, not a switch | Researched, not adopted |
+| detekt / ktlint | **Planned as its own change.** Landing hundreds of first-run findings alongside behaviour changes destroys the CI signal at the moment it matters | Planned |
+| Multi-module split | Not done: one deployable unit, and the split buys build configuration rather than decoupling | Deferred |
+
+**Known limits**
+
+- No device run. The smart-scan flow, the low-light boost and CameraX 1.5.3 are all unverified.
+- ML Kit's scanner is a **second path, not the foundation**: offline-first still means the app's own
+  pipeline, which needs no Play services and keeps the overlay, gate and coaching.
+- The model research is one verified repository and one Android reference, read directly; the web
+  search tool was unavailable in this session (`anonymous keyless access`), so this is not a survey.
+
+**Next implementation task:** a device run of both capture paths side by side, then the DocAligner
+experiment: runtime, weights, and a recall/corner-error comparison against `DocumentDetector`.
+
+**Files changed:** `data/scan/SmartScanner.kt`, `feature/tools/SmartScanScreen.kt`,
+`feature/tools/ToolsScreen.kt`, `feature/scanner/CameraSession.kt`,
+`feature/scanner/ScannerViewModel.kt`, `feature/scanner/ScannerScreen.kt`,
+`gradle/libs.versions.toml`, `app/build.gradle.kts`, `res/values/strings.xml`,
+`docs/RESEARCH_NOTES.md`, and the dependency, feature, licence and README documents.
+
 ## Work items
 
 Statuses follow the audit's ladder and are not interchangeable: **Not started** → **In progress** →
@@ -602,6 +635,10 @@ usable camera, so the camera path stays at Implemented until a device run is rec
 | 47 | Curvature correction (curved pages) | P1 | Implemented, not device-verified | `domain/imaging/MeshDewarp.kt`, `PageEdits.curl`, `feature/editor` | A symmetric bow about the page's vertical centre applied with the perspective map; the border is fixed by construction and the displacement is bounded to ~4 % of the page height; `curl = 0` is byte-identical to the previous path and asserted as such. Manual control only: no predicted mesh, no spine or multi-fold model | Unit (`MeshDewarpTest`, codec round trip) |
 | 48 | Straightening (tilted pages) | P1 | Implemented, not device-verified | `domain/imaging/SkewEstimator.kt`, `PageEdits.skew`, `feature/editor` | Projection-profile estimate bounded to ±8°, answering zero when there is no clear peak; applied as a rotation of the sampling grid inside `MeshDewarp`, so it shares one resampling with perspective and curvature. Editor slider plus *Auto straighten*, which measures the current preview and adds the result | Unit (`SkewEstimatorTest`, `MeshDewarpTest`, codec) |
 | 49 | Tap to focus and meter | P1 | Implemented, not device-verified | `feature/scanner/CameraSession.kt`, `ScannerScreen` | `FocusMeteringAction` with AF and AE at the tapped point, released to continuous autofocus after 4 s, with a ring drawn where the tap landed | Manual pending |
+| 50 | Smart scan (trained model path) | P1 | Implemented, not device-verified | `data/scan/SmartScanner.kt`, `feature/tools/SmartScanScreen.kt` | ML Kit document scanner in `SCANNER_MODE_FULL`, launched through Activity Result, pages imported via `ImportManager` so they are ordinary documents. Needs Play services; not the default path, and the screen says why | Manual pending |
+| 51 | Low-light boost | P2 | Implemented, not device-verified | `CameraSession.setLowLightBoost`, `ScannerViewModel.trackLowLight` | `enableLowLightBoostAsync` behind `isLowLightBoostSupported`, on below 0.30 mean luminance and off above 0.45. CameraX 1.5.3 is the version floor | Manual pending |
+| 52 | Own segmentation / corner model | P2 | Researched, not adopted | `docs/RESEARCH_NOTES.md` | DocAligner (Apache-2.0, ONNX) returns four corners with a documented 5–10 px error at 128–256 px input; `CornerRefiner` already corrects exactly that. Needs runtime, weights and a comparison against the classical detector | — |
+| 53 | Static analysis (detekt, ktlint) | P2 | Planned | — | Add both with a baseline in a change that touches no application code, so a red build means the new gate found something | — |
 
 ## Risks and blockers
 

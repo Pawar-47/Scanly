@@ -147,6 +147,12 @@ fun ScannerScreen(
         onDispose { session.release() }
     }
 
+    // The camera's own low-light boost, asked for only when the frames say the room is dim. It is
+    // a no-op on every device without the capability, which is most of them.
+    LaunchedEffect(state.lowLight) {
+        session.setLowLightBoost(state.lowLight)
+    }
+
     var linearZoom by remember { mutableFloatStateOf(0f) }
 
     // Where the last tap focused, drawn as a ring that fades: without it a tap on a page that was
