@@ -179,6 +179,9 @@ jobs:
       - name: Verify no credentials are committed
         run: bash .github/scripts/check-secrets.sh
 
+      - name: Verify model artifacts
+        run: bash .github/scripts/check-model-artifacts.sh
+
   instrumented:
     name: Instrumented UI tests (API 34 emulator)
     runs-on: ubuntu-latest

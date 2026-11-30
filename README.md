@@ -88,6 +88,11 @@ Requires JDK 17 and the Android SDK 36 platform. Versions are pinned in
 ## Documentation
 
 - [Architecture](docs/ARCHITECTURE.md)
+- [Offline policy](docs/offline-policy.md)
+- [Performance budget](docs/performance-budget.md)
+- [Testing plan](docs/testing-plan.md)
+- [Model card](docs/model-card.md) — including the model that is **not** bundled, and why
+- [Research notes](docs/RESEARCH_NOTES.md) — what was looked up for the parts this app does not build
 - [Feature matrix](docs/FEATURE_MATRIX.md)
 - [Master work plan and progress checkpoints](docs/MASTER_WORK_PLAN.md)
 - [Testing](docs/TESTING.md)
@@ -95,6 +100,8 @@ Requires JDK 17 and the Android SDK 36 platform. Versions are pinned in
 - [Build and release](docs/BUILD_AND_RELEASE.md)
 - [Open source inventory](docs/OPEN_SOURCE_RESOURCES.md)
 - [Changelog](CHANGELOG.md)
+- Status board: [implementation status](IMPLEMENTATION_STATUS.md), [TODO](TODO.md),
+  [completion checklist](COMPLETION_CHECKLIST.md)
 
 ## Licence
 

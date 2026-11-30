@@ -1,5 +1,42 @@
 # Changelog
 
+## Unreleased — the execution loop's state board, and the foundation it asks for
+
+Engineering milestone, not a store release. **Nothing here has been verified on a device.**
+
+### Added
+
+- **`IMPLEMENTATION_STATUS.md`, `TODO.md`, `COMPLETION_CHECKLIST.md`.** The loop's state files: what is
+  implemented, what is blocked and by what, and what is deferred. They say plainly that no row is
+  **Completed** on code and CI alone, and that two P0 items (a bundled model, a device run) cannot be
+  closed in this workflow.
+- **Named dispatchers** (`core/common/di/AppDispatchers.kt`). Camera analysis, inference, pixel maths,
+  OCR and file I/O are separate names with production defaults, so a caller says what it is doing and a test
+  can replace one kind of work without replacing the others. `ScanProcessor` now runs its pixel maths on
+  `dispatchers.image` instead of an unnamed `Dispatchers.Default`.
+- **Privacy-safe logging** (`core/common/log/ScanlyLog.kt`): severity, tag and a message on one line, with
+  absolute paths, `file://` and `content://` URIs redacted before anything reaches logcat; silent in release
+  builds (`BuildConfig.DEBUG` enables it). `ScanlyLogTest` asserts the redaction and the one-line format.
+- **A model-integrity gate in CI** (`.github/scripts/check-model-artifacts.sh`): presence, SHA-256, a size
+  ceiling and a manifest declaring version, tensors, normalisation and licence for every bundled model. With no
+  model present it passes with an explicit "classical-only build" notice, because a build without a model is a
+  valid build.
+- **The four documents the loop requires**: `docs/offline-policy.md` (what works in airplane mode, the one
+  Play-services exception, and what never leaves the device), `docs/performance-budget.md` (budgets and the
+  bounds enforced in code, with every device figure marked unmeasured), `docs/testing-plan.md` (what each
+  test layer covers and what cannot be tested here) and `docs/model-card.md` (the detector in use, the model
+  slot, and the candidate model with its acceptance procedure).
+
+### Not claimed
+
+- **No multi-module split yet.** The packages are already layered as `core:*` and `feature:*` would be, but
+  the Gradle boundaries are not split: a restructure of that size cannot be attempted without a compiler, so
+  it is the first P0 in `TODO.md` with a step-by-step plan and one green CI run per step.
+- **No bundled model.** `docs/model-card.md` records the slot, the manifest schema and the acceptance
+  procedure; `TODO.md` records the blocker (no weights, no training data, no device to validate on).
+- **No device run.** Capture, auto-capture, enhancement output, OCR accuracy, latency and memory remain
+  unverified, exactly as `IMPLEMENTATION_STATUS.md` says.
+
 ## Unreleased — a trained-model path, low-light boost, and the research behind the rest
 
 Engineering milestone, not a store release. **Nothing here has been verified on a device.**

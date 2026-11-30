@@ -5,6 +5,7 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
+import com.pawar47.scanly.core.common.log.ScanlyLog
 import com.pawar47.scanly.data.ocr.OcrProcessor
 import com.pawar47.scanly.data.prefs.SettingsRepository
 import com.pawar47.scanly.data.repo.DocumentRepository
@@ -203,7 +204,11 @@ class ScannerViewModel(
 
     fun onFlashFeedback() = _state.update { it.copy(flashAt = System.currentTimeMillis()) }
 
-    fun onCameraError(message: String) = _state.update { it.copy(error = message) }
+    fun onCameraError(message: String) {
+        // Privacy-safe by construction: ScanlyLog redacts paths and URIs before anything reaches logcat.
+        ScanlyLog.warn("Scanner", message)
+        _state.update { it.copy(error = message) }
+    }
 
     fun clearError() = _state.update { it.copy(error = null) }
 

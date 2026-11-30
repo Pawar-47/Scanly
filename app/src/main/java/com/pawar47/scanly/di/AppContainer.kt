@@ -1,6 +1,9 @@
 package com.pawar47.scanly.di
 
 import android.content.Context
+import com.pawar47.scanly.BuildConfig
+import com.pawar47.scanly.core.common.di.AppDispatchers
+import com.pawar47.scanly.core.common.log.ScanlyLog
 import com.pawar47.scanly.core.share.ShareManager
 import com.pawar47.scanly.data.db.ScanlyDatabase
 import com.pawar47.scanly.data.export.DocxExporter
@@ -39,6 +42,14 @@ class AppContainer(context: Context) {
 
     val context: Context get() = appContext
 
+    /** Named dispatchers, so a test can replace one kind of work without replacing the others. */
+    val dispatchers: AppDispatchers = AppDispatchers.Default
+
+    init {
+        // Debug builds narrate; a shipped APK does not describe what the scanner is doing.
+        ScanlyLog.enabled = BuildConfig.DEBUG
+    }
+
     val database: ScanlyDatabase by lazy { ScanlyDatabase.build(appContext) }
 
     val storage: DocumentStorage by lazy { DocumentStorage(appContext) }
@@ -67,7 +78,7 @@ class AppContainer(context: Context) {
         )
     }
 
-    val scanProcessor: ScanProcessor by lazy { ScanProcessor(storage) }
+    val scanProcessor: ScanProcessor by lazy { ScanProcessor(storage, dispatchers) }
 
     val documentExporter: DocumentExporter by lazy { DocumentExporter(storage) }
 

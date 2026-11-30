@@ -2,6 +2,7 @@ package com.pawar47.scanly.data.scan
 
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import com.pawar47.scanly.core.common.di.AppDispatchers
 import com.pawar47.scanly.core.imaging.BitmapIo
 import com.pawar47.scanly.core.imaging.Bitmaps
 import com.pawar47.scanly.core.imaging.ImageOps
@@ -20,7 +21,6 @@ import com.pawar47.scanly.domain.model.PageEdits
 import com.pawar47.scanly.domain.model.Quad
 import com.pawar47.scanly.domain.model.SignaturePlacement
 import com.pawar47.scanly.domain.model.TextNote
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
 
@@ -33,7 +33,11 @@ import java.io.File
  * rendering, first-time capture processing and editor re-processing all run through the same
  * `applyEdits`, which is what keeps a preview identical to the saved result.
  */
-class ScanProcessor(private val storage: DocumentStorage) {
+class ScanProcessor(
+    private val storage: DocumentStorage,
+    /** Named dispatchers: pixel maths belongs on the image dispatcher, not on any caller's. */
+    private val dispatchers: AppDispatchers = AppDispatchers.Default,
+) {
 
     data class Outcome(
         val page: NewPage,
@@ -52,7 +56,7 @@ class ScanProcessor(private val storage: DocumentStorage) {
         preset: FilterPreset,
         quality: Int = 88,
         maxDimension: Int = 2400,
-    ): Outcome? = withContext(Dispatchers.Default) {
+    ): Outcome? = withContext(dispatchers.image) {
         if (!originalFile.exists()) return@withContext null
 
         val bitmap = BitmapIo.decodeFile(originalFile, maxDimension) ?: return@withContext null
@@ -113,7 +117,7 @@ class ScanProcessor(private val storage: DocumentStorage) {
         edits: PageEdits,
         maxDimension: Int = 900,
         signatureFiles: Map<Long, File> = emptyMap(),
-    ): String? = withContext(Dispatchers.Default) {
+    ): String? = withContext(dispatchers.image) {
         val original = File(page.originalPath)
         if (!original.exists()) return@withContext null
 
@@ -141,7 +145,7 @@ class ScanProcessor(private val storage: DocumentStorage) {
         quality: Int = 88,
         maxDimension: Int = 2400,
         signatureFiles: Map<Long, File> = emptyMap(),
-    ): Rendered? = withContext(Dispatchers.Default) {
+    ): Rendered? = withContext(dispatchers.image) {
         val original = File(page.originalPath)
         if (!original.exists()) return@withContext null
 
