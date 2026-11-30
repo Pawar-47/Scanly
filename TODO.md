@@ -5,13 +5,12 @@ cannot move is still visible rather than silently dropped.
 
 ## P0 — release blocker
 
-- [ ] **Split the Gradle build into the required modules.** Planned order, one green CI run per step:
-      `core:common` (dispatchers, logging, result types) → `core:model` (documents, pages, edits) →
-      `core:image` (pixel maths) → `core:testing` (shared fixtures) → `feature:*` (capture, detect,
-      geometry, enhance, ocr, documents, export) → `native:scanner`. Package names stay unchanged, so
-      imports move without being rewritten. Blocker: a restructure of this size cannot be attempted
-      without a compiler; this workflow has no Android SDK, so each step must be verified by CI before the
-      next one starts.
+- [ ] **Split the Gradle build into the required modules.** Planned order:
+      `core:common` (dispatchers, logging, profiler, result types) → `core:model` (documents, pages,
+      edits) → `core:image` (pixel maths) → `core:testing` (shared fixtures) → `feature:*` (capture, detect,
+      geometry, enhance, ocr, documents, export) → `native:scanner`. Package names stay unchanged, so imports
+      move without being rewritten. **Do this last, in one step, immediately before the end-of-loop CI run**, and
+      keep one CI run available to fix what the restructure breaks.
 - [ ] **Only when a device run happens:** score the bundled model against the classical detector on
       labelled photographs, and record the result in `docs/TESTING.md`. There is no fixture set here, and
       no accuracy figure is claimed until that run exists. This is **not a gate** on the build.
@@ -45,8 +44,9 @@ cannot move is still visible rather than silently dropped.
 
 ## Done when the loop is read again
 
-Every P0 in this file that can be done without hardware is closed: the model is bundled and arbitrated,
-the pipeline runs on a real Android runtime, and the foundation pieces exist. Device verification is **not a
-gate**: it belongs to the product owner, on their hardware, whenever they choose. What remains above are code
-items and optional measurements, each with its reason stated, and nothing is marked verified that a CI run has
-not shown.
+Every P0 that can be done without hardware is closed: the model is bundled and arbitrated, the pipeline runs
+on a real Android runtime, splitting and blank-page detection are wired, and export can be cancelled and
+retried. The **module split is deliberately last**, immediately before the end-of-loop CI run: a restructure
+touching every file must be verified by a build, and running that build before the rest of the loop is finished
+would spend the one verification pass too early. Device verification is **not a gate** — it belongs to the product
+owner, on their hardware, whenever they choose. Nothing above is marked verified that a CI run has not shown.
