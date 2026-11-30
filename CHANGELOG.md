@@ -1,5 +1,19 @@
 # Changelog
 
+## Unreleased — a line is selectable at any zoom
+
+### Changed
+
+- **The text tap follows the zoom.** The page is drawn with a zoom and a pan on top of the fitted rect, so the
+  tap is now undone through that same transform before it is mapped to the page
+  (`graphicsLayer` scales about the layer's centre and then translates, and the inverse is the same in reverse).
+  The earlier version refused a tap on a zoomed page; that refusal is gone, and reading a word at 4× now works.
+
+### Not claimed
+
+- The mapping is arithmetic and unit-testable only through the sheet's behaviour; nothing here is verified on a
+  device.
+
 ## Unreleased — tap a line in a page and take its text
 
 ### Added

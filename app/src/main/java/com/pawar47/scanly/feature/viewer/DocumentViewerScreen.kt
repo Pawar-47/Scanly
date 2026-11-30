@@ -615,30 +615,35 @@ private fun ZoomablePage(
                 detectTapGestures(
                     onLongPress = { onLongPress() },
                     onTap = { position ->
-                        // The boxes describe the fitted page, so a tap is only read there: on a zoomed
-                        // page the pinch gesture owns the frame, and a tap mapped through the zoom
-                        // would be a box that is not where the word is.
-                        if (scale > 1.05f) return@detectTapGestures
                         val viewWidth = size.width.toFloat()
                         val viewHeight = size.height.toFloat()
                         val aspect = if (page.height <= 0) 0f else page.width.toFloat() / page.height
                         if (viewWidth <= 0f || viewHeight <= 0f || aspect <= 0f) {
                             return@detectTapGestures
                         }
+                        // The page is drawn with a zoom and a pan on top of the fitted rect, so the tap
+                        // is undone through that transform first: `graphicsLayer` scales about the
+                        // layer's centre and then translates, and the inverse is the same in reverse.
+                        val centreX = viewWidth / 2f
+                        val centreY = viewHeight / 2f
+                        val zoom = scale.coerceAtLeast(1f)
+                        val pointX = centreX + (position.x - offset.x - centreX) / zoom
+                        val pointY = centreY + (position.y - offset.y - centreY) / zoom
+
                         val viewAspect = viewWidth / viewHeight
                         val imageWidth = if (aspect > viewAspect) viewWidth else viewHeight * aspect
                         val imageHeight = if (aspect > viewAspect) viewWidth / aspect else viewHeight
                         val left = (viewWidth - imageWidth) / 2f
                         val top = (viewHeight - imageHeight) / 2f
-                        if (position.x < left || position.x > left + imageWidth) {
+                        if (pointX < left || pointX > left + imageWidth) {
                             return@detectTapGestures
                         }
-                        if (position.y < top || position.y > top + imageHeight) {
+                        if (pointY < top || pointY > top + imageHeight) {
                             return@detectTapGestures
                         }
                         onTapLine(
-                            ((position.x - left) / imageWidth).coerceIn(0f, 1f),
-                            ((position.y - top) / imageHeight).coerceIn(0f, 1f),
+                            ((pointX - left) / imageWidth).coerceIn(0f, 1f),
+                            ((pointY - top) / imageHeight).coerceIn(0f, 1f),
                         )
                     },
                 )
