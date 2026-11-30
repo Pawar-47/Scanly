@@ -89,6 +89,14 @@ row says exactly what it is — implemented, and backed by the tests it names.
       stated reason otherwise, with a fallback to the plain session when a vendor extension will not bind and
       a reset on the lens switch. HDR is not offered. Unverified on a device.
 
+- [x] **Searchable-PDF metadata.** `PdfBoxExporter` writes title, author and creator `Scanly`, tags as
+      subject and keywords, and the export time as creation/modification date; the plain image PDF cannot
+      carry any (the platform `PdfDocument` exposes no document information) and that is stated.
+- [x] **A generated golden corpus.** `GoldenCorpusTest` holds one page per audit family with every stage's
+      invariant, generated from geometry so there are no binary fixtures to explain or rot.
+- [x] **Used heap in the debug capture line.** `MemoryReport` appends the runtime's used heap to
+      `CaptureProfiler`'s report, so one debug line carries timings and cost. Peak heap is not measured.
+
 ## In progress
 
 - [ ] **Multi-module split** (`core:common`, `core:image`, `core:model`, `feature:*`, `native:scanner`).

@@ -82,6 +82,8 @@ from CamScanner, iScanner or Adobe Scan are used.
 | Search by name and tags | Implemented | `LibraryQuery.matchesText` (unit-tested) |
 | Tags on a document | Implemented | Add and remove tags in the viewer's actions sheet; trimmed, de-duplicated, capped at 24; search matches them |
 | Search inside recognised text | Implemented (engine pending) | `PageDao.documentIdsMatching` — returns matches once OCR writes `ocrText` |
+| Golden corpus (generated) | Implemented | `GoldenCorpusTest` | One generated page per audit family — flat paper, a shadow gradient, thin print, a tilted page, a curled page, a two-page spread — with every stage's invariant, plus black-and-white purity and preset size. A single gate that fails when any stage regresses, with no binary fixtures. **Not photographs**, and nothing claimed about a real camera |
+| Searchable PDF metadata | Implemented | `PdfBoxExporter` writes title, author and creator `Scanly`, the document's tags as subject and keywords, and the export time as creation/modification date. The plain image PDF carries none — the platform `PdfDocument` exposes no document information |
 | Sort (date/name/size) | Implemented | `LibraryQuery.applySort`, tested |
 | Filter (all/favourites/scanned/imported/pdf/trash) | Implemented | `LibraryQuery.applyFilter`, tested |
 | Grid and list layouts | Implemented | `DocumentCard`, persisted in DataStore |

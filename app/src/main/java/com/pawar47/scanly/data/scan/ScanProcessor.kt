@@ -5,6 +5,7 @@ import android.graphics.BitmapFactory
 import com.pawar47.scanly.core.common.di.AppDispatchers
 import com.pawar47.scanly.core.common.log.ScanlyLog
 import com.pawar47.scanly.core.common.perf.CaptureProfiler
+import com.pawar47.scanly.core.common.perf.MemoryReport
 import com.pawar47.scanly.core.imaging.BitmapIo
 import com.pawar47.scanly.core.imaging.Bitmaps
 import com.pawar47.scanly.core.imaging.ImageOps
@@ -127,7 +128,10 @@ class ScanProcessor(
         profiler.end("thumbnails", thumbnailStart)
 
         if (!bitmap.isRecycled) bitmap.recycle()
-        ScanlyLog.debug("Capture", profiler.report())
+        ScanlyLog.debug(
+            "Capture",
+            "${profiler.report()}, heap ${MemoryReport.usedMegabytes()} MB",
+        )
 
         Outcome(
             pageThumbnailPath = pageThumbnailPath,

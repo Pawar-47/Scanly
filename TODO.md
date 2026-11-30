@@ -28,7 +28,8 @@ cannot move is still visible rather than silently dropped.
 - [ ] **HDR through CameraX Extensions.** The same session-level mechanism as night mode
       (`CameraSession.setNightMode`) with `ExtensionMode.HDR`, gated the same way. Night is bound and
       gated; HDR is not offered because it has never been bound.
-- [ ] **Export metadata and optional watermark** (title, author, creation date, keywords, page count).
+- [ ] **Optional watermark on export.** Metadata is written for the searchable PDF now; a watermark is a
+      setting plus a draw on each page, and the plain image PDF is where it belongs.
 - [ ] **Export history** with the paths and sizes of what was written.
 - [ ] **Searchable-PDF text layer for right-to-left scripts.** Blocked on an embeddable Arabic/Urdu font
       with a permissible licence; the layer is Latin-only today and the app says so.
@@ -39,9 +40,10 @@ cannot move is still visible rather than silently dropped.
 - [ ] Additional OCR scripts beyond the six supported.
 - [ ] Advanced export presets (per-page DPI, colour profiles).
 - [ ] Device-tier profiles for low-, mid- and high-end hardware, with adaptive analysis resolution.
-- [ ] Golden-image corpus and the CI job that compares against it.
-- [ ] **Memory instrumentation in debug builds.** Stage timings are recorded now
-      (`CaptureProfiler`, logged in debug builds); peak heap and bitmap accounting are not.
+- [ ] **Golden images from photographs.** The generated corpus exists (`GoldenCorpusTest`); a corpus of real
+      captures with a perceptual and OCR-based comparison is still to be built, and it needs a device.
+- [ ] **Peak-heap accounting in debug builds.** Stage timings and used heap are logged now
+      (`CaptureProfiler`, `MemoryReport`); peak heap and per-allocation accounting are not.
 
 ## Done when the loop is read again
 

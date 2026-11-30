@@ -24,6 +24,7 @@ import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.FileInputStream
 import java.io.FileOutputStream
+import java.util.Calendar
 
 /**
  * Writes a PDF with an invisible, selectable text layer.
@@ -137,6 +138,21 @@ class PdfBoxExporter(
             }
 
             if (pdf.numberOfPages == 0) return@withContext null
+
+            // Metadata belongs in a PDF that carries a text layer: this is a real PDF, not an image
+            // bundle. The page count is inherent, the creation date is this export, and the tags become
+            // keywords, so a reader's file list shows something a person chose.
+            pdf.documentInformation.apply {
+                title = document.title
+                author = AUTHOR
+                creator = AUTHOR
+                subject = document.tags.joinToString(", ")
+                keywords = document.tags.joinToString(", ")
+                val now = Calendar.getInstance()
+                creationDate = now
+                modificationDate = now
+            }
+
             pdf.save(scratch)
             if (target.exists()) target.delete()
             if (!scratch.renameTo(target)) {
@@ -154,6 +170,11 @@ class PdfBoxExporter(
             runCatching { pdf.close() }
             if (scratch.exists()) scratch.delete()
         }
+    }
+
+    private companion object {
+        /** Written into every exported PDF's author and creator fields. */
+        const val AUTHOR = "Scanly"
     }
 }
 

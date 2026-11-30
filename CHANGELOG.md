@@ -1,5 +1,27 @@
 # Changelog
 
+## Unreleased — the searchable PDF carries metadata, and a generated golden corpus gates the stages
+
+### Added
+
+- **PDF metadata on the searchable export** (`PdfBoxExporter`): title, author and creator `Scanly`, the
+  document's tags as subject and keywords, and the export time as creation/modification date. The plain image
+  PDF cannot carry metadata at all — the platform `PdfDocument` exposes no document information — and the model
+  card says so rather than pretending both exports are equal.
+- **A generated golden corpus** (`GoldenCorpusTest`): one page per audit family — flat paper, a shadow
+  gradient, thin print, a tilted page, a curled page, a two-page spread — with every stage's invariant on it,
+  plus the black-and-white purity rule and a size check for every preset. It is a single gate that fails when
+  any stage regresses, done without binary fixtures: each page is generated from its geometry, so the corpus is
+  reviewable and cannot rot into screenshots nobody can explain. What it is **not**: a substitute for
+  photographs, and nothing in it is claimed about a real camera.
+- **Used heap in the debug capture line**: `CaptureProfiler`'s report now ends with the runtime's used heap in
+  MiB (`MemoryReport`), so one debug log line carries both the stage timings and the memory cost of a page.
+
+### Not claimed
+
+- Peak heap and per-allocation accounting are not measured; `MemoryReport` is the plain runtime figure.
+- Still no device figure of any kind.
+
 ## Unreleased — the camera's night extension, gated so it cannot blind the scanner
 
 ### Added

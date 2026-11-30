@@ -11,6 +11,7 @@ What is tested, what is not, and what would have to exist before a claim of "ver
 | Android lint | CI (`:app:lintDebug`) | Resource, API-level and manifest correctness; fails the build |
 | Instrumented tests | CI emulator (API 34, `main` and manual runs) | Compose composition, navigation, RTL and dark theme |
 | Emulator pipeline tests | CI emulator (API 34) | The model loads and honours its contract, a capture becomes a page plus a thumbnail, and a page with no detectable boundary still produces a page (`ScanPipelineDeviceTest`). This is the only place the pipeline runs on a real Android runtime |
+| Golden corpus (generated) | JVM, in the unit-test run | `GoldenCorpusTest`: one page per audit family with every stage's invariant. A single gate that fails when any stage regresses; generated from geometry, so it has no binary fixtures to rot |
 | Build gates | CI | Debug APK, release APK, release AAB, signature verification, licence and secret inventories, model-artifact integrity |
 | Manual device run | Human, on a phone | Everything about a camera, and real OCR accuracy |
 

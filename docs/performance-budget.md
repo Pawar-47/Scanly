@@ -29,12 +29,13 @@ What *is* fixed in code — resolutions, throttles and bounds — is stated exac
 `ScanlyLog` prints one line **in debug builds only**:
 
 ```
-D/Capture: detect 42 ms, render 318 ms, thumbnails 21 ms, total 381 ms
+D/Capture: detect 42 ms, render 318 ms, thumbnails 21 ms, total 381 ms, heap 96 MB
 ```
 
 Nothing is stored and nothing is uploaded; the line exists so a device run produces these numbers without a
 profiler attached. The totals are the sum of the stages rather than wall clock, because overlapping stages
-would be counted twice.
+would be counted twice, and the heap figure is the runtime's plain used heap (`MemoryReport`) — peak heap and
+per-allocation accounting are not measured.
 
 ## Bounds that are deliberately enforced in code
 
