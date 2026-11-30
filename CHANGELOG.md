@@ -1,5 +1,26 @@
 # Changelog
 
+## Unreleased — the UX loop's status files, a real splash, and a scan tap you can feel
+
+### Added
+
+- **A splash on every supported version.** `androidx.core:core-splashscreen` 1.0.1, installed before
+  `super.onCreate`, with `Theme.Scanly.Starting` as the activity theme: `windowSplashScreenBackground` is
+  the app's own canvas colour (night-aware, so one style covers both themes), the icon is the launcher
+  foreground, and `postSplashScreenTheme` hands over to `Theme.Scanly`. Android 12+ already showed a
+  splash; Android 10 and 11 used to flash a blank canvas on a cold start.
+- **`UX_STATUS.md`, `UX_BACKLOG.md` and `UX_COMPLETION_CHECKLIST.md`**, the staged loop's own status
+  files. They record what is done, what is blocked on hardware, and the deliberate deviations from the
+  brief — Material 3 components, Hilt, Navigation Compose, screenshot tests and the emulator CI job —
+  so a decision is written down rather than silently skipped.
+- **A haptic on the scan action.** The scan hands the user to Google's activity, so a light tick on the
+  raised button is the only feedback this app can give before that screen appears.
+
+### Not claimed
+
+- No TalkBack, font-scale, contrast or screenshot pass exists: `UX_COMPLETION_CHECKLIST.md` leaves
+  those boxes open and says what each one needs.
+
 ## Unreleased — one scan path: Google's scanner, opened straight away
 
 ### Removed

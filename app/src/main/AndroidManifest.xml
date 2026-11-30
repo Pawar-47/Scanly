@@ -34,7 +34,7 @@
             android:configChanges="orientation|screenSize|screenLayout|keyboardHidden|uiMode|smallestScreenSize|density"
             android:exported="true"
             android:launchMode="singleTop"
-            android:theme="@style/Theme.Scanly"
+            android:theme="@style/Theme.Scanly.Starting"
             android:windowSoftInputMode="adjustResize">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />

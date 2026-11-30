@@ -9,6 +9,7 @@ import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.fragment.app.FragmentActivity
 
 /**
@@ -23,6 +24,9 @@ class MainActivity : FragmentActivity() {
     private var sharedImage: Uri? by mutableStateOf(null)
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        // Installed before super.onCreate so the system splash is this app's, on Android 10 and 11
+        // as well as the platform's own on 12+: the launch frame is never a blank canvas.
+        installSplashScreen()
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         sharedImage = extractSharedImage(intent)

@@ -28,6 +28,7 @@ informed feature research only.
 |---|---|
 | `androidx.compose:compose-bom` | Aligns all Compose artifact versions |
 | `androidx.core:core-ktx` | Core Android extensions, FileProvider, WindowCompat |
+| `androidx.core:core-splashscreen` | The launch splash on Android 10 and 11 as well as the platform's own on 12+, from one theme |
 | `androidx.activity:activity-compose` | Compose host activity, edge-to-edge |
 | `androidx.lifecycle:lifecycle-runtime-ktx` | Lifecycle-aware scopes |
 | `androidx.lifecycle:lifecycle-runtime-compose` | `collectAsStateWithLifecycle` |

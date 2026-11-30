@@ -89,9 +89,8 @@ this work. Sideload `Scanly.apk` from the latest successful CI run and work thro
 the manual pass at the top is the list that still applies. The capture-scenario table below it is kept
 as the record of the viewfinder that was removed, not as scenarios the app still has.
 
-CI runs lint, the unit tests, the debug and release builds, the licence and secret checks and the
-model-integrity gate. The instrumented tests are in the repository and run on demand against any attached
-device:
+CI runs lint, the unit tests, the debug and release builds, and the licence and secret checks. The
+instrumented tests are in the repository and run on demand against any attached device:
 
 ```bash
 ./gradlew :app:connectedDebugAndroidTest
@@ -114,6 +113,8 @@ device:
 - [Changelog](CHANGELOG.md)
 - Status board: [implementation status](IMPLEMENTATION_STATUS.md), [TODO](TODO.md),
   [completion checklist](COMPLETION_CHECKLIST.md)
+- UX loop: [UX status](UX_STATUS.md), [UX backlog](UX_BACKLOG.md),
+  [UX completion checklist](UX_COMPLETION_CHECKLIST.md)
 
 ## Licence
 

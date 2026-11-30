@@ -9,6 +9,7 @@ CI fails if a coordinate in `gradle/libs.versions.toml` is missing from that inv
 |---|---|---|---|
 | Jetpack Compose (`compose-bom`, ui, foundation, animation) | 2025.06.01 | UI toolkit | Views/XML (no declarative state model) |
 | `androidx.core:core-ktx` | 1.16.0 | FileProvider, WindowCompat | — |
+| `androidx.core:core-splashscreen` | 1.0.1 | The Android 12+ splash API on Android 10 and 11 too, from one theme (`Theme.Scanly.Starting`) | Platform splash only (Android 12+ shows it; 10 and 11 flash a blank canvas) |
 | `androidx.activity:activity-compose` | 1.10.1 | Compose host, edge-to-edge, result contracts | — |
 | `androidx.lifecycle:*` | 2.9.1 | ViewModel, lifecycle-aware flow collection | — |
 | `androidx.room:*` | 2.8.5 | Document/page/folder metadata with compile-time query checking | Raw SQLite (error-prone, no migrations framework) |

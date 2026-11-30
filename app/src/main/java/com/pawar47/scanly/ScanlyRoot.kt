@@ -37,6 +37,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
@@ -281,6 +283,9 @@ private fun BarItem(
 @Composable
 private fun ScanAction(onClick: () -> Unit) {
     val colors = ScanlyTheme.colors
+    // The scan hands the user to another app's screen, so the tap needs its own confirmation: a
+    // light haptic here is the only feedback this app can give before Google's scanner appears.
+    val haptics = LocalHapticFeedback.current
     Box(
         modifier = Modifier
             .size(56.dp)
@@ -290,7 +295,10 @@ private fun ScanAction(onClick: () -> Unit) {
                 interactionSource = remember { MutableInteractionSource() },
                 indication = null,
                 role = Role.Button,
-                onClick = onClick,
+                onClick = {
+                    haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                    onClick()
+                },
             ),
         contentAlignment = Alignment.Center,
     ) {
