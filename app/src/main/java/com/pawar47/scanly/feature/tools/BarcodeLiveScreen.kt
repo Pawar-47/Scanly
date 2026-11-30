@@ -58,7 +58,7 @@ import com.pawar47.scanly.core.designsystem.components.SText
 import com.pawar47.scanly.core.designsystem.components.ScanlyIcon
 import com.pawar47.scanly.core.imaging.BitmapIo
 import com.pawar47.scanly.data.tools.BarcodeReader
-import com.pawar47.scanly.feature.scanner.CameraSession
+import com.pawar47.scanly.data.camera.CameraSession
 import java.io.File
 import kotlinx.coroutines.launch
 
@@ -109,9 +109,6 @@ fun BarcodeLiveScreen(
         CameraSession(
             context = context,
             lifecycleOwner = lifecycleOwner,
-            // The barcode viewfinder wants the camera and the shutter, not the page detector or the
-            // frame-quality coaching, so the analysis result is discarded unread.
-            onDetection = { _, _, _ -> },
             onCameraError = { failed = true },
         )
     }

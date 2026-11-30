@@ -1,5 +1,42 @@
 # Changelog
 
+## Unreleased — one scan path: Google's scanner, opened straight away
+
+### Removed
+
+- **Scanly's own viewfinder, and everything that existed only for it.** The scan tap now opens Google's
+  ML Kit document scanner with nothing in between: no explanatory paragraph, no "Start smart scan"
+  button, no intermediate screen. Deleted in the same change, because a second scan path meant a second
+  set of results to learn:
+  - `ScannerScreen`, `ScannerViewModel`, the CameraX analysis stream and its model participation;
+  - the classical detector (`DocumentDetector`), corner refinement, boundary arbitration and crop
+    validation (`CornerRefiner`, `BoundaryArbitration`, `DocumentCrop`, `PageBoundaryDetector`);
+  - the bundled DocAligner corner model (`ModelPageDetector`) and its 2.3 MB asset and manifest;
+  - the capture gate, the frame-quality veto, the coaching, the capture modes and the guides
+    (`CaptureGate`, `FrameQuality`, `CaptureMode`);
+  - the two-page spread splitter, the blank-page notice and the stage timings
+    (`PageSplitter`, `BlankPage`, `CaptureProfiler`, `MemoryReport`);
+  - their unit tests, the synthetic detection benchmark, the instrumented pipeline test, the
+    model-integrity CI gate and its script, the TensorFlow Lite dependency, the CameraX extensions
+    dependency and the proguard rules that existed for TFLite.
+
+### Changed
+
+- **The scan action is the whole scanning story.** `Dest.SmartScan` is opened by the raised scan
+  button, Home, Library and the Tools row; it starts the Play services flow on first composition,
+  closes itself when the scan is cancelled, and shows one line if the device cannot run it at all.
+  A scan now imports its pages through `ImportManager` as an ordinary document — cropped, straightened
+  and cleaned by Google's models, with its review step before the pages come back.
+- **CameraX remains, for the code reader only.** `data/camera/CameraSession.kt` keeps preview, still
+  capture, torch, zoom, tap-to-focus and lens switch, and nothing else; `ScanProcessor` keeps the
+  rendering that the editor, the viewer and the exports need (`renderPreview`, `reprocess`).
+
+### Not claimed
+
+- Nothing here was seen on a device. Google's flow cannot be exercised in this workflow, and page
+  detection and recognition quality remain unmeasured — `docs/model-card.md` says so, and no figure is
+  claimed anywhere.
+
 ## Unreleased — Smart scan by default, and a shutter that can fire
 
 ### Changed

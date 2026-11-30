@@ -5,7 +5,6 @@ import com.pawar47.scanly.BuildConfig
 import com.pawar47.scanly.core.common.di.AppDispatchers
 import com.pawar47.scanly.core.common.log.ScanlyLog
 import com.pawar47.scanly.core.share.ShareManager
-import com.pawar47.scanly.domain.imaging.PageBoundaryDetector
 import com.pawar47.scanly.data.db.ScanlyDatabase
 import com.pawar47.scanly.data.export.DocxExporter
 import com.pawar47.scanly.data.export.DocumentExporter
@@ -23,7 +22,6 @@ import com.pawar47.scanly.data.repo.DocumentRepository
 import com.pawar47.scanly.data.repo.FolderRepository
 import com.pawar47.scanly.data.repo.ImportManager
 import com.pawar47.scanly.data.repo.SignatureRepository
-import com.pawar47.scanly.data.scan.ModelPageDetector
 import com.pawar47.scanly.data.scan.ScanProcessor
 import com.pawar47.scanly.data.security.LockStore
 import com.pawar47.scanly.data.storage.DocumentStorage
@@ -80,17 +78,8 @@ class AppContainer(context: Context) {
         )
     }
 
-    /**
-     * The bundled DocAligner corner model. It is constructed eagerly but loads lazily on the first
-     * still, and every failure — missing asset, bad tensor shape, interpreter that will not start —
-     * makes it answer `null`, which leaves the classical detector in charge.
-     */
-    val modelDetector: PageBoundaryDetector by lazy {
-        ModelPageDetector(appContext, dispatchers)
-    }
-
     val scanProcessor: ScanProcessor by lazy {
-        ScanProcessor(storage, dispatchers, modelDetector)
+        ScanProcessor(storage, dispatchers)
     }
 
     val documentExporter: DocumentExporter by lazy { DocumentExporter(storage) }

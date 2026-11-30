@@ -7,19 +7,11 @@ built with Kotlin and Jetpack Compose on a design system written for this app �
 
 ## What it does today
 
-- **Scan with Google's ML Kit scanner by default**: one tap on Scan opens its on-device document
-  scanner — auto-crop, rotation, cleaning and its own review step — and the pages come back as an
-  ordinary document. It needs Google Play services; a device that cannot run it lands on Scanly's
-  own viewfinder instead of a dead screen, and the viewfinder stays one tap away in Tools.
-- **Scan** with CameraX: live preview, page-edge detection that refuses walls, doors and floors
-  instead of capturing them, **a bundled trained corner model** (DocAligner `lcnet100`, 2.3 MB,
-   Apache-2.0, on-device TensorFlow Lite) arbitrated against the classical detector, corners refined
-  onto the edges actually in the frame, automatic capture
-  only at high confidence and only when the frame is sharp, lit and glare-free, automatic cropping
-  of the captured still, manual shutter, torch, zoom, **tap to focus and meter at the point you
-  touch**, the camera's own **low-light boost** switched on when the frames say the room is dim,
-  camera switch, multi-page sessions, and a tap on a captured thumbnail to review the processed page
-  in the editor.
+- **Scan with Google's ML Kit document scanner**: one tap on Scan opens it — auto-crop, rotation,
+  cleaning and its own review step — and the pages come back as an ordinary document. It is the
+  only scan path in the app: Scanly's own CameraX viewfinder, its page detector, its bundled corner
+  model and its automatic shutter were removed, so there is one place where a page is found and one
+  result to learn.
 - **Correct** captures in pure Kotlin: homography perspective correction with bilinear resampling,
   **curvature correction** for a page that bows towards the camera and **straightening** measured
   from the tilt of the text lines — all three in one resampling, so the page is never softened
@@ -43,8 +35,7 @@ built with Kotlin and Jetpack Compose on a design system written for this app �
   carries the recognised Latin text, JPEG or lossless PNG pages, one `.txt` of recognised text, or
   a single ZIP of the selection — all staged in the export cache, never in the document
   directory.
-- **Tools** that do real work on device: import files, **Scanly's own viewfinder** for the pages
-  Google's scanner gets wrong and for the device it will not run on, one PDF from many photos,
+- **Tools** that do real work on device: import files, one PDF from many photos,
   **PDF page operations** (merge several files, keep, reorder,
   rotate or extract pages with a selection like `1-3,5`, split one file into a PDF per page), QR and
   barcode reading from a photo or from the camera, and duplicate detection with "keep the oldest,
@@ -94,9 +85,9 @@ Requires JDK 17 and the Android SDK 36 platform. Versions are pinned in
 ## Try it on your device
 
 Device testing is yours to do whenever you like, on whatever hardware you like — it is **not a gate** on
-this work. Sideload `Scanly.apk` from the latest successful CI run and work through `docs/TESTING.md`: each
-row is one scenario (paper size, orientation, lighting, shadow, glare, consecutive captures, camera
-interruption) with a place to record what happened.
+this work. Sideload `Scanly.apk` from the latest successful CI run and work through `docs/TESTING.md`:
+the manual pass at the top is the list that still applies. The capture-scenario table below it is kept
+as the record of the viewfinder that was removed, not as scenarios the app still has.
 
 CI runs lint, the unit tests, the debug and release builds, the licence and secret checks and the
 model-integrity gate. The instrumented tests are in the repository and run on demand against any attached

@@ -4,8 +4,9 @@ Updated after every completed milestone and every blocked or deferred item.
 
 ## Current phase
 
-Milestone 11 (CI, release, documentation) — with Milestone 3 now complete: the classical detector **and** a
-bundled trained model, arbitrated between. Milestone 9 stays blocked on physical hardware.
+Milestone 11 (CI, release, documentation). Milestone 9 stays blocked on physical hardware. Scanning
+is a single path now — Google's ML Kit document scanner — and the app's own viewfinder is gone; the
+entry below records what that removed.
 
 ## How to read the statuses
 
@@ -24,17 +25,12 @@ row says exactly what it is — implemented, and backed by the tests it names.
 - [x] Single deployable Android project: Kotlin, Compose, CameraX, Room, DataStore, WorkManager
       (`app/`, `gradle/libs.versions.toml`)
 - [x] Design system of this app's own (no Material 3) with colour, type, spacing and radius tokens
-- [x] CI pipeline: lint, unit tests, debug APK, release APK, release AAB, instrumented tests on an
-      emulator, licence-inventory and secret checks (`.github/workflows/ci.yml`)
-- [x] Classical page detector with geometric gates and synthetic before/after tests
-      (`domain/imaging/DocumentDetector.kt`)
-- [x] Corner refinement onto the edges actually in the frame (`CornerRefiner.kt`)
+- [x] CI pipeline: lint, unit tests, debug APK, release APK, release AAB, licence-inventory and secret
+      checks (`.github/workflows/ci.yml`); instrumented tests exist and run on demand against a device
 - [x] Perspective correction, curvature correction, straightening in one resampling
       (`PerspectiveTransform`, `MeshDewarp`, `SkewEstimator`)
-- [x] CameraX capture pipeline: preview, analysis, capture, torch, zoom, tap-to-focus and meter,
-      low-light boost, lifecycle and error recovery (`feature/scanner/*`)
-- [x] Capture gating: stability, confidence, frame-quality veto, coaching
-      (`CaptureGate`, `FrameQuality`)
+- [x] Camera for the code reader: preview, capture, torch, zoom, tap-to-focus, lens switch
+      (`data/camera/CameraSession.kt`)
 - [x] Enhancement presets with illumination flattening, shadow removal, denoise, conservative
       sharpening, adaptive thresholding and speck cleanup (`Enhancer.kt`)
 - [x] On-device OCR for six scripts, per-page storage and re-run (`data/ocr/*`, `OcrProcessor`)
@@ -46,41 +42,22 @@ row says exactly what it is — implemented, and backed by the tests it names.
       (merge, reorder, extract, rotate, split) (`data/export`, `data/pdf`)
 - [x] Signatures, highlights, ink, notes, page redaction — all parameters, all reversible
 - [x] App lock: PBKDF2 record sealed with an Android Keystore key, PIN or biometrics
-- [x] Optional ML path with a trained model (ML Kit document scanner) beside the classical one
-- [x] Named dispatchers for camera, inference, image, OCR and I/O
+- [x] The one scan path: Google's ML Kit document scanner (`feature/tools/SmartScanScreen.kt`,
+      `data/scan/SmartScanner.kt`)
+- [x] Named dispatchers for image, OCR, inference and I/O
       (`core/common/di/AppDispatchers.kt`)
 - [x] Privacy-safe structured logging with path and URI redaction
       (`core/common/log/ScanlyLog.kt`)
-- [x] Model-artifact integrity gate in CI (`.github/scripts/check-model-artifacts.sh`)
 
-- [x] **A bundled trained model.** DocAligner `lcnet100` FP16 (2,434,328 bytes, Apache-2.0 weights,
-      MIT-licensed TFLite export) runs through TensorFlow Lite on the same analysis plane as the classical
-      detector, behind `PageBoundaryDetector` and arbitrated by `BoundaryArbitration`
-      (`data/scan/ModelPageDetector.kt`, `domain/imaging/BoundaryArbitration.kt`). Its tensor contract is
-      checked at load time, its output is validated, and every failure mode answers `null` so the classical
-      path always works. The exact bytes are pinned by CI.
-- [x] **Emulator-executed pipeline tests** (`androidTest/ScanPipelineDeviceTest.kt`): the model loads and
-      never returns an impossible quad; a capture becomes a page plus a thumbnail; a page with no detectable
-      boundary still produces a page. These need a device or an emulator, so they run on demand
-      (`./gradlew :app:connectedDebugAndroidTest`), not in CI.
-
-- [x] **The live preview asks the bundled model too.** `CameraSession` runs one inference at a time off
-      the analysis thread whenever the classical answer is absent or unconfident, and publishes the
-      arbitrated answer at display confidence: the outline — and the still's crop — can come from the
-      model on a page filling the frame, which the classical geometry refuses. The shutter still needs
-      the classical detector's confidence.
-
-- [x] **Smart scan is the default scan action, and the own viewfinder is the fallback.** The raised
-      scan button, Home and Library open `Dest.SmartScan`, which starts Google's ML Kit document
-      scanner immediately; a device it refuses lands on `Dest.Scanner` rather than on a screen that
-      cannot scan. The own viewfinder — overlay, coaching, automatic shutter — is kept in Tools.
-
-- [x] **The automatic shutter can now actually fire.** Its gates were set above what the pipeline can
-      reach on a real frame: 0.75 confidence (the combined score lands near 0.65 for an aligned page,
-      so nothing ever passed) and a 0.035 corner drift a hand-held phone exceeds between frames. They
-      are 0.60 and 0.05, glare counts 254 over 0.12 rather than 250 over 0.10 because a white page
-      under a lamp reached the old pair on its own, and the arbitration keeps 0.75
-      (`ARBITRATION_CONFIDENCE`) so "which engine to believe" did not move with "when to fire".
+- [x] **One scan path, and the own viewfinder removed.** The raised scan button, Home, Library and
+      Tools open `Dest.SmartScan`, which starts Google's ML Kit document scanner immediately — no
+      explanatory screen, no start button — and closes itself when the scan is cancelled. Deleted with
+      the viewfinder: `ScannerScreen`, `ScannerViewModel`, the CameraX analysis stream, the classical
+      detector (`DocumentDetector`, `CornerRefiner`, `DocumentCrop`), the bundled DocAligner model
+      (`ModelPageDetector`, `BoundaryArbitration`) and its asset, the capture gate (`CaptureGate`,
+      `FrameQuality`, `CaptureMode`), the spread splitter, the blank-page notice, the stage timings
+      (`CaptureProfiler`, `MemoryReport`), the instrumented pipeline test (which needed a device and
+      had never run in CI), the model-integrity gate, and the TensorFlow Lite dependency.
 
 - [x] **A preview shows its own edit.** `rememberFileBitmap` is keyed by the path, so a new preview
       file replaces the one on screen. Before it, the editor applied every crop, preset and slider,

@@ -179,9 +179,6 @@ jobs:
       - name: Verify no credentials are committed
         run: bash .github/scripts/check-secrets.sh
 
-      - name: Verify model artifacts
-        run: bash .github/scripts/check-model-artifacts.sh
-
 # Instrumented tests are deliberately NOT a CI job.
 #
 # They used to run on an API 34 emulator, which cost up to 50 minutes of emulator time on every push

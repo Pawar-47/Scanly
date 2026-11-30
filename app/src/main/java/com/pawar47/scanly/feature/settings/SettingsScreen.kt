@@ -128,42 +128,6 @@ fun SettingsScreen(
 
             SectionTitle(stringResource(R.string.settings_scan))
             SCard(contentPadding = PaddingValues(vertical = spacing.sm), modifier = Modifier.fillMaxWidth()) {
-                SToggleRow(
-                    title = stringResource(R.string.settings_auto_capture),
-                    subtitle = stringResource(R.string.settings_auto_capture_body),
-                    checked = state.settings.autoCapture,
-                    onCheckedChange = viewModel::setAutoCapture,
-                    glyph = Glyph.Scan,
-                )
-                SHairline(modifier = Modifier.padding(horizontal = spacing.lg))
-                Column(modifier = Modifier.padding(horizontal = spacing.lg, vertical = spacing.md)) {
-                    SText(
-                        text = stringResource(R.string.settings_default_filter),
-                        style = ScanlyTheme.typography.bodyStrong,
-                        color = colors.ink,
-                    )
-                    Spacer(Modifier.height(spacing.sm))
-                    Row(
-                        modifier = Modifier.horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.spacedBy(spacing.sm),
-                    ) {
-                        listOf(
-                            FilterPreset.Auto to R.string.filter_auto,
-                            FilterPreset.MagicColor to R.string.filter_magic,
-                            FilterPreset.Grayscale to R.string.filter_gray,
-                            FilterPreset.BlackAndWhite to R.string.filter_bw,
-                            FilterPreset.ShadowFree to R.string.filter_shadow,
-                            FilterPreset.Original to R.string.filter_original,
-                        ).forEach { (preset, labelRes) ->
-                            ThemePill(
-                                label = stringResource(labelRes),
-                                selected = state.settings.defaultFilter == preset,
-                                onClick = { viewModel.setDefaultFilter(preset) },
-                            )
-                        }
-                    }
-                }
-                SHairline(modifier = Modifier.padding(horizontal = spacing.lg))
                 Column(modifier = Modifier.padding(horizontal = spacing.lg, vertical = spacing.md)) {
                     SText(
                         text = stringResource(R.string.settings_image_quality),

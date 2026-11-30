@@ -53,10 +53,8 @@ import com.pawar47.scanly.di.AppContainer
 @Composable
 fun ToolsScreen(
     container: AppContainer,
-    /** The default scan action: Google's ML Kit scanner. */
+    /** The scan action: Google's ML Kit document scanner. */
     onScan: () -> Unit,
-    /** Scanly's own viewfinder, for a device or a page Google's scanner is not the answer to. */
-    onOwnScanner: () -> Unit,
     onOpenDocument: (Long) -> Unit,
     viewModel: ToolsViewModel = viewModel(factory = ToolsViewModel.factory(container)),
 ) {
@@ -130,15 +128,11 @@ fun ToolsScreen(
                 onClick = { importLauncher.launch(arrayOf("image/*", "application/pdf")) },
             )
             SHairline(modifier = Modifier.padding(horizontal = spacing.lg))
-            // The app's own viewfinder, kept beside the default so the live overlay, the coaching
-            // and the automatic shutter stay reachable — and so a device without Play services has
-            // somewhere to scan.
             SListItem(
-                title = stringResource(R.string.tools_smart_scan_title),
-                subtitle = stringResource(R.string.tools_smart_scan_body),
-                glyph = Glyph.Camera,
-                enabled = !state.busy,
-                onClick = onOwnScanner,
+                title = stringResource(R.string.tools_scan_title),
+                subtitle = stringResource(R.string.tools_scan_body),
+                glyph = Glyph.Scan,
+                onClick = onScan,
             )
         }
 

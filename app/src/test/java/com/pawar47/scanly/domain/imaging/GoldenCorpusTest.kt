@@ -17,8 +17,9 @@ import kotlin.math.abs
  * cannot rot into screenshots nobody can explain. It is **not** a substitute for photographs, and nothing
  * here is claimed about a real camera; `docs/testing-plan.md` says which families can only be photographed.
  *
- * The families are the ones the audit lists: flat paper, a shadow gradient, thin print, a tilted page, a
- * curled page and a two-page spread.
+ * The families are the ones a capture can be generated for: flat paper, a shadow gradient, thin print,
+ * a tilted page and a curled page. A two-page spread used to be one of them; the splitter that measured
+ * its fold went with the own viewfinder.
  */
 class GoldenCorpusTest {
 
@@ -132,18 +133,6 @@ class GoldenCorpusTest {
         assertEquals(curved[0], corrected[0])
         assertEquals(curved[curved.size - 1], corrected[corrected.size - 1])
         assertTrue("the page was not resampled", corrected.size == curved.size)
-    }
-
-    @Test
-    fun aSpreadReportsItsGutterAndAnOrdinaryPageDoesNot() {
-        val spread = page { x, y -> if (x < 0.42f || x > 0.58f) (if ((y * height).toInt() % 9 < 3) 40 else 238) else 238 }
-        val single = page { x, y -> if (x < 0.40f && (y * height).toInt() % 9 < 3) 40 else 238 }
-
-        val gutter = PageSplitter.split(spread, width, height)
-
-        assertNotNull("no gutter in a spread", gutter)
-        assertEquals(0.5f, gutter ?: 0f, 0.03f)
-        assertEquals(null, PageSplitter.split(single, width, height))
     }
 
     @Test

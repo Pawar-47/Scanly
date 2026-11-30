@@ -570,8 +570,9 @@ either code or a verified finding, and `docs/RESEARCH_NOTES.md` holds the source
 - The model research is one verified repository and one Android reference, read directly; the web
   search tool was unavailable in this session (`anonymous keyless access`), so this is not a survey.
 
-**Next implementation task:** a device run of both capture paths side by side, then the DocAligner
-experiment: runtime, weights, and a recall/corner-error comparison against `DocumentDetector`.
+**Next implementation task:** a device run of the ML Kit scan path on a phone, then the next open item
+in the checklist below. The "two capture paths side by side" comparison and the DocAligner experiment
+that followed it are **void**: both paths were removed with the own viewfinder (checkpoint 17).
 
 **Files changed:** `data/scan/SmartScanner.kt`, `feature/tools/SmartScanScreen.kt`,
 `feature/tools/ToolsScreen.kt`, `feature/scanner/CameraSession.kt`,
@@ -654,3 +655,34 @@ usable camera, so the camera path stays at Implemented until a device run is rec
 - **Urdu OCR** has no first-party on-device model; the honest options are Tesseract traineddata
   (bundled, ~2 MB per language) or cloud OCR behind explicit consent.
 
+
+
+## Checkpoint 17 — one scan path (the own viewfinder removed)
+
+Asked for by the product owner: *"remove scanly own viewfinder and system just keep ML Kit channel"*,
+with no explanatory screen before Google's scanner. Done as a deletion, not a hide:
+
+- **Removed** `ScannerScreen`, `ScannerViewModel`, the CameraX analysis stream, `DocumentDetector`,
+  `CornerRefiner`, `BoundaryArbitration`, `PageBoundaryDetector`, `DocumentCrop`, `CaptureGate`,
+  `FrameQuality`, `CaptureMode`, `PageSplitter`, `BlankPage`, `ModelPageDetector`,
+  `CaptureProfiler`, `MemoryReport`, the 2.3 MB DocAligner asset and its manifest, the Android side of
+  `ScanProcessor` (`processCapture`, `splitCapture`, `detectPageIn`, `Outcome`), the TensorFlow Lite and
+  CameraX-extensions dependencies, the proguard rules for TFLite, and the `check-model-artifacts.sh`
+  CI gate.
+- **Tests removed with their subjects**: `DocumentDetectorTest`, `DocumentDetectionBenchmarkTest`,
+  `DocumentCropTest`, `CornerRefinerTest`, `BoundaryArbitrationTest`, `PageSplitterTest`,
+  `BlankPageTest`, `CaptureGateTest`, `CaptureGateQualityTest`, `CaptureGuideTest`,
+  `FrameQualityTest`, `CaptureProfilerTest`, and the instrumented `ScanPipelineDeviceTest` — the last of
+  which had never run in CI, since the emulator job was removed earlier.
+- **Kept**: `ScanProcessor` as the renderer the editor and the exports need (`renderPreview`,
+  `reprocess`), `MeshDewarp`/`PerspectiveTransform`/`SkewEstimator`/`Enhancer` for the editor,
+  `data/camera/CameraSession.kt` as the code reader's camera, and `SmartScanner`/`SmartScanScreen` as
+  the scan action.
+- **The scan tap** now opens Google's scanner straight away (`Dest.SmartScan`, started on first
+  composition, no text and no button); a cancelled scan closes the screen, and a device without Play
+  services gets one line.
+- **Dead settings removed with it**: `AppSettings.autoCapture` and `defaultFilter`, their keys, setters
+  and both Settings rows — a switch that controlled a shutter that no longer exists is worse than no
+  switch.
+- **Not claimed**: nothing here ran on a device. Page detection and recognition quality remain
+  unmeasured; `docs/model-card.md` now records that no model ships and why.

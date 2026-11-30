@@ -23,8 +23,6 @@ enum class ThemePreference { System, Light, Dark }
 /** Everything the user can change. Immutable so screens can diff cheaply. */
 data class AppSettings(
     val theme: ThemePreference = ThemePreference.System,
-    val autoCapture: Boolean = true,
-    val defaultFilter: FilterPreset = FilterPreset.Auto,
     val jpegQuality: Int = 88,
     val keepOriginals: Boolean = true,
     val gridLayout: Boolean = true,
@@ -108,8 +106,6 @@ class SettingsRepository(private val context: Context) {
         .map { prefs -> prefs.toSettings() }
 
     suspend fun setTheme(value: ThemePreference) = edit { it[Keys.theme] = value.name }
-    suspend fun setAutoCapture(value: Boolean) = edit { it[Keys.autoCapture] = value }
-    suspend fun setDefaultFilter(value: FilterPreset) = edit { it[Keys.defaultFilter] = value.name }
     suspend fun setJpegQuality(value: Int) = edit { it[Keys.jpegQuality] = value.coerceIn(60, 100) }
     suspend fun setKeepOriginals(value: Boolean) = edit { it[Keys.keepOriginals] = value }
     suspend fun setGridLayout(value: Boolean) = edit { it[Keys.gridLayout] = value }
@@ -141,8 +137,6 @@ class SettingsRepository(private val context: Context) {
 
     private object Keys {
         val theme = stringPreferencesKey("theme")
-        val autoCapture = booleanPreferencesKey("auto_capture")
-        val defaultFilter = stringPreferencesKey("default_filter")
         val jpegQuality = intPreferencesKey("jpeg_quality")
         val keepOriginals = booleanPreferencesKey("keep_originals")
         val gridLayout = booleanPreferencesKey("grid_layout")
@@ -172,10 +166,6 @@ class SettingsRepository(private val context: Context) {
             theme = this[Keys.theme]?.let { name ->
                 ThemePreference.entries.firstOrNull { it.name == name }
             } ?: defaults.theme,
-            autoCapture = this[Keys.autoCapture] ?: defaults.autoCapture,
-            defaultFilter = this[Keys.defaultFilter]?.let { name ->
-                FilterPreset.entries.firstOrNull { it.name == name }
-            } ?: defaults.defaultFilter,
             jpegQuality = (this[Keys.jpegQuality] ?: defaults.jpegQuality).coerceIn(60, 100),
             keepOriginals = this[Keys.keepOriginals] ?: defaults.keepOriginals,
             gridLayout = this[Keys.gridLayout] ?: defaults.gridLayout,

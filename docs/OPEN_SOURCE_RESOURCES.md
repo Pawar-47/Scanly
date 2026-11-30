@@ -103,20 +103,18 @@ not measured** — see `docs/TESTING.md`.
 | Coordinate | Version | Licence | Purpose | Modifications |
 |---|---|---|---|---|
 | `com.tom-roush:pdfbox-android` | 2.0.27.0 | Apache-2.0 | Reading, editing, merging, splitting, compressing, redacting and text-extracting PDFs; invisible text layers for searchable PDFs | None; wrapped behind `PdfEngine` so it can be replaced |
-| `org.tensorflow:tensorflow-lite` | 2.17.0 | Apache-2.0 | Runs the bundled document-corner model on the device. LiteRT is the successor name for the same engine; this is its published Gradle artifact | None; used only by `ModelPageDetector`, which requires a manifest-declared model asset |
 
-## Bundled model weights
+
+## Bundled assets
+
+**No model weights ship in the APK.** The document scanner is Google's, delivered on device by Google
+Play services and not redistributed here, and the DocAligner corner model that used to be bundled was
+removed with Scanly's own viewfinder. There is no model manifest and no model-integrity gate in CI any
+more; `docs/model-card.md` records what each reachable model is.
 
 | Asset | Source | Licence | Size | Use |
 |---|---|---|---|---|
-| `models/docaligner_lcnet100.tflite` | DocAligner (DocsaidLab) weights, TFLite FP16 export redistributed by `iotashan-llc/react-native-dl-scan` | Weights **Apache-2.0**; export repository MIT | 2,434,328 bytes | Four-corner document detection, run through TensorFlow Lite, refined by `CornerRefiner` and arbitrated against the classical detector |
-
-| `fonts/NotoNaskhArabic.ttf` | Noto Naskh Arabic (Google Fonts, `google/fonts`) | SIL Open Font License 1.1, with `fonts/OFL.txt` bundled beside it | 307,592 bytes | The searchable PDF's font for Arabic and Urdu, which Helvetica cannot encode. Shaping is done by the platform ICU, not by the font |
-
-The weights are unmodified. Apache-2.0 §4 requires attribution and notice retention, which is in
-`docs/model-card.md`, `app/src/main/assets/models/manifest.json` and this inventory. CI verifies the
-exact bytes (`git_blob_sha`, or `sha256` once pinned) and the declared size ceiling with
-`.github/scripts/check-model-artifacts.sh`.
+| `fonts/NotoNaskhArabic.ttf` | Noto Naskh Arabic (Google Fonts, `google/fonts`) | SIL Open Font License 1.1, with `fonts/OFL.txt` bundled beside it | 307,592 bytes | The searchable PDF's font for Arabic and Urdu, which Helvetica cannot encode. Shaping is done by ICU4J, not by the font |
 
 ## Other
 

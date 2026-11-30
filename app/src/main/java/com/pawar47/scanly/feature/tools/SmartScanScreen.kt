@@ -6,21 +6,17 @@ import android.content.ContextWrapper
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -35,7 +31,6 @@ import com.pawar47.scanly.core.designsystem.ScanlyTheme
 import com.pawar47.scanly.core.designsystem.components.Glyph
 import com.pawar47.scanly.core.designsystem.components.SIconButton
 import com.pawar47.scanly.core.designsystem.components.SLoadingRing
-import com.pawar47.scanly.core.designsystem.components.SPrimaryButton
 import com.pawar47.scanly.core.designsystem.components.SText
 import com.pawar47.scanly.data.repo.ImportManager
 import com.pawar47.scanly.data.scan.SmartScanner
@@ -43,171 +38,111 @@ import com.pawar47.scanly.di.AppContainer
 import kotlinx.coroutines.launch
 
 /**
- * The ML Kit smart-scan flow, and the app's default scan action.
+ * The scan action: Google's ML Kit document scanner, opened straight away.
  *
- * Google's scanner is the default because a trained model does the work classical geometry cannot:
- * it finds the page, crops it, straightens it and cleans the paper, and the user can fix its
- * suggestions before it finishes. Scanly's own viewfinder is still there — for the live overlay,
- * the coaching, the automatic shutter and the devices Play services refuses — and it is where this
- * screen sends the user when the flow cannot start at all.
+ * There is no screen of its own here — no paragraph to read, no button to press. The scan tap lands
+ * on a blank canvas for the moment the Play services task takes to answer, then Google's scanner is
+ * on screen. What it returns is imported through the same [ImportManager] as the picker, so the pages
+ * are an ordinary document: editable, OCR-able, exportable, redactable.
  *
- * Everything it returns is imported through the same [ImportManager] as the picker, so the result
- * is an ordinary document: editable, OCR-able, exportable, redactable.
+ * Two things have to be handled rather than shown: a cancelled scan closes this screen, because
+ * there is nothing to look at, and a device without Play services gets one line saying so, because
+ * that is the only case where the scan cannot happen at all.
  */
 @Composable
 fun SmartScanScreen(
     container: AppContainer,
     onBack: () -> Unit,
     onImported: (Long) -> Unit,
-    /** Opens Google's flow the moment the screen appears, which is what the scan action wants. */
-    autoStart: Boolean = false,
-    /**
-     * Where to go when Google's scanner cannot run on this device. `null` shows the reason in
-     * place instead, which is what a screen the user opened on purpose should do.
-     */
-    onFallback: (() -> Unit)? = null,
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val colors = ScanlyTheme.colors
-    val spacing = ScanlyTheme.spacing
 
-    var busy by remember { mutableStateOf(false) }
-    var failed by remember { mutableStateOf(false) }
+    // Remembered across a rotation: turning the phone must not open the scanner twice.
+    var started by rememberSaveable { mutableStateOf(false) }
+    var unavailable by rememberSaveable { mutableStateOf(false) }
 
     val launcher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.StartIntentSenderForResult(),
     ) { result ->
         val data = result.data
         if (result.resultCode != Activity.RESULT_OK || data == null) {
-            busy = false
+            // Cancelled in Google's scanner: close rather than leave an empty screen behind.
+            onBack()
             return@rememberLauncherForActivityResult
         }
-        val scanned = runCatching { GmsDocumentScanningResult.fromActivityResultIntent(data) }
+        val uris = runCatching { GmsDocumentScanningResult.fromActivityResultIntent(data) }
             .getOrNull()
-        val uris = scanned?.pages.orEmpty().mapNotNull { page -> page.imageUri }
+            ?.pages
+            .orEmpty()
+            .mapNotNull { page -> page.imageUri }
         if (uris.isEmpty()) {
-            busy = false
-            failed = true
+            onBack()
             return@rememberLauncherForActivityResult
         }
         scope.launch {
-            val outcome = container.imports.importImages(uris, titlePrefix = "Smart scan")
-            busy = false
+            val outcome = container.imports.importImages(uris, titlePrefix = "Scan")
             when (outcome) {
                 is ImportManager.Outcome.Imported -> onImported(outcome.documentId)
-                is ImportManager.Outcome.Failed -> failed = true
+                is ImportManager.Outcome.Failed -> onBack()
             }
         }
     }
 
-    /**
-     * What to do when Google's scanner cannot run here at all.
-     *
-     * Because this is the default scan action, a device without Play services must not be left on a
-     * screen that cannot do the job: the caller hands back the own viewfinder. Only a caller with
-     * nowhere to go shows the failure in place.
-     */
-    val cannotStart: () -> Unit = {
-        busy = false
-        val fallback = onFallback
-        if (fallback != null) fallback() else failed = true
-    }
-
-    val startScan: () -> Unit = {
+    val start: () -> Unit = {
         val activity = context.findActivity()
         if (activity == null) {
-            cannotStart()
+            unavailable = true
         } else {
-            busy = true
-            failed = false
             runCatching { SmartScanner.startIntent(activity) }
                 .onSuccess { task ->
                     task.addOnSuccessListener { intentSender ->
                         launcher.launch(IntentSenderRequest.Builder(intentSender).build())
                     }.addOnFailureListener {
-                        // No Play services, or a Play services too old to carry the scanner.
-                        cannotStart()
+                        // No Play services, or one too old to carry the scanner.
+                        unavailable = true
                     }
                 }
-                .onFailure { cannotStart() }
+                .onFailure { unavailable = true }
         }
     }
 
-    // Started once, and remembered across a rotation: turning the phone must not reopen the
-    // scanner on top of the page the user is already reviewing.
-    var autoStarted by rememberSaveable { mutableStateOf(false) }
-    LaunchedEffect(autoStart) {
-        if (autoStart && !autoStarted) {
-            autoStarted = true
-            startScan()
+    LaunchedEffect(Unit) {
+        if (!started) {
+            started = true
+            start()
         }
     }
 
-    Column(
+    Box(
         modifier = Modifier
             .fillMaxSize()
-            .verticalScroll(rememberScrollState())
-            .statusBarsPadding()
-            .padding(horizontal = spacing.page),
+            .background(colors.canvas),
+        contentAlignment = Alignment.Center,
     ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(vertical = spacing.xs),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            SIconButton(
-                glyph = Glyph.Back,
-                contentDescription = stringResource(R.string.cd_back),
-                onClick = onBack,
-            )
-            SText(
-                text = stringResource(R.string.smart_scan_title),
-                style = ScanlyTheme.typography.bodyStrong,
-                color = colors.ink,
+        if (unavailable) {
+            Column(
                 modifier = Modifier
-                    .weight(1f)
-                    .padding(start = spacing.sm),
-            )
-            if (busy) SLoadingRing(size = 20.dp)
+                    .statusBarsPadding()
+                    .padding(ScanlyTheme.spacing.page),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(ScanlyTheme.spacing.md),
+            ) {
+                SText(
+                    text = stringResource(R.string.smart_scan_failed),
+                    style = ScanlyTheme.typography.body,
+                    color = colors.inkSecondary,
+                )
+                SIconButton(
+                    glyph = Glyph.Back,
+                    contentDescription = stringResource(R.string.cd_back),
+                    onClick = onBack,
+                )
+            }
+        } else {
+            SLoadingRing(size = 32.dp)
         }
-
-        Spacer(Modifier.height(spacing.lg))
-
-        SText(
-            text = stringResource(R.string.smart_scan_body),
-            style = ScanlyTheme.typography.body,
-            color = colors.inkSecondary,
-        )
-
-        Spacer(Modifier.height(spacing.lg))
-
-        SPrimaryButton(
-            text = stringResource(R.string.smart_scan_start),
-            onClick = startScan,
-            enabled = !busy,
-            loading = busy,
-        )
-
-        if (failed) {
-            Spacer(Modifier.height(spacing.md))
-            SText(
-                text = stringResource(R.string.smart_scan_failed),
-                style = ScanlyTheme.typography.caption,
-                color = colors.danger,
-            )
-        }
-
-        Spacer(Modifier.height(spacing.lg))
-
-        SText(
-            text = stringResource(R.string.smart_scan_privacy),
-            style = ScanlyTheme.typography.caption,
-            color = colors.inkTertiary,
-        )
-
-        Spacer(Modifier.height(spacing.xl))
     }
 }
 

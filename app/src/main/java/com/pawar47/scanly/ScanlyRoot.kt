@@ -54,7 +54,6 @@ import com.pawar47.scanly.feature.home.HomeScreen
 import com.pawar47.scanly.feature.editor.EditorScreen
 import com.pawar47.scanly.feature.library.LibraryScreen
 import com.pawar47.scanly.feature.lock.LockScreen
-import com.pawar47.scanly.feature.scanner.ScannerScreen
 import com.pawar47.scanly.feature.settings.SettingsScreen
 import com.pawar47.scanly.feature.tools.SmartScanScreen
 import com.pawar47.scanly.feature.tools.ToolsScreen
@@ -136,7 +135,6 @@ fun ScanlyRoot(
                     Dest.Tools -> ToolsScreen(
                         container = container,
                         onScan = { navigator.push(Dest.SmartScan) },
-                        onOwnScanner = { navigator.push(Dest.Scanner) },
                         onOpenDocument = { id -> navigator.push(Dest.Viewer(id)) },
                     )
 
@@ -145,20 +143,11 @@ fun ScanlyRoot(
                         onBack = { navigator.pop() },
                     )
 
-                    Dest.Scanner -> ScannerScreen(
-                        container = container,
-                        onClose = { navigator.pop() },
-                        onOpenDocument = { id, pageId -> navigator.replaceCurrent(Dest.Viewer(id, pageId)) },
-                    )
-
-                    // The default scan action. Google's scanner opens by itself; a device it
-                    // refuses lands on Scanly's own viewfinder rather than on a dead screen.
+                    // The scan action: Google's scanner opens by itself, with no screen in between.
                     Dest.SmartScan -> SmartScanScreen(
                         container = container,
-                        autoStart = true,
                         onBack = { navigator.pop() },
                         onImported = { id -> navigator.replaceCurrent(Dest.Viewer(id)) },
-                        onFallback = { navigator.replaceCurrent(Dest.Scanner) },
                     )
 
                     is Dest.Viewer -> DocumentViewerScreen(

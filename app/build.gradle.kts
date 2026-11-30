@@ -143,7 +143,6 @@ dependencies {
     implementation(libs.androidx.camerax.camera2)
     implementation(libs.androidx.camerax.lifecycle)
     implementation(libs.androidx.camerax.view)
-    implementation(libs.androidx.camerax.extensions)
 
     implementation(libs.mlkit.text.recognition)
     implementation(libs.mlkit.text.devanagari)
@@ -154,8 +153,6 @@ dependencies {
 
     implementation(libs.pdfbox.android)
     implementation(libs.tesseract4android)
-    // The bundled document-corner model runs on TensorFlow Lite (LiteRT's published engine artifact).
-    implementation(libs.tensorflow.lite)
     // ICU4J for Arabic/Urdu shaping: the platform's android.icu has Bidi but no ArabicShaping.
     implementation(libs.icu4j)
 

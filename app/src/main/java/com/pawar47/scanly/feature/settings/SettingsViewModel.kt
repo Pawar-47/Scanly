@@ -61,8 +61,6 @@ class SettingsViewModel(
     )
 
     fun setTheme(value: ThemePreference) = launch { settings.setTheme(value) }
-    fun setAutoCapture(value: Boolean) = launch { settings.setAutoCapture(value) }
-    fun setDefaultFilter(value: FilterPreset) = launch { settings.setDefaultFilter(value) }
     fun setJpegQuality(value: Int) = launch { settings.setJpegQuality(value) }
     fun setGridLayout(value: Boolean) = launch { settings.setGridLayout(value) }
     fun setPdfPageSize(value: PdfPageSize) = launch { settings.setPdfPageSize(value) }
