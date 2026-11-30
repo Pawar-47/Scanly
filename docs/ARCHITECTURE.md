@@ -27,14 +27,13 @@ com.pawar47.scanly
 │   └── tools/           barcode reading, duplicate scanning
 ├── di/AppContainer      manual dependency container
 ├── domain/
-│   ├── imaging/         detection, perspective transform, enhancement
+│   ├── imaging/         perspective transform, enhancement, annotations
 │   ├── model/           documents, pages, edits, sort/filter logic
 │   ├── ocr/             script support and text rules (Pure Kotlin)
 │   ├── pdf/             page geometry and quality levels (Pure Kotlin)
-│   ├── scanner/         capture modes and guide geometry (Pure Kotlin)
 │   ├── security/        PIN rules and PBKDF2 derivation (Pure Kotlin)
 │   └── tools/           duplicate grouping (Pure Kotlin)
-└── feature/             home, library, tools, scanner, editor, viewer, lock, settings
+└── feature/             home, library, tools, editor, viewer, lock, settings
 ```
 
 Dependency direction: `feature → data/domain → core`. `domain` never imports `data`, and
@@ -80,23 +79,13 @@ delegates to `PerspectiveTransform` and produces byte-identical output, which a 
 predicted displacement field (a mesh regressor) or a manual mesh editor would be the next step, and
 neither is built.
 
-**The shutter judges the frame, not only the outline.** `FrameQuality` measures focus, exposure and
-glare on the same analysis plane the detector uses, and `CaptureGate` takes that as a veto. It is a
-veto and nothing more: `isUsable` refuses frames that are clearly unusable and accepts everything
-else, because the two errors are not equally bad — a missed capture is a retake, while a mis-fired
-one is a page the user never asked for.
-
-**The preview never decides a crop.** `CameraSession` analyses a throttled ~4 fps luminance stream to
-draw the live outline and to decide when to capture, and for nothing else: that frame is downscaled,
-may be rotated relative to the saved JPEG, and is up to a fifth of a second old. `ScanProcessor`
-re-detects the page in the captured still (704 px), validates the outline with
-`DocumentCrop.isUsable`, and grows it by a 0.6% margin before warping, so a crop cannot be the
-previous page's outline and cannot clip the page's edge. A capture is a single transaction:
-`ScannerViewModel.beginCapture()` takes a synchronous lock *before* the shutter opens, frames that
-arrive while it is held are dropped, analysis is paused for the capture (`setAnalysisEnabled`) and
-the overlay is cleared — so no coordinate, confidence or stability window crosses from one page into
-the next. The auto-capture rules live in `domain/scanner/CaptureGate`: pure Kotlin with an injected
-clock, so the decision to fire is tested rather than pointed at paper.
+**Scanning is Google's, and nothing here second-guesses it.** The scan action opens the ML Kit
+document scanner (`data/scan/SmartScanner.kt`, `feature/tools/SmartScanScreen.kt`) and imports what
+it returns through `ImportManager`, so a page arrives already cropped, straightened and cleaned. The
+app used to run its own viewfinder beside it — a throttled analysis stream, a classical detector, a
+bundled corner model, a frame-quality veto and a capture gate — and all of it was removed: a second
+scan path meant a second set of results to learn. `docs/model-card.md` records what that leaves
+unmeasured, and `data/camera/CameraSession.kt` is now only the code reader's camera.
 
 **One editing pipeline.** `ScanProcessor.applyEdits` is the only place pixels are rebuilt:
 perspective correction, rotation, the filter preset, manual adjustments, then signatures,

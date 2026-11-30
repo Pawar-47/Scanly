@@ -6,14 +6,12 @@ cannot move is still visible rather than silently dropped.
 ## P0 — release blocker
 
 - [ ] **Split the Gradle build into the required modules.** Planned order:
-      `core:common` (dispatchers, logging, profiler, result types) → `core:model` (documents, pages,
-      edits) → `core:image` (pixel maths) → `core:testing` (shared fixtures) → `feature:*` (capture, detect,
-      geometry, enhance, ocr, documents, export) → `native:scanner`. Package names stay unchanged, so imports
+      `core:common` (dispatchers, logging, result types) → `core:model` (documents, pages,
+      edits) → `core:image` (pixel maths) → `core:testing` (shared fixtures) → `feature:*` (camera,
+      geometry, enhance, ocr, documents, export). The `native:scanner` module and the detector feature
+      modules left the plan with the own viewfinder. Package names stay unchanged, so imports
       move without being rewritten. **Do this last, in one step, immediately before the end-of-loop CI run**, and
       keep one CI run available to fix what the restructure breaks.
-- [ ] **Only when a device run happens:** score the bundled model against the classical detector on
-      labelled photographs, and record the result in `docs/TESTING.md`. There is no fixture set here, and
-      no accuracy figure is claimed until that run exists. This is **not a gate** on the build.
 - [ ] **Version history per page** (original, cropped, enhanced variants). The originals are preserved
       and edits are parameters, so this is a UI and storage-composition task rather than a data problem.
 
@@ -30,17 +28,17 @@ cannot move is still visible rather than silently dropped.
 
 - [ ] Additional OCR scripts beyond the six supported.
 - [ ] Advanced export presets (per-page DPI, colour profiles).
-- [ ] Device-tier profiles for low-, mid- and high-end hardware, with adaptive analysis resolution.
+- [ ] Device-tier profiles for low-, mid- and high-end hardware, with adaptive image resolution.
 - [ ] **Golden images from photographs.** The generated corpus exists (`GoldenCorpusTest`); a corpus of real
       captures with a perceptual and OCR-based comparison is still to be built, and it needs a device.
-- [ ] **Peak-heap accounting in debug builds.** Stage timings and used heap are logged now
-      (`CaptureProfiler`, `MemoryReport`); peak heap and per-allocation accounting are not.
+- [ ] **Peak-heap accounting in debug builds.** Used heap was logged by the capture pipeline, which was
+      removed; peak heap and per-allocation accounting remain unbuilt for the editor's rendering.
 
 ## Done when the loop is read again
 
-Every P0 that can be done without hardware is closed: the model is bundled and arbitrated, the pipeline runs
-on a real Android runtime, splitting and blank-page detection are wired, and export can be cancelled and
-retried. The **module split is deliberately last**, immediately before the end-of-loop CI run: a restructure
+Every P0 that can be done without hardware is closed: scanning is Google's ML Kit scanner and no
+model ships, the editor renders through one pipeline, and export can be cancelled and retried. The
+**module split is deliberately last**, immediately before the end-of-loop CI run: a restructure
 touching every file must be verified by a build, and running that build before the rest of the loop is finished
 would spend the one verification pass too early. Device verification is **not a gate** — it belongs to the product
 owner, on their hardware, whenever they choose. Nothing above is marked verified that a CI run has not shown.

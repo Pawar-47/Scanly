@@ -104,15 +104,13 @@
     <string name="settings_layout_grid">Grid</string>
     <string name="settings_layout_list">List</string>
     <string name="settings_image_quality">Image quality</string>
-    <string name="settings_default_filter">Default enhancement</string>
-    <string name="settings_image_quality">JPEG quality</string>
     <string name="settings_storage_used">%1$s used by %2$d documents</string>
     <string name="settings_clear_cache">Clear export cache</string>
     <string name="settings_cache_cleared">Export cache cleared</string>
     <string name="settings_version">Version %1$s</string>
     <string name="settings_licences">Open source licences</string>
     <string name="settings_licences_body">Scanly is built on permissively licensed open source software. Full inventory: docs/OPEN_SOURCE_RESOURCES.md in the repository.</string>
-    <string name="settings_privacy_note">Documents stay on this device. Nothing is uploaded unless you explicitly use the AI assistant.</string>
+    <string name="settings_privacy_note">Documents stay on this device. Nothing is uploaded. The scan action opens Google\'s on-device scanner through Play services; nothing else leaves the phone.</string>
     <string name="settings_quality">Quality</string>
     <string name="filter_original">Original</string>
     <string name="filter_auto">Auto</string>

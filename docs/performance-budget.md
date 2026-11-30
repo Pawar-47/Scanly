@@ -8,13 +8,9 @@ What *is* fixed in code — resolutions, throttles and bounds — is stated exac
 
 | Stage | Fixed by the code | Budget on a mid-range device | Measured |
 |---|---|---|---|
-| Live frame analysis | `CameraSession`: one thread, one frame at a time, `STRATEGY_KEEP_ONLY_LATEST`, throttle `ANALYSIS_INTERVAL_MS = 220` (≈4.5 fps), longest side 380 px | 30–60 ms per analysed frame | Unmeasured |
-| Detection (classical) | `DocumentDetector` on the ~380 px plane: box blur, Sobel, threshold, dilation, one 4-connected labelling, gate checks | 30–80 ms | Unmeasured |
-| Frame quality | `FrameQuality.of`: one pass over the same plane (mean, blown-pixel count, Laplacian variance) | < 10 ms | Unmeasured |
-| Auto-capture decision | `CaptureGate`: pure arithmetic, no pixels | < 1 ms | Unit-tested (logic only) |
-| Capture | CameraX `ImageCapture`, `MAXIMIZE_QUALITY` | Device-dependent | Unmeasured |
-| Final detection on the still | `ScanProcessor`: decode at 704 px, detect, refine corners, validate | 100–250 ms | Unmeasured |
-| Corner refinement | `CornerRefiner`: 4 corners × 81 candidates × 2 sides × 7 samples, 3×3 neighbourhood | 10–30 ms | Unmeasured |
+| Scan flow | Google's ML Kit document scanner: a Google-owned activity with its own camera and models (`play-services-mlkit-document-scanner`) | Device-dependent, and not this app's to budget | Unmeasured |
+| Code-reader camera | `data/camera/CameraSession`: preview plus one still at `MAXIMIZE_QUALITY` | Device-dependent | Unmeasured |
+| Import of scanned pages | `ImportManager`: decode each returned JPEG, write the original and the thumbnails | 150–400 ms per page | Unmeasured |
 | Homography | `PerspectiveTransform`: 8×8 Gauss-Jordan + bilinear resampling | 50–150 ms at 2400 px | Unmeasured |
 | Curvature + straightening | `MeshDewarp`: same loop as the homography, two extra multiplications per pixel | +10–20 % over the homography | Unmeasured |
 | Classical enhancement | `Enhancer`: illumination flattening (box blur), grey-world gains, stretch, denoise, unsharp | 100–400 ms at 2400 px | Unmeasured |
@@ -25,17 +21,12 @@ What *is* fixed in code — resolutions, throttles and bounds — is stated exac
 
 ## How a device figure is produced
 
-`CaptureProfiler` times the stages of one capture inside `ScanProcessor` (detect, render, thumbnails) and
-`ScanlyLog` prints one line **in debug builds only**:
-
-```
-D/Capture: detect 42 ms, render 318 ms, thumbnails 21 ms, total 381 ms, heap 96 MB
-```
-
-Nothing is stored and nothing is uploaded; the line exists so a device run produces these numbers without a
-profiler attached. The totals are the sum of the stages rather than wall clock, because overlapping stages
-would be counted twice, and the heap figure is the runtime's plain used heap (`MemoryReport`) — peak heap and
-per-allocation accounting are not measured.
+**Nothing produces one any more.** The capture profiler (`CaptureProfiler`, `MemoryReport`) timed the
+stages of one own-viewfinder capture and printed them in a debug build; it was removed with the
+viewfinder. What remains is measurable from the outside: the scan flow is Google's activity, so its
+timings belong to Google, and this app's own work is the import and the render, which a device run can
+time with the platform profiler. No figure in this document is a measurement, and none is claimed in
+the app.
 
 ## Bounds that are deliberately enforced in code
 

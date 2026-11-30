@@ -9,10 +9,9 @@ What is tested, what is not, and what would have to exist before a claim of "ver
 |---|---|---|
 | JVM unit tests | CI (`:app:testDebugUnitTest`), Desktop JVM | All pure logic: geometry, codecs, gating, OCR text rules, PDF layout, security rules |
 | Android lint | CI (`:app:lintDebug`) | Resource, API-level and manifest correctness; fails the build |
-| Instrumented tests | CI emulator (API 34, `main` and manual runs) | Compose composition, navigation, RTL and dark theme |
-| Emulator pipeline tests | CI emulator (API 34) | The model loads and honours its contract, a capture becomes a page plus a thumbnail, and a page with no detectable boundary still produces a page (`ScanPipelineDeviceTest`). This is the only place the pipeline runs on a real Android runtime |
-| Golden corpus (generated) | JVM, in the unit-test run | `GoldenCorpusTest`: one page per audit family with every stage's invariant. A single gate that fails when any stage regresses; generated from geometry, so it has no binary fixtures to rot |
-| Build gates | CI | Debug APK, release APK, release AAB, signature verification, licence and secret inventories, model-artifact integrity |
+| Instrumented tests | On demand, against a device (`:app:connectedDebugAndroidTest`) | Compose composition, navigation, RTL and dark theme — no CI emulator job |
+| Golden corpus (generated) | JVM, in the unit-test run | `GoldenCorpusTest`: one page per family with every stage's invariant. A single gate that fails when any stage regresses; generated from geometry, so it has no binary fixtures to rot |
+| Build gates | CI | Debug APK, release APK, release AAB, signature verification, licence and secret inventories |
 | Manual device run | Human, on a phone | Everything about a camera, and real OCR accuracy |
 
 ## Coverage by milestone, with the tests that exist
@@ -20,8 +19,8 @@ What is tested, what is not, and what would have to exist before a claim of "ver
 | Milestone | Tests | State |
 |---|---|---|
 | 1 Foundation | `AppDispatchersTest`, `ScanlyLogTest` | Implemented |
-| 2 Capture | `CaptureGateTest`, `CaptureGateQualityTest`, `FrameQualityTest`, `CaptureGuideTest` | Logic covered; camera unverified |
-| 3 Detection | `DocumentDetectorTest` (9 cases), `DocumentDetectionBenchmarkTest` (7 families + 8 negatives), `CornerRefinerTest` (5 cases) | Implemented |
+| 2 Capture | — | Removed with the own viewfinder |
+| 3 Detection | — | Removed with the own viewfinder |
 | 4 Geometry | `PerspectiveTransformTest`, `MeshDewarpTest` (7 cases incl. skew direction and bounds), `SkewEstimatorTest`, `DocumentCropTest` | Implemented |
 | 5 Enhancement | `EnhancerTest`, `EnhancerDocumentTest` (flat paper, shadow gradient, thin ink, hot pixel, hard edge, speck) | Implemented |
 | 6 OCR | `OcrTextTest` (script support and the searchable-layer encoding rule), `PdfTextLayerTest` | Implemented; accuracy unmeasured |
