@@ -17,8 +17,11 @@ import androidx.core.content.ContextCompat
 import androidx.lifecycle.LifecycleOwner
 import com.pawar47.scanly.core.imaging.GrayImage
 import com.pawar47.scanly.core.imaging.ImageOps
+import com.pawar47.scanly.domain.imaging.BoundaryArbitration
 import com.pawar47.scanly.domain.imaging.DocumentDetector
+import com.pawar47.scanly.domain.imaging.PageBoundaryDetector
 import com.pawar47.scanly.domain.scanner.FrameQuality
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -37,12 +40,24 @@ import kotlin.math.max
  *
  * Analysis runs on its own single thread at a deliberately small resolution and is throttled,
  * so preview frame rate is unaffected even on lower-end hardware.
+ *
+ * Two engines look at the frame, exactly as they do at the still: the classical detector answers
+ * inside the analyser, and [model] is asked afterwards, off that thread, only when the classical
+ * answer is missing or weak. That is what lets the outline appear on a page that fills the frame —
+ * the one shape the classical geometry must refuse, because without a model a frame-spanning
+ * rectangle is indistinguishable from a wall.
  */
 class CameraSession(
     private val context: Context,
     private val lifecycleOwner: LifecycleOwner,
     private val onDetection: (DocumentDetector.Detection?, Float, FrameQuality) -> Unit,
     private val onCameraError: (String) -> Unit,
+    /**
+     * The optional trained corner model. `null` is a supported configuration and keeps the preview
+     * on the classical detector alone; a model that fails to load or throws answers `null` per
+     * frame and changes nothing.
+     */
+    private val model: PageBoundaryDetector? = null,
 ) {
 
     private val analysisExecutor = Executors.newSingleThreadExecutor()
@@ -70,6 +85,12 @@ class CameraSession(
     /** Resolves the extension manager, which is asynchronous; a rebind needs a scope to wait on. */
     private val extensionScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
 
+    /** The model's inference runs off the analysis thread, one at a time; see [askModel]. */
+    private val modelScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+
+    /** True while an inference is running, so a slow model cannot queue up work per frame. */
+    @Volatile private var modelInFlight = false
+
     /** Cleared while a capture is in flight; see [setAnalysisEnabled]. */
     @Volatile private var analysisEnabled = true
 
@@ -87,6 +108,7 @@ class CameraSession(
     fun release() {
         detach()
         extensionScope.cancel()
+        modelScope.cancel()
         analysisExecutor.shutdown()
         captureExecutor.shutdown()
     }
@@ -389,12 +411,67 @@ class CameraSession(
             // publish a detection that belongs to the capture just taken.
             if (!analysisEnabled) return
             onDetection(detection, aspect, quality)
+            askModel(upright, detection, aspect, quality)
         } catch (error: Exception) {
             // A frame that fails to read is dropped. Reporting `null` from here would restart the
             // capture gate's stability window on a decoder hiccup and hold the shutter back; a
             // page that has genuinely left produces continuous null detections instead.
         } finally {
             proxy.close()
+        }
+    }
+
+    /**
+     * Asks the trained model about the frame the classical detector has just answered for.
+     *
+     * It cannot run inside the analyser: inference is a suspend call and the frame has to be handed
+     * back immediately, or the analysis queue stalls behind it. So the classical answer is published
+     * first, this coroutine keeps the plane alive, and the model's answer is published only when it
+     * actually changes the outline.
+     *
+     * The published confidence is [DocumentDetector.DISPLAY_CONFIDENCE]: enough to draw the outline
+     * and for the still to crop from it, deliberately **not** enough to fire the shutter, which stays
+     * the classical detector's call. A model with an opinion about every frame must not be able to
+     * take a picture on its own.
+     */
+    private fun askModel(
+        plane: GrayImage,
+        detection: DocumentDetector.Detection?,
+        aspect: Float,
+        quality: FrameQuality,
+    ) {
+        val detector = model ?: return
+        if (detection != null && detection.confidence >= DocumentDetector.AUTO_CAPTURE_CONFIDENCE) return
+        if (modelInFlight) return
+        modelInFlight = true
+        modelScope.launch {
+            try {
+                val answer = try {
+                    detector.detect(plane)
+                } catch (cancellation: CancellationException) {
+                    throw cancellation
+                } catch (error: Exception) {
+                    null
+                }
+                if (answer == null) return@launch
+
+                val chosen = BoundaryArbitration.choose(
+                    classical = detection?.quad,
+                    classicalConfidence = detection?.confidence ?: 0f,
+                    model = answer,
+                ) ?: return@launch
+                if (chosen == detection?.quad) return@launch
+                // A capture in flight has cleared the overlay on purpose, and nothing about the
+                // page it just took may be drawn over the next one.
+                if (!analysisEnabled) return@launch
+                onDetection(
+                    DocumentDetector.Detection(chosen, DocumentDetector.DISPLAY_CONFIDENCE),
+                    aspect,
+                    quality,
+                )
+            } finally {
+                modelInFlight = false
+            }
         }
     }
 

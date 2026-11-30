@@ -1,5 +1,39 @@
 # Changelog
 
+## Unreleased — a preview shows its edit, and the preview asks the model
+
+### Fixed
+
+- **An editor preview now shows the edit it was made for.** `rememberFileBitmap` loaded inside
+  `produceState`, guarded by `if (value == null)`. `produceState` restarts its block when a key changes
+  but **keeps the value it already produced**, so once one bitmap had been loaded every later path kept
+  displaying it — and the editor writes each preview under a new path by design. The crop, every filter
+  preset and every adjustment slider were applied, written and never shown. The load is now keyed by the
+  path itself (`remember` + `LaunchedEffect`), and the cache lookup uses the key the cache stores under
+  (`path@size`), so it hits instead of always decoding again.
+- **A model failure no longer discards the still's classical answer.** `ScanProcessor.detectPageIn`
+  asked both detectors inside a single `try` whose `catch` answered "no page" for the whole still, so an
+  inference that threw cost the capture a perfectly good classical outline. The two are asked
+  separately now, cancellation propagates instead of being swallowed, and a debug build's log names the
+  gate that refused the still next to what each engine said.
+
+### Changed
+
+- **The live preview asks the bundled model too.** `CameraSession` takes the same
+  `PageBoundaryDetector` the still uses and runs one inference at a time off the analysis thread
+  whenever the classical answer is absent or below the auto-capture gate; `BoundaryArbitration` then
+  decides and the answer is published at display confidence. That is what covers the case the classical
+  geometry must refuse — **a page filling the frame**, which `docs/model-card.md` has always listed as a
+  known failure — so the outline can appear and the still can crop where only "no page" was possible
+  before. The shutter still needs the classical detector's confidence: a model with an opinion about
+  every frame must not be able to take a picture on its own.
+
+### Not claimed
+
+- None of this was seen on a device. The preview-load bug is demonstrated by the code path, not by a
+  screenshot, and whether the bundled model's output decodes into four usable corners on this hardware
+  is still unmeasured (`docs/model-card.md`).
+
 ## Unreleased — the fold is split down its middle
 
 ### Fixed

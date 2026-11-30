@@ -136,6 +136,9 @@ fun ScannerScreen(
                 viewModel.onFrame(detection, aspect, quality)
             },
             onCameraError = { message -> viewModel.onCameraError(message) },
+            // The same instance the still uses, so the outline on the preview and the crop of the
+            // saved page come from one model and one arbitration rule.
+            model = container.modelDetector,
         )
     }
 

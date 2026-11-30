@@ -61,7 +61,18 @@ row says exactly what it is — implemented, and backed by the tests it names.
       path always works. The exact bytes are pinned by CI.
 - [x] **Emulator-executed pipeline tests** (`androidTest/ScanPipelineDeviceTest.kt`): the model loads and
       never returns an impossible quad; a capture becomes a page plus a thumbnail; a page with no detectable
-      boundary still produces a page. These run on a real Android runtime in CI.
+      boundary still produces a page. These need a device or an emulator, so they run on demand
+      (`./gradlew :app:connectedDebugAndroidTest`), not in CI.
+
+- [x] **The live preview asks the bundled model too.** `CameraSession` runs one inference at a time off
+      the analysis thread whenever the classical answer is absent or unconfident, and publishes the
+      arbitrated answer at display confidence: the outline — and the still's crop — can come from the
+      model on a page filling the frame, which the classical geometry refuses. The shutter still needs
+      the classical detector's confidence.
+
+- [x] **A preview shows its own edit.** `rememberFileBitmap` is keyed by the path, so a new preview
+      file replaces the one on screen. Before it, the editor applied every crop, preset and slider,
+      wrote the result, and kept displaying the first bitmap it had ever loaded.
 
 - [x] **Blank-page detection, reported not dropped.** `BlankPage` measures structure and ink coverage on
       the finished page; `ScanProcessor.Outcome` and the session page carry the flag, and the capture

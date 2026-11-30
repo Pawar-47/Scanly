@@ -6,8 +6,11 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.produceState
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.ImageBitmap
@@ -36,19 +39,27 @@ private val imageCache = object : LruCache<String, Bitmap>(24 * 1024 * 1024) {
 
 @Composable
 fun rememberFileBitmap(path: String?, maxDimension: Int): Bitmap? {
-    val state = produceState<Bitmap?>(initialValue = cacheLookup(path), path, maxDimension) {
-        if (value == null) {
-            value = withContext(Dispatchers.IO) { loadBitmap(path, maxDimension) }
+    // Keyed by the path, and the loaded value is keyed with it. `produceState` restarts its block
+    // when a key changes but keeps the value it already produced, so the value-conditional load
+    // there left every later path showing the first bitmap that was ever loaded: the editor's crop,
+    // filter and sliders were applied and written to a new preview file, and the screen kept the old
+    // picture.
+    var bitmap by remember(path, maxDimension) { mutableStateOf(cacheLookup(path, maxDimension)) }
+    LaunchedEffect(path, maxDimension) {
+        if (bitmap == null) {
+            bitmap = withContext(Dispatchers.IO) { loadBitmap(path, maxDimension) }
         }
     }
-    return state.value
+    return bitmap
 }
 
 private fun cacheKey(path: String, maxDimension: Int) = "$path@$maxDimension"
 
-private fun cacheLookup(path: String?): Bitmap? {
+private fun cacheLookup(path: String?, maxDimension: Int): Bitmap? {
     if (path.isNullOrBlank()) return null
-    return imageCache.get(path)
+    // The same key [loadBitmap] stores under: looking up the bare path never matched an entry, so
+    // every first composition decoded the file again.
+    return imageCache.get(cacheKey(path, maxDimension))
 }
 
 private fun loadBitmap(path: String?, maxDimension: Int): Bitmap? {

@@ -28,6 +28,7 @@ import com.pawar47.scanly.domain.model.PageEdits
 import com.pawar47.scanly.domain.model.Quad
 import com.pawar47.scanly.domain.model.SignaturePlacement
 import com.pawar47.scanly.domain.model.TextNote
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.withContext
 import java.io.File
 
@@ -436,20 +437,54 @@ class ScanProcessor(
             small.getPixels(pixels, 0, small.width, 0, 0, small.width, small.height)
             val gray = ImageOps.grayOf(pixels, small.width, small.height)
 
-            val classical = DocumentDetector.detect(gray)
+            // The refusals are collected so a still that finds no page names the gate that refused
+            // it instead of leaving "no crop" to guesswork on the device it happened on.
+            val notes = ArrayList<String>(3)
+            val classical = DocumentDetector.detect(gray) { if (notes.size < 3) notes.add(it) }
             val classicalQuad = classical
                 ?.takeIf { it.confidence >= DocumentDetector.CROP_CONFIDENCE }
                 ?.quad
-            val modelQuad = model?.detect(gray)
+
+            // The model is optional in a stronger sense than "it may be null": a model that throws
+            // must not cost this still the classical answer, so the two are asked separately and
+            // only the arbitration combines them. Wrapping both in one `try` is how a broken
+            // inference used to turn a perfectly good classical outline into "no page".
+            val modelQuad = if (model == null) {
+                null
+            } else {
+                try {
+                    model.detect(gray)
+                } catch (cancellation: CancellationException) {
+                    throw cancellation
+                } catch (error: Exception) {
+                    ScanlyLog.warn("Detect", "the model failed on the still: ${error.message}")
+                    null
+                }
+            }
 
             val chosen = BoundaryArbitration.choose(
                 classical = classicalQuad,
                 classicalConfidence = classical?.confidence ?: 0f,
                 model = modelQuad,
-            ) ?: return null
+            )
+            if (chosen == null) {
+                ScanlyLog.debug("Detect", "no page in the still: ${notes.joinToString("; ")}")
+                return null
+            }
 
             val refined = CornerRefiner.refine(gray, chosen)
-            return if (DocumentCrop.isUsable(refined)) refined else null
+            if (!DocumentCrop.isUsable(refined)) {
+                ScanlyLog.debug("Detect", "the outline found is not a usable crop")
+                return null
+            }
+            ScanlyLog.debug(
+                "Detect",
+                "page: classical ${classical?.confidence ?: 0f}, model ${modelQuad != null}, " +
+                    "rejected ${notes.size}",
+            )
+            return refined
+        } catch (cancellation: CancellationException) {
+            throw cancellation
         } catch (error: Exception) {
             return null
         } finally {

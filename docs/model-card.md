@@ -46,7 +46,7 @@ arbitration between them, and what has and has not been measured.
 | Method | Box blur → Sobel magnitude → deviation threshold → dilate → 4-connected labelling → extreme points of one component → geometric gates → confidence score |
 | Output | Four corners in normalised coordinates plus confidence (0..1), or **no page** |
 | Training data | None — classical geometry, with thresholds chosen by reasoning and unit tests |
-| Known failure cases | A page filling the frame is refused by `MAX_EXTENT`; a page darker than its surroundings is refused; low contrast can be missed; a fold can be read as two shapes |
+| Known failure cases | A page filling the frame is refused by `MAX_EXTENT`; the bundled model answers where it does, and the live preview now asks it too, so the outline can still appear; a page darker than its surroundings is refused; low contrast can be missed; a fold can be read as two shapes |
 | Failure behaviour | Returns `null` (no crop, user adjusts) rather than a wrong quadrilateral |
 
 Measured accuracy: **none claimed for either engine on real photographs.** The synthetic benchmark measures
@@ -100,7 +100,7 @@ services and which is never the default path.
 | Output | Four corners in normalised coordinates plus confidence (0..1), or **no page** |
 | Intended use | Any flat or mildly curved page: documents, receipts, cards, book pages, whiteboards |
 | Training data | None — this is classical geometry, with thresholds chosen by reasoning and unit tests |
-| Known failure cases | A shape that is not page-like may be refused (that is the point); a page filling the frame is refused by `MAX_EXTENT`; a page darker than its surroundings is refused; a low-contrast page can be missed; a page with a fold can be read as two shapes. Curved pages are handled by `MeshDewarp`, not by this detector |
+| Known failure cases | A shape that is not page-like may be refused (that is the point); a page filling the frame is refused by `MAX_EXTENT`, though the bundled model answers where it does and the preview asks it too; a page darker than its surroundings is refused; a low-contrast page can be missed; a page with a fold can be read as two shapes. Curved pages are handled by `MeshDewarp`, not by this detector |
 | Licence | Original code in this repository |
 | Failure behaviour | Returns `null` (no crop, user adjusts) rather than a wrong quadrilateral; `CornerRefiner` then snaps corners onto the real edges, bounded to 2 % of the frame |
 
