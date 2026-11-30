@@ -1,5 +1,20 @@
 # Changelog
 
+## Unreleased — the fold is split down its middle
+
+### Fixed
+
+- **The split goes down the middle of the fold.** `PageSplitter.split` reported the *emptiest column* of
+  the ink profile, which on a real spread is the fold's left edge: the left page then kept the whole fold as
+  a strip of border and the right page lost it. It now takes the whole band of columns that carry as little
+  ink as the emptiest one and returns its centre, so each half gets its own border. `PageSplitterTest` pins
+  this with a fold a full 40 % of the page wide.
+- **A skewed crop is cut along its own edges.** `PageSplitter.half` interpolated the cut's x along the crop's
+  top and bottom edges but took a corner's y, so on a tilted capture the cut left the paper at one end and
+  the crop carried a slice of the neighbouring page. Both ends of the cut are now interpolated in y as well.
+  The two assertions in `PageSplitterTest` that expected the corner's y were encoding that bug, so they
+  were corrected to the points on the edges rather than kept.
+
 ## Unreleased — HDR beside night, through the same gated extension path
 
 ### Added

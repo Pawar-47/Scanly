@@ -11,7 +11,8 @@ import com.pawar47.scanly.domain.model.Quad
  * A photograph of an open book, a fold-out or two sheets side by side is one capture and two pages.
  * The gutter is the column band that carries the least ink in the middle of the page: a spread has a
  * light line between two blocks of print, while an ordinary page does not — its ink runs to one side,
- * or fills the middle.
+ * or fills the middle. The cut goes down the **middle** of that band, so neither half keeps the fold
+ * as a strip of border.
  *
  * Two refusals keep this from splitting a normal page:
  *
@@ -87,14 +88,24 @@ object PageSplitter {
         if (gutterX < 0) return null
         if (least > mean * MAX_GUTTER_INK) return null
 
+        // A fold is a band, not a line. Every column that carries as little ink as the emptiest one
+        // belongs to it, and the cut goes down the middle of that band: splitting at the emptiest
+        // column alone would cut at the band's left edge, handing the whole fold to the left page as
+        // a strip of border and leaving the right page without its own.
+        val gutterLimit = mean * MAX_GUTTER_INK
+        var gutterStart = gutterX
+        while (gutterStart > from && ink[gutterStart - 1] <= gutterLimit) gutterStart--
+        var gutterEnd = gutterX
+        while (gutterEnd < until - 1 && ink[gutterEnd + 1] <= gutterLimit) gutterEnd++
+
         var left = 0
-        for (x in 0 until gutterX) left += ink[x]
+        for (x in 0 until gutterStart) left += ink[x]
         var right = 0
-        for (x in gutterX + 1 until width) right += ink[x]
+        for (x in gutterEnd + 1 until width) right += ink[x]
         val minimum = total * MIN_HALF_INK
         if (left < minimum || right < minimum) return null
 
-        return gutterX.toFloat() / (width - 1)
+        return (gutterStart + gutterEnd) / 2f / (width - 1)
     }
 
     /**
@@ -107,21 +118,26 @@ object PageSplitter {
      */
     fun half(quad: Quad, gutter: Float, left: Boolean): Quad {
         val fraction = gutter.coerceIn(0.05f, 0.95f)
+        // Both ends of the cut lie **on** the crop's own edges, so each is interpolated along its
+        // edge in y as well as x: on a skewed crop the top and bottom edges are not level, and
+        // taking a corner's y instead would put the cut off the paper at one end.
         val topX = quad.topLeft.x + (quad.topRight.x - quad.topLeft.x) * fraction
+        val topY = quad.topLeft.y + (quad.topRight.y - quad.topLeft.y) * fraction
         val bottomX = quad.bottomLeft.x + (quad.bottomRight.x - quad.bottomLeft.x) * fraction
+        val bottomY = quad.bottomLeft.y + (quad.bottomRight.y - quad.bottomLeft.y) * fraction
         return if (left) {
             Quad(
                 topLeft = quad.topLeft,
-                topRight = PointF2(topX, quad.topRight.y),
-                bottomRight = PointF2(bottomX, quad.bottomRight.y),
+                topRight = PointF2(topX, topY),
+                bottomRight = PointF2(bottomX, bottomY),
                 bottomLeft = quad.bottomLeft,
             )
         } else {
             Quad(
-                topLeft = PointF2(topX, quad.topLeft.y),
+                topLeft = PointF2(topX, topY),
                 topRight = quad.topRight,
                 bottomRight = quad.bottomRight,
-                bottomLeft = PointF2(bottomX, quad.bottomLeft.y),
+                bottomLeft = PointF2(bottomX, bottomY),
             )
         }
     }

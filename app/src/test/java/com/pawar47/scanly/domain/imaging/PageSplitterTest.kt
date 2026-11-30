@@ -96,13 +96,28 @@ class PageSplitterTest {
         )
 
         val left = PageSplitter.half(skewed, 0.5f, left = true)
+        val right = PageSplitter.half(skewed, 0.5f, left = false)
 
-        // Halfway along a tilted edge is not at the midpoint of the two x values only: the top and
-        // bottom intersections differ, which is the point of interpolating along each edge.
+        // Halfway along a tilted edge is not the midpoint of the two x values only, nor is it either
+        // corner's y: the cut ends **on** the top and bottom edges, so both coordinates are
+        // interpolated. Halfway along the top edge is (0.50, 0.12), along the bottom (0.50, 0.91).
         assertEquals(0.50f, left.topRight.x, 0.0001f)
         assertEquals(0.50f, left.bottomRight.x, 0.0001f)
+        assertEquals(0.12f, left.topRight.y, 0.0001f)
+        assertEquals(0.91f, left.bottomRight.y, 0.0001f)
         assertTrue(abs(left.topRight.x - left.bottomRight.x) < 0.2f)
-        assertEquals(skewed.topLeft.y, left.topRight.y, 0.0001f)
-        assertEquals(skewed.bottomLeft.y, left.bottomRight.y, 0.0001f)
+        // The two halves are cut by the same line, so they still meet at both ends of it.
+        assertEquals(left.topRight.x, right.topLeft.x, 0.0001f)
+        assertEquals(left.topRight.y, right.topLeft.y, 0.0001f)
+        assertEquals(left.bottomRight.y, right.bottomLeft.y, 0.0001f)
+    }
+
+    @Test
+    fun `a wide gutter is split down its middle, not at its edge`() {
+        // Ink from 0.30 to 0.70, so the fold band is 40 % of the page: splitting at the band's
+        // emptiest column would land on its left edge at 0.30 instead of its middle at 0.50.
+        val wide = page { it < 0.30f || it > 0.70f }
+
+        assertEquals(0.5f, PageSplitter.split(wide, width, height) ?: 0f, 0.03f)
     }
 }
