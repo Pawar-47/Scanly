@@ -153,6 +153,8 @@ dependencies {
 
     implementation(libs.pdfbox.android)
     implementation(libs.tesseract4android)
+    // The bundled document-corner model runs on TensorFlow Lite (LiteRT's published engine artifact).
+    implementation(libs.tensorflow.lite)
 
     implementation(libs.kotlinx.coroutines.android)
 

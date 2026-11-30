@@ -12,10 +12,14 @@ cannot move is still visible rather than silently dropped.
       imports move without being rewritten. Blocker: a restructure of this size cannot be attempted
       without a compiler; this workflow has no Android SDK, so each step must be verified by CI before the
       next one starts.
-- [ ] **Bundle or explicitly reject a segmentation model.** Candidate and its documented 5–10 px corner
-      error are in `docs/model-card.md`; the acceptance procedure (input schema, latency, accuracy on a
-      fixture set, FP16 vs INT8) is written there too. Blocker: no weights, no training data, no device.
-      The app must and does work with the model absent.
+- [ ] **Measure the bundled model against the classical detector.** The model is bundled and
+      contract-tested; what is missing is a labelled fixture set and a device to score recall and corner
+      error per paper size, orientation, lighting and background. Until then no accuracy figure is
+      claimed in `docs/model-card.md`.
+- [ ] **Emulator camera frames.** Append `hw.camera.back=imagefile:…` to the AVD `config.ini` before boot
+      (runner `pre-emulator-launch-script`, or the documented `cores` workaround), then assert on a captured
+      `ImageProxy`: format, varying luminance, no `#FF00FF` scene-error frame. This is the step that turns
+      camera binding and analysis delivery from "unverified" into "emulator-verified".
 - [ ] **Blank-page detection.** Pure Kotlin: ink coverage and contrast on the processed page. Small,
       testable, and required by Milestone 7.
 - [ ] **Automatic two-page splitting.** Pure Kotlin: find a vertical gutter from the ink profile, split a
@@ -52,6 +56,7 @@ cannot move is still visible rather than silently dropped.
 
 ## Done when the loop is read again
 
-The execution loop's stop condition is not met, and it cannot be met in this environment: two P0 items
-need model weights and a physical device. The honesty rule wins over the checklist — see
-`IMPLEMENTATION_STATUS.md` → **Blocked**.
+Two of the three original P0 items are closed: the model is bundled, and the pipeline runs on a real Android
+runtime in CI. What remains cannot be bought with code — a physical device for camera, latency and OCR
+accuracy, and (for the model) a labelled fixture set to score it against the classical detector. Both are
+tracked above with their blocker named; nothing is marked verified that a CI run has not shown.

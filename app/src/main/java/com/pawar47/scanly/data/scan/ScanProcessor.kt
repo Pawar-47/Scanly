@@ -8,11 +8,13 @@ import com.pawar47.scanly.core.imaging.Bitmaps
 import com.pawar47.scanly.core.imaging.ImageOps
 import com.pawar47.scanly.data.storage.DocumentStorage
 import com.pawar47.scanly.domain.imaging.AnnotationStamp
+import com.pawar47.scanly.domain.imaging.BoundaryArbitration
 import com.pawar47.scanly.domain.imaging.CornerRefiner
 import com.pawar47.scanly.domain.imaging.DocumentCrop
 import com.pawar47.scanly.domain.imaging.DocumentDetector
 import com.pawar47.scanly.domain.imaging.Enhancer
 import com.pawar47.scanly.domain.imaging.MeshDewarp
+import com.pawar47.scanly.domain.imaging.PageBoundaryDetector
 import com.pawar47.scanly.domain.imaging.SignatureStamp
 import com.pawar47.scanly.domain.model.DocumentPage
 import com.pawar47.scanly.domain.model.FilterPreset
@@ -37,6 +39,11 @@ class ScanProcessor(
     private val storage: DocumentStorage,
     /** Named dispatchers: pixel maths belongs on the image dispatcher, not on any caller's. */
     private val dispatchers: AppDispatchers = AppDispatchers.Default,
+    /**
+     * The optional trained detector. `null` is a supported configuration — the classical detector runs
+     * alone — and a model that fails to load behaves exactly like `null`.
+     */
+    private val model: PageBoundaryDetector? = null,
 ) {
 
     data class Outcome(
@@ -307,27 +314,40 @@ class ScanProcessor(
     }
 
     /**
-     * Finds the page in a captured still.
+     * Finds the page in a captured still, with both detectors.
      *
-     * Detection runs on its own decode rather than on the working bitmap: converting a 12 MP
-     * capture to greyscale just to find the page would allocate tens of megabytes for an answer a
-     * 700-pixel copy gives just as well. The outline is then refined against the edges in this
-     * same plane — the detector returns the extreme points of a dilated mask, which sit a pixel or
-     * two outside the boundary a user can see — and validated before it is used as a crop, so a
-     * shape that cannot be a page comes back as "no crop" and the user adjusts it, rather than as
-     * a page with its edges sliced off.
+     * Detection runs on its own decode rather than on the working bitmap: converting a 12 MP capture
+     * to greyscale just to find the page would allocate tens of megabytes for an answer a 700-pixel
+     * copy gives just as well.
+     *
+     * The classical detector runs first and always. The bundled model then gets the same plane, and
+     * [BoundaryArbitration] chooses between the two — so the model can only ever *add* an answer where
+     * the classical one is absent or weak, and a build with no model behaves exactly as before. The
+     * chosen outline is refined onto the edges actually in the frame and validated, so neither engine
+     * can hand the warp something that is not a page.
      */
-    private fun detectPageIn(file: File): Quad? {
+    private suspend fun detectPageIn(file: File): Quad? {
         val small = BitmapIo.decodeFile(file, DETECT_DIMENSION) ?: return null
         try {
             if (small.width < 48 || small.height < 48) return null
             val pixels = IntArray(small.width * small.height)
             small.getPixels(pixels, 0, small.width, 0, 0, small.width, small.height)
             val gray = ImageOps.grayOf(pixels, small.width, small.height)
-            val detection = DocumentDetector.detect(gray) ?: return null
-            if (detection.confidence < DocumentDetector.CROP_CONFIDENCE) return null
-            val quad = CornerRefiner.refine(gray, detection.quad)
-            return if (DocumentCrop.isUsable(quad)) quad else null
+
+            val classical = DocumentDetector.detect(gray)
+            val classicalQuad = classical
+                ?.takeIf { it.confidence >= DocumentDetector.CROP_CONFIDENCE }
+                ?.quad
+            val modelQuad = model?.detect(gray)
+
+            val chosen = BoundaryArbitration.choose(
+                classical = classicalQuad,
+                classicalConfidence = classical?.confidence ?: 0f,
+                model = modelQuad,
+            ) ?: return null
+
+            val refined = CornerRefiner.refine(gray, chosen)
+            return if (DocumentCrop.isUsable(refined)) refined else null
         } catch (error: Exception) {
             return null
         } finally {

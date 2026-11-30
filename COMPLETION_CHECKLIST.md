@@ -8,8 +8,8 @@ interchangeable; an item is only checked when the evidence in the third column e
 | # | Item | Status | Evidence |
 |---|---|---|---|
 | 1 | Offline capture | Implemented, not device-verified | `feature/scanner`; no network permission is used by any capture path. Blocked on a device for the camera itself |
-| 2 | Boundary detection | Implemented | `DocumentDetector` + 9 unit cases + 7-family synthetic benchmark, CI-verified |
-| 3 | Classical fallback | Implemented | The same detector **is** the fallback: it is the default path and needs no model |
+| 2 | Boundary detection | Implemented | `DocumentDetector` + 9 unit cases + 7-family synthetic benchmark, CI-verified. **Plus a bundled trained model** (DocAligner lcnet100 FP16, 2.32 MB, Apache-2.0) behind `PageBoundaryDetector`, arbitrated by `BoundaryArbitration` and contract-tested on the emulator |
+| 3 | Classical fallback | Implemented | The same detector **is** the fallback: it is the default path, runs first, and needs no model. A model that is absent, corrupt, the wrong shape or unable to start answers `null` |
 | 4 | Homography | Implemented | `PerspectiveTransform`, unit-tested (identity copy lossless, degenerate quad handled) |
 | 5 | Mesh dewarping | Implemented (one-dimensional bow) | `MeshDewarp` + `curl`, unit-tested row-exactly; a predicted dense mesh is **not** built and is documented as a gap |
 | 6 | Enhancement presets | Implemented | `Enhancer` + preset and document tests; speck cleanup and thin-stroke preservation tested |
@@ -50,9 +50,11 @@ permission for any core feature.
 
 ## Open blockers
 
-1. **No segmentation model weights.** The app is designed to work without them, and does. Until a model is
-   exported and measured per `docs/model-card.md`, the ML detection row stays **Implemented, not adopted**.
-2. **No physical device.** Capture, auto-capture, enhancement output, signature drawing, redaction output,
-   OCR accuracy, low-light boost, smart scan, latency and memory are all unverified.
+1. **No physical device.** Camera behaviour, auto-capture, enhancement output, signature drawing, redaction
+   output, OCR accuracy, low-light boost, smart scan, latency and memory are unverified. The emulator runs the
+   whole pipeline end to end (`ScanPipelineDeviceTest`), which covers decode, detection, warping, enhancement,
+   JPEG and storage, but not a lens.
+2. **No scored accuracy figure for the bundled model.** It is bundled and contract-tested; it has not been
+   measured against the classical detector on labelled photographs, and no figure is claimed.
 3. **No Android SDK in this workflow.** Compilation and tests run only in GitHub Actions; nothing is claimed
    that a CI run has not shown.

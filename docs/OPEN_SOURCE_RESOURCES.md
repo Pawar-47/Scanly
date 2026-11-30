@@ -101,6 +101,23 @@ not measured** — see `docs/TESTING.md`.
 | Coordinate | Version | Licence | Purpose | Modifications |
 |---|---|---|---|---|
 | `com.tom-roush:pdfbox-android` | 2.0.27.0 | Apache-2.0 | Reading, editing, merging, splitting, compressing, redacting and text-extracting PDFs; invisible text layers for searchable PDFs | None; wrapped behind `PdfEngine` so it can be replaced |
+| `org.tensorflow:tensorflow-lite` | 2.17.0 | Apache-2.0 | Runs the bundled document-corner model on the device. LiteRT is the successor name for the same engine; this is its published Gradle artifact | None; used only by `ModelPageDetector`, which requires a manifest-declared model asset |
+
+## Bundled model weights
+
+| Asset | Source | Licence | Size | Use |
+|---|---|---|---|---|
+| `models/docaligner_lcnet100.tflite` | DocAligner (DocsaidLab) weights, TFLite FP16 export redistributed by `iotashan-llc/react-native-dl-scan` | Weights **Apache-2.0**; export repository MIT | 2,434,328 bytes | Four-corner document detection, run through TensorFlow Lite, refined by `CornerRefiner` and arbitrated against the classical detector |
+
+The weights are unmodified. Apache-2.0 §4 requires attribution and notice retention, which is in
+`docs/model-card.md`, `app/src/main/assets/models/manifest.json` and this inventory. CI verifies the
+exact bytes (`git_blob_sha`, or `sha256` once pinned) and the declared size ceiling with
+`.github/scripts/check-model-artifacts.sh`.
+
+## Other
+
+The OCR models for the app itself are the ML Kit bundled models and the Tesseract `traineddata`
+listed above; both work offline and neither needs Google Play services.
 
 Attribution: PDFBox is developed by the Apache Software Foundation; the Android port is
 maintained by Tom Roush. Apache-2.0 requires preserving the licence notice — the full text is

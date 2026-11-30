@@ -10,6 +10,7 @@ What is tested, what is not, and what would have to exist before a claim of "ver
 | JVM unit tests | CI (`:app:testDebugUnitTest`), Desktop JVM | All pure logic: geometry, codecs, gating, OCR text rules, PDF layout, security rules |
 | Android lint | CI (`:app:lintDebug`) | Resource, API-level and manifest correctness; fails the build |
 | Instrumented tests | CI emulator (API 34, `main` and manual runs) | Compose composition, navigation, RTL and dark theme |
+| Emulator pipeline tests | CI emulator (API 34) | The model loads and honours its contract, a capture becomes a page plus a thumbnail, and a page with no detectable boundary still produces a page (`ScanPipelineDeviceTest`). This is the only place the pipeline runs on a real Android runtime |
 | Build gates | CI | Debug APK, release APK, release AAB, signature verification, licence and secret inventories, model-artifact integrity |
 | Manual device run | Human, on a phone | Everything about a camera, and real OCR accuracy |
 
@@ -51,6 +52,31 @@ rewriting the suite:
 3. **Latency, memory and thermal behaviour.** See `docs/performance-budget.md`.
 4. **Golden-image regression.** No corpus of fixed inputs exists yet. When it does, the comparison must be a
    perceptual metric plus an OCR-based check, not an exact pixel diff.
+
+## Emulator camera: the next verification step, with the flags that make it work
+
+The emulator's camera can be given a **fixed image** instead of a scene, which is what makes a camera test
+deterministic:
+
+- `-camera-back imagefile:app/src/androidTest/assets/page.png` renders that file as the camera output;
+  `videofile:` does the same with a video.
+- The flag alone does **not** reliably reach the AVD (`android-emulator-runner` issue #443). The documented
+  fixes are the runner's `pre-emulator-launch-script` writing
+  `hw.camera.back=imagefile:…` into `$ANDROID_AVD_HOME/<avd>.avd/config.ini` **before** the emulator
+  starts, or the `cores` input, which the runner writes raw into that file.
+- Keep `-gpu swiftshader_indirect` (the scene needs a renderer) and add `-no-snapshot-save`; a snapshot
+  restored with a stale camera backend is a classic "no frames" cause.
+- If the scene fails to render, the emulator falls back to solid magenta (`#FF00FF`), so a captured frame
+  that is uniformly magenta is the sentinel for "the scene never rendered", not a real capture.
+- The emulated camera advertises 640×480, 352×288, 320×240, 1280×720 and 1280×960 — never assert an exact
+  resolution, and never assert a frame rate; assert that at least one frame arrived.
+- `ImageCapture` on an emulator back camera has a history of not resolving (Camera2 layer), so any capture
+  test needs a timeout and a retry, and every `ImageProxy` must still be closed in `finally`.
+
+Once those are in place the test asserts on real frames: `YUV_420_888`, a sane rotation, monotonic
+timestamps, varying luminance over the Y plane, and no magenta frame. That is what moves camera binding and
+analysis delivery to **emulator-verified**; a physical device is still required for the lens, focus, glare,
+low-light boost and latency.
 
 ## Manual device checklist (owned by `docs/TESTING.md`)
 

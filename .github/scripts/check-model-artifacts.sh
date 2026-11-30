@@ -2,9 +2,13 @@
 # Model integrity gate.
 #
 # A bundled model is a binary nobody reviews line by line, so the build checks it instead: presence,
-# SHA-256, size ceiling, and a manifest that declares its version, tensors, normalisation and licence.
-# With no model present the check passes with an explicit notice, because the app is designed to work
-# without one and a classical-only build is a valid build.
+# size ceiling, a digest that pins the exact bytes, and a manifest that declares version, tensors,
+# normalisation and licence. With no model present the check passes with an explicit notice, because
+# the app is designed to work without one and a classical-only build is a valid build.
+#
+# Digest: SHA-256 is verified whenever the manifest declares one. Until it is pinned, the git blob SHA
+# is verified instead — the same bytes, pinned by a content hash — and this script prints the SHA-256
+# of every model so it can be pinned on the next run.
 set -euo pipefail
 
 dir="app/src/main/assets/models"
@@ -27,7 +31,7 @@ fi
 
 if [[ ! -f "$manifest" ]]; then
   echo "MISSING: $manifest"
-  echo "Every bundled model needs sha256, size ceiling, version, input/output schema and licence."
+  echo "Every bundled model needs a digest, size ceiling, version, input/output schema and licence."
   exit 1
 fi
 
@@ -35,6 +39,7 @@ python3 - "$dir" <<'PY'
 import hashlib
 import json
 import os
+import subprocess
 import sys
 
 root = sys.argv[1]
@@ -48,7 +53,7 @@ if not isinstance(entries, list) or not entries:
     print("MISSING: manifest.json declares no models")
     sys.exit(1)
 
-required = ("file", "sha256", "size_bytes", "version", "input", "output", "license")
+required = ("file", "size_bytes", "version", "input", "output", "license")
 declared = set()
 failures = 0
 
@@ -81,12 +86,35 @@ for entry in entries:
     with open(path, "rb") as handle:
         for chunk in iter(lambda: handle.read(1 << 20), b""):
             digest.update(chunk)
-    expected = str(entry.get("sha256", "")).lower()
-    if digest.hexdigest() != expected:
-        print(f"DIGEST: {name} sha256 {digest.hexdigest()} does not match {expected}")
+    sha256 = digest.hexdigest()
+
+    expected_sha = str(entry.get("sha256") or "").lower()
+    expected_blob = str(entry.get("git_blob_sha") or "").lower()
+
+    if expected_sha:
+        if sha256 != expected_sha:
+            print(f"DIGEST: {name} sha256 {sha256} does not match {expected_sha}")
+            failures += 1
+    elif expected_blob:
+        blob = ""
+        try:
+            blob = subprocess.run(
+                ["git", "hash-object", path],
+                check=True, capture_output=True, text=True,
+            ).stdout.strip().lower()
+        except Exception as error:  # noqa: BLE001 - reported, not raised
+            print(f"DIGEST: {name} git blob sha could not be computed: {error}")
+            failures += 1
+        if blob and blob != expected_blob:
+            print(f"DIGEST: {name} git blob sha {blob} does not match {expected_blob}")
+            failures += 1
+        elif blob:
+            print(f"NOTE: {name} is pinned by git blob sha; pin sha256={sha256} to make it explicit.")
+    else:
+        print(f"MISSING: {name} declares neither sha256 nor git_blob_sha")
         failures += 1
 
-    print(f"OK: {name} {size} bytes, version {entry.get('version')}")
+    print(f"OK: {name} {size} bytes sha256={sha256} version {entry.get('version')}")
 
 bundled = {
     name

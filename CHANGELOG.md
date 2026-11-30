@@ -1,5 +1,42 @@
 # Changelog
 
+## Unreleased — a real trained page model, bundled and arbitrated
+
+Engineering milestone, not a store release.
+
+### Added
+
+- **The bundled page-corner model.** `app/src/main/assets/models/docaligner_lcnet100.tflite` — DocAligner
+  `lcnet100` FP16, 2,434,328 bytes, Apache-2.0 weights (TFLite export redistributed under MIT by
+  `iotashan-llc/react-native-dl-scan`), run through TensorFlow Lite 2.17.0 on the same analysis plane the
+  classical detector uses: 256×256 RGB in, `[1,128,128,4]` corner heatmaps out, decoded by per-channel
+  argmax plus a local soft-argmax centroid.
+- **A detector interface and a real arbitration rule.** `PageBoundaryDetector` gives both engines one shape,
+  and `BoundaryArbitration` decides between them: the model is used when the classical detector found
+  nothing, when the two agree within 8 % of the frame, or when the classical answer is unconfident — and a
+  confident classical answer wins a disagreement. Whatever wins is refined by `CornerRefiner` and re-validated,
+  so the model can add an answer but never fabricate a page.
+- **Failure is `null`, always.** Missing asset, corrupt file, unexpected tensor shape, an interpreter that
+  will not start, an inference that throws: each answers `null`, and `null` leaves the classical detector in
+  charge. The app works with the model deleted, and that configuration is what the unit tests cover.
+- **Emulator-executed pipeline tests** (`androidTest/ScanPipelineDeviceTest.kt`): the model loads and never
+  returns an impossible quad; a capture becomes a page plus a thumbnail; a page with no detectable boundary
+  still produces a page. These run on a real Android runtime in CI.
+- **The model-integrity gate is now enforcing**, not just prepared: `check-model-artifacts.sh` verifies the
+  bundled file's exact bytes (`git_blob_sha`, and `sha256` once pinned), its size ceiling, its manifest and
+  its licence, and prints the SHA-256 so it can be pinned on the next run.
+- `docs/model-card.md` now documents the bundled model, its provenance, its contract, its documented
+  5–10 px weakness, the arbitration policy, and the acceptance procedure for a replacement.
+
+### Not claimed
+
+- **No accuracy figure.** The model is contract-tested on the emulator; it has not been scored against the
+  classical detector on labelled photographs.
+- **No physical-device verification.** The emulator runs the pipeline; a lens, focus, glare, low-light boost,
+  latency and OCR accuracy are still device questions. The emulator-camera route that would extend this is
+  written down in `docs/testing-plan.md`.
+- **The multi-module split** is still the first P0 in `TODO.md`.
+
 ## Unreleased — the execution loop's state board, and the foundation it asks for
 
 Engineering milestone, not a store release. **Nothing here has been verified on a device.**

@@ -8,7 +8,9 @@ built with Kotlin and Jetpack Compose on a design system written for this app â€
 ## What it does today
 
 - **Scan** with CameraX: live preview, page-edge detection that refuses walls, doors and floors
-  instead of capturing them, corners refined onto the edges actually in the frame, automatic capture
+  instead of capturing them, **a bundled trained corner model** (DocAligner `lcnet100`, 2.3 MB,
+   Apache-2.0, on-device TensorFlow Lite) arbitrated against the classical detector, corners refined
+  onto the edges actually in the frame, automatic capture
   only at high confidence and only when the frame is sharp, lit and glare-free, automatic cropping
   of the captured still, manual shutter, torch, zoom, **tap to focus and meter at the point you
   touch**, the camera's own **low-light boost** switched on when the frames say the room is dim,

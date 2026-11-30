@@ -4,9 +4,8 @@ Updated after every completed milestone and every blocked or deferred item.
 
 ## Current phase
 
-Milestone 11 (CI, release, documentation) — **state files and quality gates**, with
-Milestone 3 partially satisfied (classical detector complete, no bundled model) and Milestone 9
-blocked on hardware.
+Milestone 11 (CI, release, documentation) — with Milestone 3 now complete: the classical detector **and** a
+bundled trained model, arbitrated between. Milestone 9 stays blocked on physical hardware.
 
 ## How to read the statuses
 
@@ -53,6 +52,16 @@ the device and no camera, so the camera, OCR-accuracy and performance rows canno
       (`core/common/log/ScanlyLog.kt`)
 - [x] Model-artifact integrity gate in CI (`.github/scripts/check-model-artifacts.sh`)
 
+- [x] **A bundled trained model.** DocAligner `lcnet100` FP16 (2,434,328 bytes, Apache-2.0 weights,
+      MIT-licensed TFLite export) runs through TensorFlow Lite on the same analysis plane as the classical
+      detector, behind `PageBoundaryDetector` and arbitrated by `BoundaryArbitration`
+      (`data/scan/ModelPageDetector.kt`, `domain/imaging/BoundaryArbitration.kt`). Its tensor contract is
+      checked at load time, its output is validated, and every failure mode answers `null` so the classical
+      path always works. The exact bytes are pinned by CI.
+- [x] **Emulator-executed pipeline tests** (`androidTest/ScanPipelineDeviceTest.kt`): the model loads and
+      never returns an impossible quad; a capture becomes a page plus a thumbnail; a page with no detectable
+      boundary still produces a page. These run on a real Android runtime in CI.
+
 ## In progress
 
 - [ ] **Multi-module split** (`core:common`, `core:image`, `core:model`, `feature:*`, `native:scanner`).
@@ -68,14 +77,15 @@ the device and no camera, so the camera, OCR-accuracy and performance rows canno
 
 ## Blocked
 
-- [ ] **A bundled segmentation model** (`app/src/main/assets/models/document_segmenter_fp16.tflite`).
-      Blocker: no trained weights exist for this project, and none can be trained or validated in this
-      workflow. The candidate identified in `docs/model-card.md` (DocAligner, Apache-2.0) needs an
-      export, a runtime and a measured comparison against the classical detector before it can be
-      bundled. The app works with the model absent — that path is tested.
 - [ ] **Physical-device verification** of capture, auto-capture, enhancement, signature drawing,
       redaction output, Tesseract accuracy, low-light boost, smart scan, latency and memory.
-      Blocker: no device and no camera in this workflow; the emulator's camera is unusable.
+      Blocker: no physical device in this workflow. The emulator now runs the whole pipeline end to end
+      (`ScanPipelineDeviceTest`); the camera itself can be fed an image with
+      `-camera-back imagefile:…`, and that route is written down in `docs/testing-plan.md` for whoever
+      turns it on.
+- [ ] **Accuracy measurement of the bundled model against the classical detector** on labelled
+      photographs. Blocker: no fixture set and no device. The model is contract-tested, not scored, and
+      no accuracy figure is claimed.
 - [ ] **On-device compile and test run.** Blocker: no Android SDK or shell in this environment; the
       build runs only in GitHub Actions, which is where every result in this file comes from.
 
@@ -100,7 +110,9 @@ the device and no camera, so the camera, OCR-accuracy and performance rows canno
 
 ## Next action
 
-The multi-module split (P0 in `TODO.md`): extract `core:common`, `core:model`, `core:image`,
-`core:testing`, then the `feature:*` modules, keeping every package name unchanged so imports move
-without a rewrite; verify each extraction with a green CI run before the next. Everything else on the
-critical path is blocked on weights or on a device.
+Turn the emulator's camera on: append
+`hw.camera.back=imagefile:<repo>/app/src/androidTest/assets/page.png` to the AVD's `config.ini` before the
+emulator boots (the runner's `pre-emulator-launch-script`, or the documented `cores` workaround), then add a
+test that binds CameraX, asserts an `ImageProxy` arrives with format `YUV_420_888`, varying luminance and no
+`#FF00FF` scene-error frame. That moves camera binding, analysis delivery and capture from "unverified" to
+"emulator-verified" without claiming a physical device. Then the multi-module split.

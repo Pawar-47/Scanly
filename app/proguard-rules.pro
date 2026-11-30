@@ -23,3 +23,9 @@
 # Tesseract4Android reaches its native library through JNI, so the wrapper classes must keep
 # their names in a minified release build.
 -keep class com.googlecode.tesseract.android.** { *; }
+
+# TensorFlow Lite (LiteRT) ---------------------------------------------------
+# The interpreter is a thin Java shell over a native library reached over JNI; renaming or stripping
+# its members breaks the native registration at runtime, and the failure only appears in a release build.
+-keep class org.tensorflow.lite.** { *; }
+-dontwarn org.tensorflow.lite.**
