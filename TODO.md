@@ -40,7 +40,8 @@ cannot move is still visible rather than silently dropped.
 - [ ] Advanced export presets (per-page DPI, colour profiles).
 - [ ] Device-tier profiles for low-, mid- and high-end hardware, with adaptive analysis resolution.
 - [ ] Golden-image corpus and the CI job that compares against it.
-- [ ] Memory and performance instrumentation in debug builds.
+- [ ] **Memory instrumentation in debug builds.** Stage timings are recorded now
+      (`CaptureProfiler`, logged in debug builds); peak heap and bitmap accounting are not.
 
 ## Done when the loop is read again
 
