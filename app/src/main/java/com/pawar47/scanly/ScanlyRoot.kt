@@ -2,6 +2,8 @@ package com.pawar47.scanly
 
 import android.net.Uri
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -32,6 +34,8 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -60,15 +64,22 @@ import com.pawar47.scanly.feature.settings.SettingsScreen
 import com.pawar47.scanly.feature.tools.SmartScanScreen
 import com.pawar47.scanly.feature.tools.ToolsScreen
 import com.pawar47.scanly.feature.viewer.DocumentViewerScreen
+import kotlinx.coroutines.launch
 
 /**
  * Application shell: theme, back handling, destination host and the persistent bottom bar.
+ *
+ * Two launcher shortcuts can start the app: `startWithScan` opens Google's scanner and
+ * `startWithImport` opens the system file picker. Both are one-shot requests, remembered so that a
+ * rotation does not repeat them.
  */
 @Composable
 fun ScanlyRoot(
     container: AppContainer,
     sharedImage: Uri? = null,
     onSharedImageConsumed: () -> Unit = {},
+    startWithScan: Boolean = false,
+    startWithImport: Boolean = false,
 ) {
     val navigator = rememberNavigator()
     val settings by container.settings.settings.collectAsStateWithLifecycle(initialValue = AppSettings())
@@ -90,6 +101,37 @@ fun ScanlyRoot(
 
         BackHandler(enabled = navigator.canGoBack) { navigator.pop() }
 
+        // The shell owns the picker so the Import shortcut does not need a screen behind it: the
+        // same contract the Tools row uses, so both entry points accept images and PDFs alike.
+        val importScope = rememberCoroutineScope()
+        val importLauncher = rememberLauncherForActivityResult(
+            contract = ActivityResultContracts.OpenMultipleDocuments(),
+        ) { uris ->
+            if (uris.isEmpty()) return@rememberLauncherForActivityResult
+            importScope.launch {
+                val outcome = container.imports.importSelection(uris, titlePrefix = "Imported")
+                if (outcome is ImportManager.Outcome.Imported) {
+                    navigator.switchTo(Dest.Library)
+                }
+            }
+        }
+
+        var scanShortcutHandled by rememberSaveable { mutableStateOf(false) }
+        LaunchedEffect(startWithScan) {
+            if (startWithScan && !scanShortcutHandled) {
+                scanShortcutHandled = true
+                navigator.push(Dest.SmartScan)
+            }
+        }
+
+        var importShortcutHandled by rememberSaveable { mutableStateOf(false) }
+        LaunchedEffect(startWithImport) {
+            if (startWithImport && !importShortcutHandled) {
+                importShortcutHandled = true
+                importLauncher.launch(arrayOf("image/*", "application/pdf"))
+            }
+        }
+
         LaunchedEffect(sharedImage) {
             val uri = sharedImage ?: return@LaunchedEffect
             val outcome = container.imports.importSelection(listOf(uri), titlePrefix = "Shared")
@@ -104,18 +146,20 @@ fun ScanlyRoot(
                 .fillMaxSize()
                 .background(ScanlyTheme.colors.canvas),
         ) {
-            // Read the motion token here: transitionSpec is not a composable scope.
-            val standardEasing = ScanlyTheme.motion.standard
+            // Read the motion token here: transitionSpec is not a composable scope. The durations
+            // come from the theme, so a device with animations switched off gets an instant swap
+            // rather than a fade it asked not to see.
+            val motion = ScanlyTheme.motion
             AnimatedContent(
                 targetState = navigator.current,
                 transitionSpec = {
                     (
-                        fadeIn(tween(200, easing = standardEasing)) +
+                        fadeIn(tween(motion.base, easing = motion.standard)) +
                             scaleIn(
-                                animationSpec = tween(200, easing = standardEasing),
+                                animationSpec = tween(motion.base, easing = motion.standard),
                                 initialScale = 0.985f,
                             )
-                        ) togetherWith fadeOut(tween(120))
+                        ) togetherWith fadeOut(tween(motion.instant))
                 },
                 label = "destination",
             ) { dest ->

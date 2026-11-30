@@ -23,6 +23,13 @@ class MainActivity : FragmentActivity() {
 
     private var sharedImage: Uri? by mutableStateOf(null)
 
+    /**
+     * A launcher shortcut asks for a destination, not a screen. The shell reads these once and
+     * remembers that it did, so a rotation does not open the scanner or the picker again.
+     */
+    private var startWithScan: Boolean by mutableStateOf(false)
+    private var startWithImport: Boolean by mutableStateOf(false)
+
     override fun onCreate(savedInstanceState: Bundle?) {
         // Installed before super.onCreate so the system splash is this app's, on Android 10 and 11
         // as well as the platform's own on 12+: the launch frame is never a blank canvas.
@@ -30,12 +37,16 @@ class MainActivity : FragmentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         sharedImage = extractSharedImage(intent)
+        startWithScan = intent?.action == ACTION_SCAN
+        startWithImport = intent?.action == ACTION_IMPORT
         val container = (application as ScanlyApp).container
         setContent {
             ScanlyRoot(
                 container = container,
                 sharedImage = sharedImage,
                 onSharedImageConsumed = { sharedImage = null },
+                startWithScan = startWithScan,
+                startWithImport = startWithImport,
             )
         }
     }
@@ -44,6 +55,9 @@ class MainActivity : FragmentActivity() {
         super.onNewIntent(intent)
         setIntent(intent)
         sharedImage = extractSharedImage(intent)
+        // singleTop: a shortcut tapped while the app runs arrives here, not in onCreate.
+        if (intent.action == ACTION_SCAN) startWithScan = true
+        if (intent.action == ACTION_IMPORT) startWithImport = true
     }
 
     private fun extractSharedImage(intent: Intent?): Uri? {
@@ -54,5 +68,13 @@ class MainActivity : FragmentActivity() {
             @Suppress("DEPRECATION")
             intent.getParcelableExtra(Intent.EXTRA_STREAM) as? Uri
         }
+    }
+
+    companion object {
+        /** Sent by the Scan launcher shortcut; the shell opens Google's scanner for it. */
+        const val ACTION_SCAN = "com.pawar47.scanly.action.SCAN"
+
+        /** Sent by the Import launcher shortcut; the shell opens the system file picker. */
+        const val ACTION_IMPORT = "com.pawar47.scanly.action.IMPORT"
     }
 }

@@ -1,5 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+
+    <!-- Launcher shortcuts: short labels stay under ten characters, as the launcher requires. -->
+    <string name="shortcut_scan_short">Scan</string>
+    <string name="shortcut_scan_long">Scan a document</string>
+    <string name="shortcut_import_short">Import</string>
+    <string name="shortcut_import_long">Import photos or a PDF</string>
     <string name="app_name" translatable="false">Scanly</string>
 
     <!-- Primary navigation -->

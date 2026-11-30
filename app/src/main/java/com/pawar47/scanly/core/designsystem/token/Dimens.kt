@@ -54,7 +54,24 @@ data class ScanlyMotion(
     /** Symmetric curve for reversible changes. */
     val balanced: Easing = CubicBezierEasing(0.42f, 0f, 0.58f, 1f),
     val linear: Easing = LinearEasing,
-)
+) {
+    /**
+     * The same motion with every duration at zero, for a device whose owner has switched animations
+     * off (Developer options, an accessibility setting, or a battery saver). Compose does not apply
+     * the system animation scale to an explicit `tween` duration, so the theme is where this app
+     * decides to stop animating rather than the caller of every animation.
+     */
+    fun reduced(): ScanlyMotion = copy(
+        instant = 0,
+        quick = 0,
+        base = 0,
+        modal = 0,
+        page = 0,
+        standard = LinearEasing,
+        emphasized = LinearEasing,
+        balanced = LinearEasing,
+    )
+}
 
 /** Elevation scale — restrained shadows, never more than four values. */
 @Immutable

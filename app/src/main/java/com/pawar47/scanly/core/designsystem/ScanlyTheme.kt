@@ -3,12 +3,15 @@ package com.pawar47.scanly.core.designsystem
 import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
+import android.provider.Settings
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.core.view.WindowCompat
 import com.pawar47.scanly.core.designsystem.token.ScanlyColors
@@ -66,10 +69,16 @@ object ScanlyTheme {
 @Composable
 fun ScanlyTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
+    reducedMotion: Boolean = systemAnimationsDisabled(),
     content: @Composable () -> Unit,
 ) {
     val colors = if (darkTheme) ScanlyDarkColors else ScanlyLightColors
     val view = LocalView.current
+    // One motion ramp for the whole app: zeroed when the system has animations switched off, so a
+    // "remove animations" setting reaches every screen instead of only the ones that remember to ask.
+    val motion = remember(reducedMotion) {
+        if (reducedMotion) ScanlyMotion().reduced() else ScanlyMotion()
+    }
 
     if (!view.isInEditMode) {
         SideEffect {
@@ -85,11 +94,32 @@ fun ScanlyTheme(
         LocalScanlyTypography provides ScanlyDefaultTypography,
         LocalScanlySpacing provides ScanlySpacing(),
         LocalScanlyRadii provides ScanlyRadii(),
-        LocalScanlyMotion provides ScanlyMotion(),
+        LocalScanlyMotion provides motion,
         LocalScanlyElevation provides ScanlyElevation(),
         LocalScanlyIconSizes provides ScanlyIconSizes(),
         content = content,
     )
+}
+
+/**
+ * True when the device's animation scale is zero.
+ *
+ * `ANIMATOR_DURATION_SCALE` is the setting behind Developer options and the accessibility and
+ * battery-saver profiles that disable animations. Reading it once per context is enough: changing it
+ * closes and reopens the app, which builds a new composition.
+ */
+@Composable
+private fun systemAnimationsDisabled(): Boolean {
+    val context = LocalContext.current
+    return remember(context) {
+        runCatching {
+            Settings.Global.getFloat(
+                context.contentResolver,
+                Settings.Global.ANIMATOR_DURATION_SCALE,
+                1f,
+            ) == 0f
+        }.getOrDefault(false)
+    }
 }
 
 private tailrec fun Context.findActivity(): Activity? = when (this) {

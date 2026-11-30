@@ -41,6 +41,10 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
 
+            <meta-data
+                android:name="android.app.shortcuts"
+                android:resource="@xml/shortcuts" />
+
             <!-- Open PDFs and images shared from other apps straight into Scanly. -->
             <intent-filter>
                 <action android:name="android.intent.action.SEND" />

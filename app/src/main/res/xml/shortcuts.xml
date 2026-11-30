@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Long-press shortcuts on the launcher icon. Both intents are explicit to MainActivity and carry a
+  custom action, so the shell can tell a shortcut from a normal launch without a second activity or a
+  deep link nobody else can deliver.
+
+  Scan and Import are the two things a user opens this app to do, and each is one tap from the icon;
+  the shortcut lands on the same flow the app itself uses, not on a copy of it.
+-->
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <shortcut
+        android:enabled="true"
+        android:icon="@drawable/ic_launcher_foreground"
+        android:shortcutId="scan"
+        android:shortcutLongLabel="@string/shortcut_scan_long"
+        android:shortcutShortLabel="@string/shortcut_scan_short">
+        <intent
+            android:action="com.pawar47.scanly.action.SCAN"
+            android:targetClass="com.pawar47.scanly.MainActivity"
+            android:targetPackage="${applicationId}" />
+    </shortcut>
+
+    <shortcut
+        android:enabled="true"
+        android:icon="@drawable/ic_launcher_foreground"
+        android:shortcutId="import"
+        android:shortcutLongLabel="@string/shortcut_import_long"
+        android:shortcutShortLabel="@string/shortcut_import_short">
+        <intent
+            android:action="com.pawar47.scanly.action.IMPORT"
+            android:targetClass="com.pawar47.scanly.MainActivity"
+            android:targetPackage="${applicationId}" />
+    </shortcut>
+
+</shortcuts>
