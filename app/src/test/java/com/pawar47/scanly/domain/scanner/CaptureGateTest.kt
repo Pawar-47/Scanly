@@ -63,7 +63,7 @@ class CaptureGateTest {
     fun `a page that never settles is not captured`() {
         val gate = CaptureGate()
         val decisions = (0 until 12).map { index ->
-            // 0.06 per frame walks well past the 0.035 stability tolerance every time.
+            // 0.06 per frame walks past the 0.05 stability tolerance every time.
             gate.onFrame(quad(left = 0.1f + index * 0.06f), index * 250L)
         }
 

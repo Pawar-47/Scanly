@@ -5,6 +5,7 @@ import com.pawar47.scanly.domain.model.Quad
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
@@ -51,8 +52,22 @@ class BoundaryArbitrationTest {
     fun `a strong classical answer beats a model that disagrees`() {
         assertSame(
             classical,
-            BoundaryArbitration.choose(classical, DocumentDetector.AUTO_CAPTURE_CONFIDENCE, modelFar),
+            BoundaryArbitration.choose(classical, DocumentDetector.ARBITRATION_CONFIDENCE, modelFar),
         )
+    }
+
+    @Test
+    fun `the arbitration threshold is its own, not the shutter's`() {
+        // Enough confidence to fire the shutter is not automatically enough to overrule the model:
+        // the two numbers answer different questions, so they are asserted apart.
+        assertTrue(
+            DocumentDetector.ARBITRATION_CONFIDENCE > DocumentDetector.AUTO_CAPTURE_CONFIDENCE,
+        )
+        val between = (
+            DocumentDetector.AUTO_CAPTURE_CONFIDENCE + DocumentDetector.ARBITRATION_CONFIDENCE
+            ) / 2f
+
+        assertSame(modelFar, BoundaryArbitration.choose(classical, between, modelFar))
     }
 
     @Test
