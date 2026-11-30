@@ -6,6 +6,21 @@
     <string name="shortcut_scan_long">Scan a document</string>
     <string name="shortcut_import_short">Import</string>
     <string name="shortcut_import_long">Import photos or a PDF</string>
+
+    <!-- Crop corner nudge: the button alternative to dragging a handle. -->
+    <string name="editor_corner_tl">TL</string>
+    <string name="editor_corner_tr">TR</string>
+    <string name="editor_corner_br">BR</string>
+    <string name="editor_corner_bl">BL</string>
+    <string name="editor_corner_tl_full">top left corner</string>
+    <string name="editor_corner_tr_full">top right corner</string>
+    <string name="editor_corner_br_full">bottom right corner</string>
+    <string name="editor_corner_bl_full">bottom left corner</string>
+    <string name="editor_corner_nudge_left">Move left:</string>
+    <string name="editor_corner_nudge_up">Move up:</string>
+    <string name="editor_corner_nudge_down">Move down:</string>
+    <string name="editor_corner_nudge_right">Move right:</string>
+    <string name="editor_corner_nudge_hint">Nudging the %1$s, one per cent per tap</string>
     <string name="app_name" translatable="false">Scanly</string>
 
     <!-- Primary navigation -->

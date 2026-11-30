@@ -6,6 +6,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -80,7 +81,11 @@ fun LibraryScreen(
     var showNewFolder by remember { mutableStateOf(false) }
     var confirmDelete by remember { mutableStateOf(false) }
 
-    Box(modifier = Modifier.fillMaxSize()) {
+    BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+        // Expanded windows get two panes: the filters become a rail, and the documents keep the
+        // rest. A single column stretched across a tablet put a 2-column grid of covers on 1200 dp
+        // and pushed every control to the far edge, which is neither easier to read nor to reach.
+        val expanded = maxWidth >= EXPANDED_BREAKPOINT
         Column(
             modifier = Modifier
                 .fillMaxSize()
@@ -138,109 +143,34 @@ fun LibraryScreen(
 
             Spacer(Modifier.height(spacing.md))
 
-            LazyRow(
-                contentPadding = PaddingValues(horizontal = spacing.page),
-                horizontalArrangement = Arrangement.spacedBy(spacing.sm),
-            ) {
-                val filters = listOf(
-                    DocumentFilter.All to R.string.filter_all,
-                    DocumentFilter.Favourites to R.string.filter_favourites,
-                    DocumentFilter.Scanned to R.string.filter_scanned,
-                    DocumentFilter.Imported to R.string.filter_imported,
-                    DocumentFilter.Trash to R.string.filter_trash,
+            val documents: @Composable () -> Unit = {
+                LibraryDocuments(
+                    state = state,
+                    onOpenDocument = onOpenDocument,
+                    onScan = onScan,
+                    onToggleSelection = viewModel::toggleSelection,
+                    onStartSelection = viewModel::startSelection,
                 )
-                items(filters) { (filter, labelRes) ->
-                    SPill(
-                        text = stringResource(labelRes),
-                        selected = state.filter == filter,
-                        onClick = { viewModel.setFilter(filter) },
-                    )
-                }
-                item {
-                    SPill(
-                        text = stringResource(R.string.documents_sort),
-                        selected = false,
-                        leadingGlyph = Glyph.Sort,
-                        onClick = { showSortSheet = true },
-                    )
-                }
             }
 
-            Spacer(Modifier.height(spacing.md))
-
-            when {
-                state.loading -> SLoadingState()
-                state.documents.isEmpty() && state.filter == DocumentFilter.Trash -> SEmptyState(
-                    glyph = Glyph.Trash,
-                    title = stringResource(R.string.filter_trash),
-                    body = stringResource(R.string.documents_empty_body),
-                )
-                state.documents.isEmpty() && state.query.isNotBlank() -> SEmptyState(
-                    glyph = Glyph.Search,
-                    title = stringResource(R.string.documents_no_results_title),
-                    body = stringResource(R.string.documents_no_results_body),
-                )
-                state.documents.isEmpty() -> SEmptyState(
-                    glyph = Glyph.Documents,
-                    title = stringResource(R.string.documents_empty_title),
-                    body = stringResource(R.string.documents_empty_body),
-                    actionLabel = stringResource(R.string.home_scan_headline),
-                    onAction = onScan,
-                )
-                state.layout == DocumentLayout.Grid -> LazyVerticalGrid(
-                    columns = GridCells.Fixed(2),
-                    contentPadding = PaddingValues(
-                        start = spacing.page,
-                        end = spacing.page,
-                        top = spacing.xs,
-                        bottom = 120.dp,
-                    ),
-                    horizontalArrangement = Arrangement.spacedBy(spacing.md),
-                    verticalArrangement = Arrangement.spacedBy(spacing.md),
-                ) {
-                    items(state.documents, key = { it.id }) { document ->
-                        DocumentCard(
-                            document = document,
-                            onClick = {
-                                if (state.selection.isEmpty()) {
-                                    onOpenDocument(document.id)
-                                } else {
-                                    viewModel.toggleSelection(document.id)
-                                }
-                            },
-                            onLongClick = { viewModel.startSelection(document.id) },
-                            selectionMode = state.selection.isNotEmpty(),
-                            selected = state.selection.contains(document.id),
-                            layout = DocumentLayout.Grid,
-                        )
-                    }
+            if (expanded) {
+                Row(modifier = Modifier.weight(1f).fillMaxWidth()) {
+                    LibraryFilterRail(
+                        state = state,
+                        onFilter = viewModel::setFilter,
+                        onSort = { showSortSheet = true },
+                        modifier = Modifier.padding(start = spacing.page, end = spacing.sm),
+                    )
+                    Box(modifier = Modifier.weight(1f)) { documents() }
                 }
-                else -> LazyColumn(
-                    contentPadding = PaddingValues(
-                        start = spacing.page,
-                        end = spacing.page,
-                        top = spacing.xs,
-                        bottom = 120.dp,
-                    ),
-                    verticalArrangement = Arrangement.spacedBy(spacing.sm),
-                ) {
-                    items(state.documents, key = { it.id }) { document ->
-                        DocumentCard(
-                            document = document,
-                            onClick = {
-                                if (state.selection.isEmpty()) {
-                                    onOpenDocument(document.id)
-                                } else {
-                                    viewModel.toggleSelection(document.id)
-                                }
-                            },
-                            onLongClick = { viewModel.startSelection(document.id) },
-                            selectionMode = state.selection.isNotEmpty(),
-                            selected = state.selection.contains(document.id),
-                            layout = DocumentLayout.List,
-                        )
-                    }
-                }
+            } else {
+                LibraryFilterRow(
+                    state = state,
+                    onFilter = viewModel::setFilter,
+                    onSort = { showSortSheet = true },
+                )
+                Spacer(Modifier.height(spacing.md))
+                Box(modifier = Modifier.weight(1f)) { documents() }
             }
         }
 
@@ -426,6 +356,170 @@ fun LibraryScreen(
             },
             onDismiss = { confirmDelete = false },
         )
+    }
+}
+
+/** Material's expanded breakpoint: 840 dp is the width at which a two-pane layout earns its keep. */
+private val EXPANDED_BREAKPOINT = 840.dp
+
+/** The filter facets, in the order the row and the rail both show them. */
+private val LIBRARY_FILTERS: List<Pair<DocumentFilter, Int>> = listOf(
+    DocumentFilter.All to R.string.filter_all,
+    DocumentFilter.Favourites to R.string.filter_favourites,
+    DocumentFilter.Scanned to R.string.filter_scanned,
+    DocumentFilter.Imported to R.string.filter_imported,
+    DocumentFilter.Trash to R.string.filter_trash,
+)
+
+/** The filters as a row, for compact and medium windows. */
+@Composable
+private fun LibraryFilterRow(
+    state: LibraryUiState,
+    onFilter: (DocumentFilter) -> Unit,
+    onSort: () -> Unit,
+) {
+    LazyRow(
+        contentPadding = PaddingValues(horizontal = ScanlyTheme.spacing.page),
+        horizontalArrangement = Arrangement.spacedBy(ScanlyTheme.spacing.sm),
+    ) {
+        items(LIBRARY_FILTERS) { (filter, labelRes) ->
+            SPill(
+                text = stringResource(labelRes),
+                selected = state.filter == filter,
+                onClick = { onFilter(filter) },
+            )
+        }
+        item {
+            SPill(
+                text = stringResource(R.string.documents_sort),
+                selected = false,
+                leadingGlyph = Glyph.Sort,
+                onClick = onSort,
+            )
+        }
+    }
+}
+
+/** The same filters as a navigation rail, which is what makes the expanded layout two panes. */
+@Composable
+private fun LibraryFilterRail(
+    state: LibraryUiState,
+    onFilter: (DocumentFilter) -> Unit,
+    onSort: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Column(
+        modifier = modifier,
+        verticalArrangement = Arrangement.spacedBy(ScanlyTheme.spacing.xs),
+        horizontalAlignment = Alignment.Start,
+    ) {
+        LIBRARY_FILTERS.forEach { (filter, labelRes) ->
+            SPill(
+                text = stringResource(labelRes),
+                selected = state.filter == filter,
+                onClick = { onFilter(filter) },
+            )
+        }
+        SPill(
+            text = stringResource(R.string.documents_sort),
+            selected = false,
+            leadingGlyph = Glyph.Sort,
+            onClick = onSort,
+        )
+    }
+}
+
+/**
+ * The documents pane: loading, the three empty states, the grid and the list.
+ *
+ * One composable rather than a block inside the screen, because the expanded layout composes it
+ * beside the filter rail and the compact one below the filter row: the same content, two frames.
+ */
+@Composable
+private fun LibraryDocuments(
+    state: LibraryUiState,
+    onOpenDocument: (Long) -> Unit,
+    onScan: () -> Unit,
+    onToggleSelection: (Long) -> Unit,
+    onStartSelection: (Long) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val spacing = ScanlyTheme.spacing
+    Box(modifier = modifier.fillMaxSize()) {
+        when {
+            state.loading -> SLoadingState()
+            state.documents.isEmpty() && state.filter == DocumentFilter.Trash -> SEmptyState(
+                glyph = Glyph.Trash,
+                title = stringResource(R.string.filter_trash),
+                body = stringResource(R.string.documents_empty_body),
+            )
+            state.documents.isEmpty() && state.query.isNotBlank() -> SEmptyState(
+                glyph = Glyph.Search,
+                title = stringResource(R.string.documents_no_results_title),
+                body = stringResource(R.string.documents_no_results_body),
+            )
+            state.documents.isEmpty() -> SEmptyState(
+                glyph = Glyph.Documents,
+                title = stringResource(R.string.documents_empty_title),
+                body = stringResource(R.string.documents_empty_body),
+                actionLabel = stringResource(R.string.home_scan_headline),
+                onAction = onScan,
+            )
+            state.layout == DocumentLayout.Grid -> LazyVerticalGrid(
+                columns = GridCells.Fixed(2),
+                contentPadding = PaddingValues(
+                    start = spacing.page,
+                    end = spacing.page,
+                    top = spacing.xs,
+                    bottom = 120.dp,
+                ),
+                horizontalArrangement = Arrangement.spacedBy(spacing.md),
+                verticalArrangement = Arrangement.spacedBy(spacing.md),
+            ) {
+                items(state.documents, key = { it.id }) { document ->
+                    DocumentCard(
+                        document = document,
+                        onClick = {
+                            if (state.selection.isEmpty()) {
+                                onOpenDocument(document.id)
+                            } else {
+                                onToggleSelection(document.id)
+                            }
+                        },
+                        onLongClick = { onStartSelection(document.id) },
+                        selectionMode = state.selection.isNotEmpty(),
+                        selected = state.selection.contains(document.id),
+                        layout = DocumentLayout.Grid,
+                    )
+                }
+            }
+            else -> LazyColumn(
+                contentPadding = PaddingValues(
+                    start = spacing.page,
+                    end = spacing.page,
+                    top = spacing.xs,
+                    bottom = 120.dp,
+                ),
+                verticalArrangement = Arrangement.spacedBy(spacing.sm),
+            ) {
+                items(state.documents, key = { it.id }) { document ->
+                    DocumentCard(
+                        document = document,
+                        onClick = {
+                            if (state.selection.isEmpty()) {
+                                onOpenDocument(document.id)
+                            } else {
+                                onToggleSelection(document.id)
+                            }
+                        },
+                        onLongClick = { onStartSelection(document.id) },
+                        selectionMode = state.selection.isNotEmpty(),
+                        selected = state.selection.contains(document.id),
+                        layout = DocumentLayout.List,
+                    )
+                }
+            }
+        }
     }
 }
 

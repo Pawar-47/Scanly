@@ -452,6 +452,17 @@ fun EditorScreen(
                 color = colors.inkSecondary,
                 modifier = Modifier.padding(horizontal = spacing.page),
             )
+            Spacer(Modifier.height(spacing.sm))
+            // Gestures have a button alternative: a corner is chosen by name and nudged a per cent
+            // at a time, which is the only way to adjust the crop with TalkBack or a keyboard.
+            CornerNudge(
+                quad = state.draft.crop,
+                onNudge = { moved ->
+                    viewModel.onCropDrag(moved)
+                    viewModel.onCropCommit()
+                },
+                modifier = Modifier.padding(horizontal = spacing.page),
+            )
             Spacer(Modifier.height(spacing.md))
         } else {
             LazyRow(
@@ -813,6 +824,103 @@ private fun nearestHandle(quad: Quad, position: Offset, rect: Rect, threshold: F
         }
     }
     return best
+}
+
+/** How far one nudge moves a corner: one per cent of the page. */
+private const val CORNER_NUDGE_STEP = 0.01f
+
+/** [this] corner moved by [dx], [dy] and clamped to the page, as a new quad. */
+private fun Quad.nudged(index: Int, dx: Float, dy: Float): Quad {
+    val moved = points.mapIndexed { position, point ->
+        if (position != index) {
+            point
+        } else {
+            PointF2(
+                x = (point.x + dx).coerceIn(0f, 1f),
+                y = (point.y + dy).coerceIn(0f, 1f),
+            )
+        }
+    }
+    return Quad(moved[0], moved[1], moved[2], moved[3])
+}
+
+/**
+ * Button alternative to dragging a corner handle.
+ *
+ * A corner is picked by name, then nudged a per cent of the page per tap: each tap applies and
+ * commits at once, which is one undo step, exactly like one short drag. It exists because a drag is
+ * the only way to set a crop otherwise, and a drag excludes a TalkBack user, a keyboard user and a
+ * hand that cannot hold a phone steady.
+ */
+@Composable
+private fun CornerNudge(
+    quad: Quad,
+    onNudge: (Quad) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val labels = listOf(
+        R.string.editor_corner_tl,
+        R.string.editor_corner_tr,
+        R.string.editor_corner_br,
+        R.string.editor_corner_bl,
+    )
+    var selected by remember { mutableStateOf(0) }
+    val corners = listOf(
+        stringResource(R.string.editor_corner_tl_full),
+        stringResource(R.string.editor_corner_tr_full),
+        stringResource(R.string.editor_corner_br_full),
+        stringResource(R.string.editor_corner_bl_full),
+    )
+    val spacing = ScanlyTheme.spacing
+
+    Column(modifier = modifier.fillMaxWidth()) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(spacing.xs),
+        ) {
+            labels.forEachIndexed { index, label ->
+                SPill(
+                    text = stringResource(label),
+                    selected = selected == index,
+                    onClick = { selected = index },
+                )
+            }
+            Spacer(Modifier.weight(1f))
+            val current = corners[selected]
+            NudgeButton(
+                glyph = Glyph.ChevronLeft,
+                description = "${stringResource(R.string.editor_corner_nudge_left)} $current",
+            ) { onNudge(quad.nudged(selected, -CORNER_NUDGE_STEP, 0f)) }
+            NudgeButton(
+                glyph = Glyph.ChevronUp,
+                description = "${stringResource(R.string.editor_corner_nudge_up)} $current",
+            ) { onNudge(quad.nudged(selected, 0f, -CORNER_NUDGE_STEP)) }
+            NudgeButton(
+                glyph = Glyph.ChevronDown,
+                description = "${stringResource(R.string.editor_corner_nudge_down)} $current",
+            ) { onNudge(quad.nudged(selected, 0f, CORNER_NUDGE_STEP)) }
+            NudgeButton(
+                glyph = Glyph.ChevronRight,
+                description = "${stringResource(R.string.editor_corner_nudge_right)} $current",
+            ) { onNudge(quad.nudged(selected, CORNER_NUDGE_STEP, 0f)) }
+        }
+        SText(
+            text = stringResource(R.string.editor_corner_nudge_hint, corners[selected]),
+            style = ScanlyTheme.typography.caption,
+            color = ScanlyTheme.colors.inkTertiary,
+        )
+    }
+}
+
+/** One direction of the nudge pad: a 48 dp icon button with the corner in its label. */
+@Composable
+private fun NudgeButton(glyph: Glyph, description: String, onClick: () -> Unit) {
+    SIconButton(
+        glyph = glyph,
+        contentDescription = description,
+        onClick = onClick,
+    )
 }
 
 /** Custom slider: -1..1 adjustment, drawn and dragged without a Material component. */
