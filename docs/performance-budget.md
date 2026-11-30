@@ -23,6 +23,19 @@ What *is* fixed in code — resolutions, throttles and bounds — is stated exac
 | Full single-page scan | End to end from capture to saved page | **Under 2 s typical** | Unmeasured |
 | PDF export per document | Platform `PdfDocument`; write-to-scratch then move | 200 ms – 2 s per document | Unmeasured |
 
+## How a device figure is produced
+
+`CaptureProfiler` times the stages of one capture inside `ScanProcessor` (detect, render, thumbnails) and
+`ScanlyLog` prints one line **in debug builds only**:
+
+```
+D/Capture: detect 42 ms, render 318 ms, thumbnails 21 ms, total 381 ms
+```
+
+Nothing is stored and nothing is uploaded; the line exists so a device run produces these numbers without a
+profiler attached. The totals are the sum of the stages rather than wall clock, because overlapping stages
+would be counted twice.
+
 ## Bounds that are deliberately enforced in code
 
 - **Analysis never runs at export resolution.** The live plane is at most 380 px on its long side; the

@@ -3,6 +3,8 @@ package com.pawar47.scanly.data.scan
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import com.pawar47.scanly.core.common.di.AppDispatchers
+import com.pawar47.scanly.core.common.log.ScanlyLog
+import com.pawar47.scanly.core.common.perf.CaptureProfiler
 import com.pawar47.scanly.core.imaging.BitmapIo
 import com.pawar47.scanly.core.imaging.Bitmaps
 import com.pawar47.scanly.core.imaging.ImageOps
@@ -82,13 +84,23 @@ class ScanProcessor(
         // PerspectiveTransform is exactly how a capture gets cropped to the *previous* page's
         // outline, or rotated by a quarter turn. The preview quad is for drawing the overlay and
         // deciding when to capture; the crop comes from this image and nothing else.
+        // Local, telemetry-free stage timing: it is logged only in debug builds and stored nowhere.
+        // The marks are placed around the stages that can be slow, so a device run says which one was.
+        val profiler = CaptureProfiler.start()
+
+        val detectStart = profiler.mark()
         val detected = detectPageIn(originalFile)
+        profiler.end("detect", detectStart)
+
         val crop = detected?.let { DocumentCrop.expand(it) } ?: Quad.FullFrame
         val edits = PageEdits(
             crop = crop,
             filter = preset,
         )
+
+        val renderStart = profiler.mark()
         val result = applyEdits(bitmap, edits, maxDimension, emptyMap())
+        profiler.end("render", renderStart)
 
         // Measured on the finished page, after cropping and enhancement, so the notice describes what
         // was saved rather than the raw capture. It is reported, never used to drop the page: a blank
@@ -104,6 +116,7 @@ class ScanProcessor(
             if (saved) processedFile.absolutePath else null
         }
 
+        val thumbnailStart = profiler.mark()
         val thumbnailSource = File(processedPath ?: originalFile.absolutePath)
         val thumbnailPath = storage.writeThumbnail(documentId, thumbnailSource)
         val pageThumbnailPath = storage.writePageThumbnail(
@@ -111,8 +124,10 @@ class ScanProcessor(
             pageKey = originalFile.nameWithoutExtension,
             source = thumbnailSource,
         )
+        profiler.end("thumbnails", thumbnailStart)
 
         if (!bitmap.isRecycled) bitmap.recycle()
+        ScanlyLog.debug("Capture", profiler.report())
 
         Outcome(
             pageThumbnailPath = pageThumbnailPath,

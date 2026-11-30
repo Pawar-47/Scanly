@@ -1,5 +1,21 @@
 # Changelog
 
+## Unreleased — a capture reports its own stage timings, locally
+
+### Added
+
+- **`CaptureProfiler`**, a local, telemetry-free stage timer for one capture: detect, render and
+  thumbnails are timed in `ScanProcessor` and logged as one line in **debug builds only**. Nothing is stored
+  and nothing is uploaded, and the clock is injectable so the arithmetic and the line format are unit-tested
+  with a fake clock instead of a stopwatch (`CaptureProfilerTest`).
+- The report is the sum of the stages, not wall-clock start to finish, and it says so: overlapping stages
+  would otherwise be counted twice.
+
+### Not claimed
+
+- Still no device timing figure. This is the instrument that produces one when a capture runs on a phone; the
+  budgets in `docs/performance-budget.md` remain targets, not measurements.
+
 ## Unreleased — an export can be cancelled, and a failure can be retried
 
 ### Added

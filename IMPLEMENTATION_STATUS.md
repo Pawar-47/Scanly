@@ -79,6 +79,11 @@ row says exactly what it is — implemented, and backed by the tests it names.
       cancel button while an export runs, says "cancelled" rather than "failed", and offers a one-tap *Try
       again* for either outcome (`ViewerViewModel.cancelExport`/`retryExport`).
 
+- [x] **Local stage timing.** `CaptureProfiler` times detect, render and thumbnails for one capture and
+      logs one line in debug builds only — telemetry-free, stored nowhere, and unit-tested with a fake
+      clock (`CaptureProfilerTest`). It is the instrument that produces a device timing figure; no figure is
+      claimed yet.
+
 ## In progress
 
 - [ ] **Multi-module split** (`core:common`, `core:image`, `core:model`, `feature:*`, `native:scanner`).
