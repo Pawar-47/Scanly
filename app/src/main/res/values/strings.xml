@@ -219,6 +219,8 @@
     <string name="pdf_quality_balanced">Balanced</string>
     <string name="pdf_quality_small">Small file</string>
     <string name="viewer_export_pdf">Export as PDF</string>
+    <string name="viewer_export_pdf_watermark">PDF with watermark</string>
+    <string name="viewer_export_pdf_watermark_body">Draws the document title across every page</string>
     <string name="viewer_exporting">Building PDF…</string>
     <string name="viewer_pdf_exists">Replaces the PDF you exported earlier</string>
     <string name="viewer_pdf_ready">PDF ready · %1$s · tap to dismiss</string>

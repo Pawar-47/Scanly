@@ -107,6 +107,12 @@ row says exactly what it is — implemented, and backed by the tests it names.
       zoomed page refuses the tap rather than pointing at the wrong box, and a page that was never
       recognised selects nothing.
 
+- [x] **Optional PDF watermark.** The viewer's actions sheet offers **PDF with watermark**: the document's
+      title is drawn across each page, rotated and faint, after the image, only when chosen. It is painted, never
+      written into the text layer, and the ordinary export is unchanged.
+- [x] **Selectable text at any zoom.** The tap is undone through the zoom and pan before it is mapped to the
+      page, so a recognised line can be copied at 4× as well as at fit.
+
 ## In progress
 
 - [ ] **Multi-module split** (`core:common`, `core:image`, `core:model`, `feature:*`, `native:scanner`).

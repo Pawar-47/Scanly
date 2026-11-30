@@ -196,7 +196,12 @@ class ViewerViewModel(
      * Writes the document to a PDF with the user's page-size and compression defaults, records
      * the path so the library can show it as PDF-ready, then offers it through the share sheet.
      */
-    fun exportPdf() {
+    fun exportPdf() = startPdfExport(watermark = null)
+
+    /** The same PDF with the document's title across every page, drawn only because the user asked. */
+    fun exportPdfWithWatermark() = startPdfExport(watermark = state.value.document?.title)
+
+    private fun startPdfExport(watermark: String?) {
         val current = state.value
         val document = current.document ?: return
         if (current.pages.isEmpty() || exportState.value.running) return
@@ -211,6 +216,7 @@ class ViewerViewModel(
                 pages = current.pages,
                 pageSize = preferences.pdfPageSize,
                 quality = preferences.pdfQuality,
+                watermark = watermark,
             )
 
             if (result == null) {

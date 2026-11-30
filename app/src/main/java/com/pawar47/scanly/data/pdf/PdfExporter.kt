@@ -44,6 +44,8 @@ class PdfExporter(
         pages: List<DocumentPage>,
         pageSize: PdfPageSize = PdfPageSize.A4,
         quality: PdfQuality = PdfQuality.Balanced,
+        /** Text drawn across every page when the user asked for a watermark; null for a clean PDF. */
+        watermark: String? = null,
     ): Result? = withContext(ioDispatcher) {
         if (pages.isEmpty()) return@withContext null
 
@@ -73,6 +75,26 @@ class PdfExporter(
                         Rect(geometry.left, geometry.top, geometry.right, geometry.bottom),
                         paint,
                     )
+                    val mark = watermark?.trim()
+                    if (!mark.isNullOrEmpty()) {
+                        // Drawn after the page and only when the user asked for it: light grey and
+                        // rotated, so it cannot be mistaken for the document's own content, and it is
+                        // painted, never written into any text layer.
+                        pdfPage.canvas.save()
+                        pdfPage.canvas.rotate(-WATERMARK_ANGLE, geometry.pageWidth / 2f, geometry.pageHeight / 2f)
+                        val textPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                            color = Color.argb(WATERMARK_ALPHA, WATERMARK_INK, WATERMARK_INK, WATERMARK_INK)
+                            textSize = geometry.pageWidth / WATERMARK_DIVISOR
+                            textAlign = Paint.Align.CENTER
+                        }
+                        pdfPage.canvas.drawText(
+                            mark,
+                            geometry.pageWidth / 2f,
+                            geometry.pageHeight / 2f,
+                            textPaint,
+                        )
+                        pdfPage.canvas.restore()
+                    }
                     pdf.finishPage(pdfPage)
                 } finally {
                     bitmap.recycle()
@@ -95,5 +117,13 @@ class PdfExporter(
             pdf.close()
             storage.deleteFile(scratch.absolutePath)
         }
+    }
+
+    private companion object {
+        /** Watermark ink: grey enough to read, faint enough to leave the page legible. */
+        const val WATERMARK_INK = 120
+        const val WATERMARK_ALPHA = 48
+        const val WATERMARK_ANGLE = -32f
+        const val WATERMARK_DIVISOR = 18f
     }
 }

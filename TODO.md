@@ -22,13 +22,9 @@ cannot move is still visible rather than silently dropped.
 - [ ] **detekt and ktlint** as a `quality` job with a baseline, in a change that touches no application
       code. Landing hundreds of first-run findings beside feature work is how a green build stops meaning
       anything.
-- [ ] **Selectable text while zoomed.** A tap selects a recognised line on the fitted page; on a zoomed
-      page it does nothing, because the box mapping would have to follow the same transform as the zoom.
 - [ ] **HDR through CameraX Extensions.** The same session-level mechanism as night mode
       (`CameraSession.setNightMode`) with `ExtensionMode.HDR`, gated the same way. Night is bound and
       gated; HDR is not offered because it has never been bound.
-- [ ] **Optional watermark on export.** Metadata is written for the searchable PDF now; a watermark is a
-      setting plus a draw on each page, and the plain image PDF is where it belongs.
 - [ ] **Export history** with the paths and sizes of what was written.
 - [ ] **Searchable-PDF text layer for right-to-left scripts.** Blocked on an embeddable Arabic/Urdu font
       with a permissible licence; the layer is Latin-only today and the app says so.

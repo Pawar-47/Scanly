@@ -352,6 +352,16 @@ fun DocumentViewerScreen(
                 },
             )
             SListItem(
+                title = stringResource(R.string.viewer_export_pdf_watermark),
+                subtitle = stringResource(R.string.viewer_export_pdf_watermark_body),
+                glyph = Glyph.Pdf,
+                enabled = state.pages.isNotEmpty() && !state.exportingPdf && !state.exportingDocx,
+                onClick = {
+                    showActions = false
+                    viewModel.exportPdfWithWatermark()
+                },
+            )
+            SListItem(
                 title = stringResource(R.string.viewer_export_word),
                 subtitle = if (state.exportingDocx) stringResource(R.string.viewer_exporting_word) else null,
                 glyph = Glyph.TextScan,

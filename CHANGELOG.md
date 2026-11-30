@@ -1,5 +1,19 @@
 # Changelog
 
+## Unreleased — an optional watermark on the PDF
+
+### Added
+
+- **PDF with watermark**, a row beside the ordinary PDF export in the viewer's actions sheet: the document's
+  title is drawn across every page, rotated, in faint grey, **after** the page image so it cannot be mistaken
+  for the document's own content. It is painted only, never written into the text layer, and the plain PDF export
+  stays untouched — the watermark exists only because the user chose it.
+
+### Not claimed
+
+- Drawn with the platform canvas, so it is a visual mark and nothing more: it carries no certificate and proves
+  nothing about who made the file, which is the same stance the app takes on signatures.
+
 ## Unreleased — a line is selectable at any zoom
 
 ### Changed
