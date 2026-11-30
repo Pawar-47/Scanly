@@ -18,8 +18,8 @@ import com.ibm.icu.text.Bidi
  * right-to-left output.
  *
  * Honest limits: this is one line at a time and does not run full paragraph bidi, so a line that mixes a
- * right-to-left script with a long Latin run inside it may order its parts imperfectly. The shaping is done
- * by ICU4J, so it is covered by an instrumented test rather than a JVM one.
+ * right-to-left script with a long Latin run inside it may order its parts imperfectly. ICU4J is pure Java,
+ * so the shaping is covered by a JVM test (`ScriptTextTest`) rather than an instrumented one.
  */
 object ScriptText {
 
@@ -27,16 +27,17 @@ object ScriptText {
     fun needsShaping(text: String): Boolean = text.any { it.code !in 32..255 }
 
     /**
-     * Presentation forms of [text] in visual order, or null when the platform shaper refuses it.
+     * Presentation forms of [text] in visual order, or null when the shaper refuses it.
      *
      * `null` means "do not draw this line": a layer with a mis-shaped line would be worse than a page
      * without one, because a reader would select text that is not what the page says.
      */
     fun shape(text: String): String? = runCatching {
         val presentation = ArabicShaping(ArabicShaping.LETTERS_SHAPE).shape(text)
-        // ICU4J declares these option constants narrower than `int`, so they are widened explicitly
-        // rather than relying on a promotion the compiler does not do.
-        val bidi = Bidi(presentation, Bidi.DIRECTION_DEFAULT_RIGHT_TO_LEFT.toInt())
-        String(bidi.writeReordered(Bidi.DO_MIRRORING.toInt()))
+        // `writeReordered` returns the reordered text itself, so it is used as it comes: Kotlin's
+        // `String` constructors take a CharArray, not a String, so wrapping the result builds nothing.
+        // `DO_MIRRORING` is a `short` and Kotlin does not widen it to the `int` the call wants.
+        val bidi = Bidi(presentation, Bidi.DIRECTION_DEFAULT_RIGHT_TO_LEFT)
+        bidi.writeReordered(Bidi.DO_MIRRORING.toInt())
     }.getOrNull()
 }

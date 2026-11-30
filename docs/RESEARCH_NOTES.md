@@ -189,7 +189,7 @@ each needs a device or a person, and none is a gate on the build.
 
 | Item | Status after this round | Evidence |
 |---|---|---|
-| Searchable layer for Arabic and Urdu | **Adopted**: bundled OFL font + platform ICU shaping | `ScriptText`, `NotoNaskhArabic.ttf`, §RTL above |
+| Searchable layer for Arabic and Urdu | **Adopted**: bundled OFL font + ICU4J shaping (platform `android.icu` has no `ArabicShaping`) | `ScriptText`, `NotoNaskhArabic.ttf`, §RTL above |
 | HDR | **Adopted**: same gated extension path as night | `CameraSession.setExtension` |
 | Selectable text at any zoom | **Adopted** | `OcrLine.at`, viewer tap |
 | PSS on the debug line | **Adopted** | `MemoryReport.totalPssMegabytes` |
