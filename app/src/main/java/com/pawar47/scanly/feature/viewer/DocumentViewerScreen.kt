@@ -224,6 +224,7 @@ fun DocumentViewerScreen(
                     ZoomablePage(
                         page = page,
                         onLongPress = { deletePageId = page.id },
+                        onTapLine = { x, y -> viewModel.selectLine(page.id, x, y) },
                     )
                 }
 
@@ -502,6 +503,40 @@ fun DocumentViewerScreen(
         }
     }
 
+    val lineText = state.lineText
+    if (lineText.isNotEmpty()) {
+        SSheet(onDismiss = viewModel::closeLine) {
+            SText(
+                text = stringResource(R.string.viewer_line_title),
+                style = ScanlyTheme.typography.section,
+                modifier = Modifier.padding(horizontal = spacing.xl),
+            )
+            Spacer(Modifier.height(spacing.sm))
+            SText(
+                text = lineText,
+                style = ScanlyTheme.typography.body,
+                color = colors.inkSecondary,
+                modifier = Modifier.padding(horizontal = spacing.xl),
+            )
+            Spacer(Modifier.height(spacing.lg))
+            SPrimaryButton(
+                text = stringResource(R.string.ocr_copy),
+                onClick = {
+                    val clipboard = context.getSystemService(ClipboardManager::class.java)
+                    clipboard?.setPrimaryClip(
+                        ClipData.newPlainText(
+                            context.getString(R.string.viewer_line_title),
+                            lineText,
+                        ),
+                    )
+                    viewModel.notifyCopied()
+                    viewModel.closeLine()
+                },
+            )
+            Spacer(Modifier.height(spacing.md))
+        }
+    }
+
     val recognisedText = state.recognisedText
     if (recognisedText.isNotEmpty()) {
         SSheet(onDismiss = viewModel::closeText) {
@@ -555,7 +590,11 @@ fun DocumentViewerScreen(
 }
 
 @Composable
-private fun ZoomablePage(page: DocumentPage, onLongPress: () -> Unit) {
+private fun ZoomablePage(
+    page: DocumentPage,
+    onLongPress: () -> Unit,
+    onTapLine: (Float, Float) -> Unit,
+) {
     var scale by remember(page.id) { mutableFloatStateOf(1f) }
     var offset by remember(page.id) { mutableStateOf(Offset.Zero) }
     val shape = RoundedCornerShape(ScanlyTheme.radii.sm)
@@ -572,8 +611,37 @@ private fun ZoomablePage(page: DocumentPage, onLongPress: () -> Unit) {
                     offset = if (next > 1.01f) offset + pan else Offset.Zero
                 }
             }
-            .pointerInput(page.id) {
-                detectTapGestures(onLongPress = { onLongPress() })
+            .pointerInput(page.id, scale) {
+                detectTapGestures(
+                    onLongPress = { onLongPress() },
+                    onTap = { position ->
+                        // The boxes describe the fitted page, so a tap is only read there: on a zoomed
+                        // page the pinch gesture owns the frame, and a tap mapped through the zoom
+                        // would be a box that is not where the word is.
+                        if (scale > 1.05f) return@detectTapGestures
+                        val viewWidth = size.width.toFloat()
+                        val viewHeight = size.height.toFloat()
+                        val aspect = if (page.height <= 0) 0f else page.width.toFloat() / page.height
+                        if (viewWidth <= 0f || viewHeight <= 0f || aspect <= 0f) {
+                            return@detectTapGestures
+                        }
+                        val viewAspect = viewWidth / viewHeight
+                        val imageWidth = if (aspect > viewAspect) viewWidth else viewHeight * aspect
+                        val imageHeight = if (aspect > viewAspect) viewWidth / aspect else viewHeight
+                        val left = (viewWidth - imageWidth) / 2f
+                        val top = (viewHeight - imageHeight) / 2f
+                        if (position.x < left || position.x > left + imageWidth) {
+                            return@detectTapGestures
+                        }
+                        if (position.y < top || position.y > top + imageHeight) {
+                            return@detectTapGestures
+                        }
+                        onTapLine(
+                            ((position.x - left) / imageWidth).coerceIn(0f, 1f),
+                            ((position.y - top) / imageHeight).coerceIn(0f, 1f),
+                        )
+                    },
+                )
             },
         contentAlignment = Alignment.Center,
     ) {

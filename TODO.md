@@ -22,8 +22,8 @@ cannot move is still visible rather than silently dropped.
 - [ ] **detekt and ktlint** as a `quality` job with a baseline, in a change that touches no application
       code. Landing hundreds of first-run findings beside feature work is how a green build stops meaning
       anything.
-- [ ] **Selectable text regions in the viewer.** The line boxes are stored and used by the searchable
-      PDF export; the reader still shows text as a sheet rather than clickable regions.
+- [ ] **Selectable text while zoomed.** A tap selects a recognised line on the fitted page; on a zoomed
+      page it does nothing, because the box mapping would have to follow the same transform as the zoom.
 - [ ] **HDR through CameraX Extensions.** The same session-level mechanism as night mode
       (`CameraSession.setNightMode`) with `ExtensionMode.HDR`, gated the same way. Night is bound and
       gated; HDR is not offered because it has never been bound.

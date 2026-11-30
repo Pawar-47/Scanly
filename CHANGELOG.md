@@ -1,5 +1,23 @@
 # Changelog
 
+## Unreleased — tap a line in a page and take its text
+
+### Added
+
+- **Selectable text on a recognised page.** A tap on the fitted page selects the recognised line under the
+  finger and shows it in a sheet with **Copy** (`ViewerViewModel.selectLine`, `OcrLine.at`). The most
+  specific containing box wins, because boxes overlap — a line inside a paragraph, a word inside a line.
+- **Honest refusals:** a tap on bare paper, a page that was never recognised, and a line with no box all
+  answer nothing rather than the nearest word; and a **zoomed** page reads with the pinch gesture, because
+  mapping a tap through the zoom would point at a box that is not where the word is.
+- `OcrLineAtTest` covers the overlap rule, the empty page, a line with no box, and the box edge counting as
+  inside.
+
+### Not claimed
+
+- The tap is measured on the fitted page only, so a zoomed page does not select text; that would need the box
+  mapping to go through the same transform as the zoom. Nothing is verified on a device.
+
 ## Unreleased — OCR line boxes, so the searchable layer sits on the words
 
 ### Added

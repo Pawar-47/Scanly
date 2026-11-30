@@ -129,7 +129,8 @@
     <string name="viewer_delete_page_body">Only this page is removed. The rest of the document stays intact.</string>
     <string name="viewer_delete_document_title">Move to trash?</string>
     <string name="viewer_delete_document_body">The document can be restored from Trash in the library.</string>
-    <string name="viewer_page_hint">Pinch to zoom · long-press a page for options</string>
+    <string name="viewer_page_hint">Pinch to zoom · tap a line to copy it · long-press a page for options</string>
+    <string name="viewer_line_title">Line text</string>
     <string name="viewer_add_tag">Add a tag</string>
     <string name="viewer_tag_hint">Tap a tag to remove it</string>
     <string name="viewer_tag_placeholder">Tag name</string>

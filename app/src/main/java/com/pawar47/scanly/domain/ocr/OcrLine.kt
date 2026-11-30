@@ -40,6 +40,29 @@ data class OcrLine(
     companion object {
         /** Reported when the recogniser has no confidence for a line. */
         const val UNMEASURED = -1f
+
+        /**
+         * The line whose box contains the normalised point, or null.
+         *
+         * The **smallest** containing box wins, because boxes can overlap (a line inside a paragraph,
+         * a word inside a line): the smallest is the most specific thing under the finger, which is what a
+         * tap means.
+         */
+        fun at(lines: List<OcrLine>, x: Float, y: Float): OcrLine? {
+            var best: OcrLine? = null
+            var bestArea = Float.MAX_VALUE
+            for (line in lines) {
+                if (line.isEmpty) continue
+                if (x < line.left || x > line.right) continue
+                if (y < line.top || y > line.bottom) continue
+                val area = (line.right - line.left) * (line.bottom - line.top)
+                if (area < bestArea) {
+                    bestArea = area
+                    best = line
+                }
+            }
+            return best
+        }
     }
 }
 

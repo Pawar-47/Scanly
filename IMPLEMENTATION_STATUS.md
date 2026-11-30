@@ -102,6 +102,11 @@ row says exactly what it is — implemented, and backed by the tests it names.
       One inference per page: the text is derived from the lines, with the Tesseract path falling back to
       text-only. Selectable regions in the viewer are still to come.
 
+- [x] **Selectable text in the viewer.** A tap on the fitted page selects the recognised line under the
+      finger and copies it from a sheet (`ViewerViewModel.selectLine`, `OcrLine.at`, `OcrLineAtTest`). A
+      zoomed page refuses the tap rather than pointing at the wrong box, and a page that was never
+      recognised selects nothing.
+
 ## In progress
 
 - [ ] **Multi-module split** (`core:common`, `core:image`, `core:model`, `feature:*`, `native:scanner`).

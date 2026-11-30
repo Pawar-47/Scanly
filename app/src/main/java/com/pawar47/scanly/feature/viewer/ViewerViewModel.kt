@@ -17,6 +17,7 @@ import com.pawar47.scanly.di.AppContainer
 import com.pawar47.scanly.domain.model.Document
 import com.pawar47.scanly.domain.model.DocumentPage
 import com.pawar47.scanly.domain.ocr.OcrLanguage
+import com.pawar47.scanly.domain.ocr.OcrLine
 import com.pawar47.scanly.domain.ocr.OcrText
 import com.pawar47.scanly.domain.tools.InvoiceFields
 import com.pawar47.scanly.domain.tools.InvoiceParser
@@ -57,6 +58,8 @@ data class ViewerUiState(
     val pdfBytes: Long = 0L,
     val recognising: Boolean = false,
     val recognisedText: String = "",
+    /** The recognised line under the last tap, or empty when none is selected. */
+    val lineText: String = "",
     val invoice: InvoiceFields? = null,
 )
 
@@ -84,6 +87,8 @@ class ViewerViewModel(
         val running: Boolean = false,
         val notice: ViewerNotice? = null,
         val text: String = "",
+        /** The line under the last tap, shown in its own sheet; empty when nothing is selected. */
+        val line: String = "",
     )
 
     private val exportState = MutableStateFlow(ExportState())
@@ -113,6 +118,7 @@ class ViewerViewModel(
             pdfBytes = export.bytes,
             recognising = text.running,
             recognisedText = text.text,
+            lineText = text.line,
             invoice = invoice,
         )
     }.stateIn(
@@ -329,6 +335,26 @@ class ViewerViewModel(
 
     fun closeText() {
         ocrState.update { it.copy(text = "") }
+    }
+
+    /**
+     * Selects the recognised line under a tap on the page.
+     *
+     * The boxes stored beside the page are what makes this possible: the point is normalised to the page
+     * the reader is looking at, and [OcrLine.at] answers the most specific line containing it. Nothing
+     * happens on a page that has not been recognised, which is the honest answer rather than a guess.
+     */
+    fun selectLine(pageId: Long, x: Float, y: Float) {
+        viewModelScope.launch {
+            val page = withContext(Dispatchers.IO) { documents.page(pageId) } ?: return@launch
+            val lines = withContext(Dispatchers.IO) { storage.readOcrLines(page.documentId, page.id) }
+            val line = OcrLine.at(lines, x, y) ?: return@launch
+            ocrState.update { it.copy(line = line.text) }
+        }
+    }
+
+    fun closeLine() {
+        ocrState.update { it.copy(line = "") }
     }
 
     /** Reads the invoice fields from the text already recognised on the pages. */
