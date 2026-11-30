@@ -1,5 +1,25 @@
 # Changelog
 
+## Unreleased — the camera's night extension, gated so it cannot blind the scanner
+
+### Added
+
+- **A Night toggle** in the capture chrome, bound through CameraX Extensions: the vendor extension
+  combines a burst of frames into one cleaner still, which low-light boost cannot do because it has to keep a
+  live stream running. The two are complementary and both are offered.
+- **The gate the research demanded.** With an extension bound, `ImageAnalysis` may not be bindable at all,
+  and that stream is what feeds detection, auto-capture and coaching. Night mode is therefore enabled only
+  when `isExtensionAvailable` **and** `isImageAnalysisSupported` both pass; otherwise the session refuses
+  with a stated reason and stays exactly as it was, rather than silently turning the scanner blind.
+- **A vendor extension that fails to bind** falls back to the plain session once, and the lens switch clears
+  the extension, because the other lens may not have it.
+
+### Not claimed
+
+- Nothing here was seen on a device: availability, the bind path and the still quality are unverified. HDR is
+  not offered — only night is wired, and claiming HDR without the same evidence would be a claim about a
+  capability that was never bound.
+
 ## Unreleased — a capture reports its own stage timings, locally
 
 ### Added

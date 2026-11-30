@@ -153,6 +153,12 @@ fun ScannerScreen(
         session.setLowLightBoost(state.lowLight)
     }
 
+    // The camera's night extension is bound at the session level, so it is applied here; the session
+    // refuses it, with a stated reason, on a device or a lens that has none.
+    LaunchedEffect(state.nightMode) {
+        session.setNightMode(state.nightMode)
+    }
+
     var linearZoom by remember { mutableFloatStateOf(0f) }
 
     // Where the last tap focused, drawn as a ring that fades: without it a tap on a page that was
@@ -325,6 +331,14 @@ fun ScannerScreen(
                         val next = !state.flashOn
                         if (session.toggleTorch(next) || !next) viewModel.setFlash(next)
                     },
+                )
+                Spacer(Modifier.width(ScanlyTheme.spacing.sm))
+                // The still path: a vendor extension combines a burst into one cleaner image, which is
+                // what low-light boost cannot do because it must keep a live stream going.
+                SPill(
+                    text = stringResource(R.string.scanner_night),
+                    selected = state.nightMode,
+                    onClick = { viewModel.setNightMode(!state.nightMode) },
                 )
                 Spacer(Modifier.width(ScanlyTheme.spacing.sm))
                 SPill(

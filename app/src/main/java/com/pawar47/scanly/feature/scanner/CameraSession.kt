@@ -9,6 +9,8 @@ import androidx.camera.core.ImageCapture
 import androidx.camera.core.ImageCaptureException
 import androidx.camera.core.ImageProxy
 import androidx.camera.core.Preview
+import androidx.camera.extensions.ExtensionMode
+import androidx.camera.extensions.ExtensionsManager
 import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.camera.view.PreviewView
 import androidx.core.content.ContextCompat
@@ -17,6 +19,11 @@ import com.pawar47.scanly.core.imaging.GrayImage
 import com.pawar47.scanly.core.imaging.ImageOps
 import com.pawar47.scanly.domain.imaging.DocumentDetector
 import com.pawar47.scanly.domain.scanner.FrameQuality
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
 import java.io.File
 import java.util.concurrent.Executors
@@ -51,6 +58,18 @@ class CameraSession(
     /** What the camera has been told about low-light boost; a freshly bound camera starts at false. */
     private var lowLightBoost = false
 
+    /**
+     * The vendor extension the session is bound with, or null for the plain camera.
+     *
+     * Extensions are bound at the session level, so enabling one means rebinding the use cases; that is
+     * why this lives here and why the work runs on [extensionScope] rather than inside a frame.
+     */
+    private var extensionMode: Int? = null
+    private var extensionsManager: ExtensionsManager? = null
+
+    /** Resolves the extension manager, which is asynchronous; a rebind needs a scope to wait on. */
+    private val extensionScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+
     /** Cleared while a capture is in flight; see [setAnalysisEnabled]. */
     @Volatile private var analysisEnabled = true
 
@@ -67,6 +86,7 @@ class CameraSession(
 
     fun release() {
         detach()
+        extensionScope.cancel()
         analysisExecutor.shutdown()
         captureExecutor.shutdown()
     }
@@ -115,7 +135,17 @@ class CameraSession(
             ImageAnalysis.Analyzer { proxy -> analyze(proxy) },
         )
 
-        val selector = CameraSelector.Builder().requireLensFacing(lensFacing).build()
+        val base = CameraSelector.Builder().requireLensFacing(lensFacing).build()
+        // An extension is enabled by binding with the extension-enabled selector. It is resolved with
+        // the manager that was checked when night mode was asked for, and a selector that cannot be
+        // built falls back to the plain one rather than leaving the scanner without a camera.
+        val selector = extensionMode
+            ?.let { mode ->
+                runCatching {
+                    extensionsManager?.getExtensionEnabledCameraSelector(base, mode)
+                }.getOrNull()
+            }
+            ?: base
         try {
             cameraProvider.unbindAll()
             camera = cameraProvider.bindToLifecycle(lifecycleOwner, selector, preview, capture, analysis)
@@ -124,6 +154,13 @@ class CameraSession(
             // A new session starts with the boost off, whatever the previous one was told.
             lowLightBoost = false
         } catch (error: Exception) {
+            // A vendor extension that refuses to bind must not leave the scanner without a camera: drop
+            // back to the plain session and keep going.
+            if (extensionMode != null) {
+                extensionMode = null
+                bindUseCases(cameraProvider, view)
+                return
+            }
             onCameraError(error.message ?: "The camera could not be started.")
         }
     }
@@ -149,6 +186,9 @@ class CameraSession(
         }.getOrDefault(false)
         if (!available) return false
         lensFacing = target
+        // An extension is bound per camera, and the other lens may not have it: start plain and let the
+        // screen ask again for the lens it now shows.
+        extensionMode = null
         val view = previewView ?: return false
         bindUseCases(cameraProvider, view)
         return true
@@ -180,6 +220,62 @@ class CameraSession(
             current.cameraControl.enableLowLightBoostAsync(enabled)
             true
         }.getOrDefault(false)
+    }
+
+    /**
+     * Turns the camera's night extension on or off.
+     *
+     * This is the *still* path: a vendor extension combines a burst of frames into one cleaner image,
+     * which is the one thing low-light boost cannot do because it must keep a live stream going. The
+     * two are complementary and the app offers both.
+     *
+     * The catch that decides the design: with an extension bound, `ImageAnalysis` may not be bindable at
+     * all (`isImageAnalysisSupported`), and that stream is what feeds detection, auto-capture and
+     * coaching. Enabling night mode by silently turning the scanner blind would be worse than not
+     * enabling it, so it is refused with a reason and the session is left exactly as it was.
+     *
+     * Nothing here is assumed about the device: the manager is resolved once, availability is checked,
+     * and a vendor extension that fails to bind falls back to the plain session.
+     */
+    fun setNightMode(enabled: Boolean) {
+        extensionScope.launch {
+            val cameraProvider = provider ?: return@launch
+            val view = previewView ?: return@launch
+
+            if (!enabled) {
+                if (extensionMode == null) return@launch
+                extensionMode = null
+                bindUseCases(cameraProvider, view)
+                return@launch
+            }
+            if (extensionMode == ExtensionMode.NIGHT) return@launch
+
+            if (extensionsManager == null) {
+                extensionsManager = runCatching {
+                    ExtensionsManager.getInstance(context, cameraProvider)
+                }.getOrNull()
+            }
+            val manager = extensionsManager
+            if (manager == null) {
+                onCameraError(NIGHT_UNAVAILABLE)
+                return@launch
+            }
+
+            val base = CameraSelector.Builder().requireLensFacing(lensFacing).build()
+            val available = runCatching {
+                manager.isExtensionAvailable(base, ExtensionMode.NIGHT)
+            }.getOrDefault(false)
+            val analysisSupported = runCatching {
+                manager.isImageAnalysisSupported(base, ExtensionMode.NIGHT)
+            }.getOrDefault(false)
+            if (!available || !analysisSupported) {
+                onCameraError(NIGHT_UNAVAILABLE)
+                return@launch
+            }
+
+            extensionMode = ExtensionMode.NIGHT
+            bindUseCases(cameraProvider, view)
+        }
     }
 
     /**
@@ -299,5 +395,8 @@ class CameraSession(
 
         /** How long a tap-to-focus lock holds before continuous autofocus takes over again. */
         const val FOCUS_RESET_SECONDS = 4L
+
+        /** Shown when the camera has no night extension, or it cannot keep detection running. */
+        const val NIGHT_UNAVAILABLE = "Night mode is not available on this camera."
     }
 }

@@ -84,6 +84,11 @@ row says exactly what it is — implemented, and backed by the tests it names.
       clock (`CaptureProfilerTest`). It is the instrument that produces a device timing figure; no figure is
       claimed yet.
 
+- [x] **The camera's night extension**, behind the gate the research asked for: `ExtensionMode.NIGHT` is
+      bound only when `isExtensionAvailable` **and** `isImageAnalysisSupported` both pass, refused with a
+      stated reason otherwise, with a fallback to the plain session when a vendor extension will not bind and
+      a reset on the lens switch. HDR is not offered. Unverified on a device.
+
 ## In progress
 
 - [ ] **Multi-module split** (`core:common`, `core:image`, `core:model`, `feature:*`, `native:scanner`).

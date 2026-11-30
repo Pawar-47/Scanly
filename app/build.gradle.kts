@@ -143,6 +143,7 @@ dependencies {
     implementation(libs.androidx.camerax.camera2)
     implementation(libs.androidx.camerax.lifecycle)
     implementation(libs.androidx.camerax.view)
+    implementation(libs.androidx.camerax.extensions)
 
     implementation(libs.mlkit.text.recognition)
     implementation(libs.mlkit.text.devanagari)

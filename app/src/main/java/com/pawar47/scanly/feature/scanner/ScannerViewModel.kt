@@ -60,6 +60,11 @@ data class ScannerUiState(
      * screen applies it, because the camera belongs to the screen's session rather than to here.
      */
     val lowLight: Boolean = false,
+    /**
+     * True when the camera's night extension should be bound. The screen applies it, because the
+     * camera belongs to its session; a device without the extension reports that and stays as it was.
+     */
+    val nightMode: Boolean = false,
 )
 
 /**
@@ -199,6 +204,12 @@ class ScannerViewModel(
     }
 
     fun setFlash(on: Boolean) = _state.update { it.copy(flashOn = on) }
+
+    /** Night mode is a camera capability, not a preference: the screen applies it and reports a refusal. */
+    fun setNightMode(enabled: Boolean) {
+        if (_state.value.nightMode == enabled) return
+        _state.update { it.copy(nightMode = enabled) }
+    }
 
     /** Switches what is being scanned; the guide, the starting preset and the title follow it. */
     fun setMode(mode: CaptureMode) {

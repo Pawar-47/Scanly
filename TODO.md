@@ -25,9 +25,9 @@ cannot move is still visible rather than silently dropped.
 - [ ] **OCR bounding boxes, block/line structure and confidence.** ML Kit exposes them; the app stores
       text only. Needed for selectable text regions and for placing a searchable layer at the text's real
       position instead of on its own row.
-- [ ] **CameraX HDR/Night extensions.** API and its constraint are recorded in `docs/RESEARCH_NOTES.md`;
-      with an extension bound, `ImageAnalysis` may not be bindable, so this needs a capability check that
-      can refuse, plus a clear state for "night mode is on, so live detection is off".
+- [ ] **HDR through CameraX Extensions.** The same session-level mechanism as night mode
+      (`CameraSession.setNightMode`) with `ExtensionMode.HDR`, gated the same way. Night is bound and
+      gated; HDR is not offered because it has never been bound.
 - [ ] **Export metadata and optional watermark** (title, author, creation date, keywords, page count).
 - [ ] **Export history** with the paths and sizes of what was written.
 - [ ] **Searchable-PDF text layer for right-to-left scripts.** Blocked on an embeddable Arabic/Urdu font
