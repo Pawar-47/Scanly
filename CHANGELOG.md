@@ -1,5 +1,24 @@
 # Changelog
 
+## Unreleased — an export can be cancelled, and a failure can be retried
+
+### Added
+
+- **Cancellation that actually stops.** `PdfExporter` checks for cancellation between pages and
+  `DocxExporter` between package parts, and both delete their scratch file in `finally`, so a cancelled
+  export leaves no truncated PDF or DOCX where the user expects a readable one. Cancellation is rethrown rather
+  than swallowed by the `catch (Exception)` that reports a failure.
+- **Cancel and retry in the viewer.** A cancel button appears beside the progress ring while an export runs;
+  the notice distinguishes *cancelled* from *failed*, because only one of them is worth investigating; and a
+  failure or a cancellation offers a one-tap **Try again** that repeats the same export with the settings the
+  user already chose (`ViewerViewModel.cancelExport`/`retryExport`).
+
+### Not claimed
+
+- Progress is a spinner, not a percentage: the platform `PdfDocument` writer reports no per-page progress,
+  and inventing one would be a fake number. Per-page progress needs a counting callback around the loop,
+  which is a small change to `PdfExporter` and its callers.
+
 ## Unreleased — a two-page spread becomes two pages
 
 ### Added

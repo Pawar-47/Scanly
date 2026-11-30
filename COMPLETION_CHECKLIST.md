@@ -16,7 +16,7 @@ interchangeable; an item is only checked when the evidence in the third column e
 | 7 | OCR | Implemented | Six scripts on device; Arabic/Urdu accuracy **unmeasured** and not claimed |
 | 8 | Searchable PDF | Implemented, Latin only | `PdfBoxExporter` + `PdfTextLayer` tests; right-to-left scripts are a P1 gap |
 | 9 | Document library | Implemented | Room, search, sort, filter, folders, tags, trash, duplicates — `LibraryQueryTest`, `DuplicateFinderTest` |
-| 10 | Export | Implemented (progress/cancel/retry missing) | PDF, searchable PDF, JPEG, PNG, ZIP, DOCX; cancellation and retry are P0 gaps in `TODO.md` |
+| 10 | Export | Implemented | PDF, searchable PDF, JPEG, PNG, ZIP, DOCX; cancellation is checked between pages and parts with the scratch file removed, and a failed or cancelled export offers a one-tap retry from the viewer. Per-page progress is not claimed (the platform writer reports none) |
 | 11 | CI | CI-verified | `.github/workflows/ci.yml`: lint, unit tests, debug and release builds, AAB, instrumented tests, licence and secret checks, model-artifact gate |
 | 12 | Documentation | Current | `README`, `docs/ARCHITECTURE.md`, `docs/offline-policy.md`, `docs/performance-budget.md`, `docs/testing-plan.md`, `docs/model-card.md`, `docs/RESEARCH_NOTES.md`, `docs/FEATURE_MATRIX.md`, `docs/MASTER_WORK_PLAN.md`, `CHANGELOG` |
 

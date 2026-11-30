@@ -15,8 +15,6 @@ cannot move is still visible rather than silently dropped.
 - [ ] **Only when a device run happens:** score the bundled model against the classical detector on
       labelled photographs, and record the result in `docs/TESTING.md`. There is no fixture set here, and
       no accuracy figure is claimed until that run exists. This is **not a gate** on the build.
-- [ ] **Export progress, cancellation and retry.** Export runs in a coroutine but reports completion only;
-      cancellation and retry are required by Milestone 8 and are not built.
 - [ ] **Version history per page** (original, cropped, enhanced variants). The originals are preserved
       and edits are parameters, so this is a UI and storage-composition task rather than a data problem.
 

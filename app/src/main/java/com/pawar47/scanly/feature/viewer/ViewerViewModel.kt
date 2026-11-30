@@ -20,7 +20,9 @@ import com.pawar47.scanly.domain.ocr.OcrLanguage
 import com.pawar47.scanly.domain.ocr.OcrText
 import com.pawar47.scanly.domain.tools.InvoiceFields
 import com.pawar47.scanly.domain.tools.InvoiceParser
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -32,7 +34,18 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /** Transient feedback shown under the viewer header; never blocks the page. */
-enum class ViewerNotice { PdfReady, PdfFailed, DocxReady, DocxFailed, OcrReady, OcrEmpty, OcrUnsupported, Copied }
+enum class ViewerNotice {
+    PdfReady,
+    PdfFailed,
+    PdfCancelled,
+    DocxReady,
+    DocxFailed,
+    DocxCancelled,
+    OcrReady,
+    OcrEmpty,
+    OcrUnsupported,
+    Copied,
+}
 
 data class ViewerUiState(
     val document: Document? = null,
@@ -76,6 +89,12 @@ class ViewerViewModel(
     private val exportState = MutableStateFlow(ExportState())
     private val ocrState = MutableStateFlow(OcrState())
     private val invoiceState = MutableStateFlow<InvoiceFields?>(null)
+
+    /** The running export, so the screen can cancel it; null when nothing is running. */
+    private var exportJob: Job? = null
+
+    /** What the last export was, so a failure or a cancellation can be retried in one tap. */
+    private var lastExport: ExportKind? = null
 
     val state: StateFlow<ViewerUiState> = combine(
         documents.observeDocument(documentId),
@@ -146,6 +165,28 @@ class ViewerViewModel(
     }
 
     /**
+     * Cancels a running export.
+     *
+     * The exporters check for cancellation between pages (PDF) and between package parts (DOCX), and both
+     * delete their scratch file in `finally`, so a cancelled export leaves no truncated file where the user
+     * expects a readable one. The notice says it was cancelled rather than that it failed, because the two
+     * are different things and only one of them is worth investigating.
+     */
+    fun cancelExport() {
+        exportJob?.cancel()
+        exportJob = null
+    }
+
+    /** Runs the last export again, after a failure or a cancellation. */
+    fun retryExport() {
+        when (lastExport) {
+            ExportKind.Pdf -> exportPdf()
+            ExportKind.Docx -> exportDocx()
+            null -> Unit
+        }
+    }
+
+    /**
      * Writes the document to a PDF with the user's page-size and compression defaults, records
      * the path so the library can show it as PDF-ready, then offers it through the share sheet.
      */
@@ -154,8 +195,10 @@ class ViewerViewModel(
         val document = current.document ?: return
         if (current.pages.isEmpty() || exportState.value.running) return
 
-        viewModelScope.launch {
+        lastExport = ExportKind.Pdf
+        exportJob = viewModelScope.launch {
             exportState.update { it.copy(running = true, kind = ExportKind.Pdf, notice = null) }
+            try {
             val preferences = settings.settings.first()
             val result = exporter.export(
                 document = document,
@@ -181,6 +224,12 @@ class ViewerViewModel(
                 ExportState(running = false, kind = null, notice = ViewerNotice.PdfReady, bytes = result.sizeBytes)
             }
             share.shareFile(result.file, "application/pdf", document.title)
+            } catch (cancelled: CancellationException) {
+                exportState.update {
+                    ExportState(running = false, kind = null, notice = ViewerNotice.PdfCancelled)
+                }
+                throw cancelled
+            }
         }
     }
 
@@ -193,8 +242,10 @@ class ViewerViewModel(
         val document = current.document ?: return
         if (current.pages.isEmpty() || exportState.value.running) return
 
-        viewModelScope.launch {
+        lastExport = ExportKind.Docx
+        exportJob = viewModelScope.launch {
             exportState.update { it.copy(running = true, kind = ExportKind.Docx, notice = null) }
+            try {
             val preferences = settings.settings.first()
             var pages = withContext(Dispatchers.IO) { documents.pages(documentId) }
             if (pages.any { it.ocrText.isNullOrBlank() }) {
@@ -231,6 +282,12 @@ class ViewerViewModel(
                 "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
                 document.title,
             )
+            } catch (cancelled: CancellationException) {
+                exportState.update {
+                    ExportState(running = false, kind = null, notice = ViewerNotice.DocxCancelled)
+                }
+                throw cancelled
+            }
         }
     }
 

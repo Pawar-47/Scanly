@@ -3,8 +3,11 @@ package com.pawar47.scanly.data.export
 import com.pawar47.scanly.data.storage.DocumentStorage
 import com.pawar47.scanly.domain.model.Document
 import com.pawar47.scanly.domain.model.DocumentPage
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import java.io.BufferedOutputStream
 import java.io.File
@@ -37,9 +40,15 @@ class DocxExporter(
             val temporary = File(target.parentFile, ".${target.name}.tmp")
             try {
                 ZipOutputStream(BufferedOutputStream(FileOutputStream(temporary))).use { zip ->
+                    // Cancellation is checked between package parts; the temporary file is removed in
+                    // `finally` either way, so a cancelled export leaves nothing behind.
+                    currentCoroutineContext().ensureActive()
                     zip.writeText("[Content_Types].xml", DocxXml.contentTypes())
+                    currentCoroutineContext().ensureActive()
                     zip.writeText("_rels/.rels", DocxXml.rootRelationships())
+                    currentCoroutineContext().ensureActive()
                     zip.writeText("word/document.xml", DocxXml.documentXml(document.title, pages.map { it.ocrText.orEmpty() }))
+                    currentCoroutineContext().ensureActive()
                     zip.writeText("docProps/core.xml", DocxXml.coreProperties(document.title))
                 }
                 if (target.exists()) target.delete()
@@ -48,6 +57,8 @@ class DocxExporter(
                     temporary.delete()
                 }
                 Result(file = target, pageCount = pages.size, sizeBytes = target.length())
+            } catch (cancelled: CancellationException) {
+                throw cancelled
             } catch (_: Exception) {
                 null
             } finally {

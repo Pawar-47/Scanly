@@ -74,6 +74,11 @@ row says exactly what it is — implemented, and backed by the tests it names.
       means one page. `PageSplitterTest` covers the spread, a left-aligned page, a full-width page, an
       empty page, a tiny frame, and the geometry of the two halves.
 
+- [x] **Export cancellation and retry.** `PdfExporter` checks for cancellation between pages and
+      `DocxExporter` between package parts, both deleting their scratch file in `finally`; the viewer shows a
+      cancel button while an export runs, says "cancelled" rather than "failed", and offers a one-tap *Try
+      again* for either outcome (`ViewerViewModel.cancelExport`/`retryExport`).
+
 ## In progress
 
 - [ ] **Multi-module split** (`core:common`, `core:image`, `core:model`, `feature:*`, `native:scanner`).

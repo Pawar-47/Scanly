@@ -11,8 +11,11 @@ import com.pawar47.scanly.domain.model.DocumentPage
 import com.pawar47.scanly.domain.pdf.PdfLayout
 import com.pawar47.scanly.domain.pdf.PdfPageSize
 import com.pawar47.scanly.domain.pdf.PdfQuality
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.FileOutputStream
@@ -52,6 +55,9 @@ class PdfExporter(
 
         try {
             pages.forEachIndexed { index, page ->
+                // Cancellation is checked between pages, which is the only place a page loop can stop
+                // without leaving a half-written PDF: the scratch file is removed in `finally` below.
+                currentCoroutineContext().ensureActive()
                 val bitmap = BitmapIo.decodeFile(File(page.displayPath), profile.renderDimension)
                     ?: throw IllegalStateException("Page ${index + 1} could not be decoded")
                 try {
@@ -79,6 +85,10 @@ class PdfExporter(
                 scratch.copyTo(target, overwrite = true)
             }
             Result(file = target, pageCount = pages.size, sizeBytes = target.length())
+        } catch (cancelled: CancellationException) {
+            // Cancellation must not be reported as a failure: the caller shows "cancelled", and a retry
+            // is offered there.
+            throw cancelled
         } catch (error: Exception) {
             null
         } finally {

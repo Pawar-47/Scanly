@@ -145,8 +145,10 @@ fun DocumentViewerScreen(
                     Formatting.fileSize(state.pdfBytes),
                 )
                 ViewerNotice.PdfFailed -> stringResource(R.string.viewer_pdf_failed)
+                ViewerNotice.PdfCancelled -> stringResource(R.string.viewer_pdf_cancelled)
                 ViewerNotice.DocxReady -> stringResource(R.string.viewer_word_ready)
                 ViewerNotice.DocxFailed -> stringResource(R.string.viewer_word_failed)
+                ViewerNotice.DocxCancelled -> stringResource(R.string.viewer_word_cancelled)
                 ViewerNotice.OcrReady -> stringResource(R.string.viewer_ocr_ready)
                 ViewerNotice.OcrEmpty -> stringResource(R.string.viewer_ocr_empty)
                 ViewerNotice.OcrUnsupported -> stringResource(R.string.viewer_ocr_unsupported)
@@ -165,6 +167,22 @@ fun DocumentViewerScreen(
                     .padding(horizontal = spacing.page, vertical = spacing.xxs)
                     .pointerInput(notice) { detectTapGestures { viewModel.clearNotice() } },
             )
+            // A failure and a cancellation are both recoverable, and a retry is one tap: the export
+            // runs again with the same settings the user already chose.
+            if (notice == ViewerNotice.PdfFailed ||
+                notice == ViewerNotice.DocxFailed ||
+                notice == ViewerNotice.PdfCancelled ||
+                notice == ViewerNotice.DocxCancelled
+            ) {
+                SText(
+                    text = stringResource(R.string.action_retry),
+                    style = ScanlyTheme.typography.caption,
+                    color = colors.accent,
+                    modifier = Modifier
+                        .padding(horizontal = spacing.page)
+                        .pointerInput(notice) { detectTapGestures { viewModel.retryExport() } },
+                )
+            }
         }
 
         when {
@@ -227,6 +245,14 @@ fun DocumentViewerScreen(
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         if (state.exportingPdf || state.exportingDocx || state.recognising) {
                             SLoadingRing(size = 18.dp, modifier = Modifier.padding(end = spacing.sm))
+                        }
+                        if (state.exportingPdf || state.exportingDocx) {
+                            SIconButton(
+                                glyph = Glyph.Close,
+                                contentDescription = stringResource(R.string.viewer_cancel_export),
+                                onClick = viewModel::cancelExport,
+                            )
+                            Spacer(Modifier.width(spacing.xs))
                         }
                         SIconButton(
                             glyph = Glyph.Pdf,
