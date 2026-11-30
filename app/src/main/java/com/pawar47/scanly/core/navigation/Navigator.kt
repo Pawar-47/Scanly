@@ -14,6 +14,9 @@ sealed interface Dest {
     data object Tools : Dest
     data object Settings : Dest
     data object Scanner : Dest
+
+    /** Google's ML Kit document scanner: the default scan action. */
+    data object SmartScan : Dest
     data class Viewer(val documentId: Long, val pageId: Long? = null) : Dest
     data class Editor(val documentId: Long, val pageId: Long? = null) : Dest
 }

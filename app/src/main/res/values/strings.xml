@@ -258,7 +258,7 @@
     <string name="tools_capture_section">Capture</string>
     <string name="tools_utilities_section">Utilities</string>
     <string name="tools_scan_title">Scan a document</string>
-    <string name="tools_scan_body">Camera with edge detection and enhancement</string>
+    <string name="tools_scan_body">Google\'s on-device scanner: auto-crop, cleaning and its own review step</string>
     <string name="tools_import_title">Import files</string>
     <string name="tools_import_body">Photos or PDFs from this device</string>
     <string name="tools_barcode">Read a QR code or barcode</string>
@@ -274,8 +274,8 @@
     <string name="tools_no_codes">No code was found in that image.</string>
     <string name="tools_barcode_unreadable">That image could not be read.</string>
     <string name="tools_imported">Files imported — open Documents to see them</string>
-    <string name="tools_smart_scan_title">Smart scan (ML Kit)</string>
-    <string name="tools_smart_scan_body">Google\'s on-device scanner: auto-crop, cleaning and its own review step</string>
+    <string name="tools_smart_scan_title">Scanly\'s own viewfinder</string>
+    <string name="tools_smart_scan_body">Live edge detection, auto-capture and manual shutter, with no Google models</string>
     <string name="smart_scan_title">Smart scan</string>
     <string name="smart_scan_body">Opens the ML Kit document scanner. Its trained models find the page, crop it, straighten it and clean the paper, and you can fix its suggestions before it finishes. Pages come back into this library as a normal document you can edit, recognise text on, export or redact.</string>
     <string name="smart_scan_start">Start smart scan</string>

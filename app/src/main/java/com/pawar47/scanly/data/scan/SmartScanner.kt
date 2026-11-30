@@ -7,19 +7,21 @@ import com.google.mlkit.vision.documentscanner.GmsDocumentScannerOptions
 import com.google.mlkit.vision.documentscanner.GmsDocumentScanning
 
 /**
- * Google's on-device document scanner, offered as a second capture path.
+ * Google's on-device document scanner: the app's default capture path.
  *
  * This is the one place in the app where a *trained* page model does the work: ML Kit's scanner
  * finds the page, crops it, corrects rotation, cleans the paper and lets the user fix its own
  * suggestions before returning JPEG pages. It is the honest answer to "where is the machine
- * learning" for a project that cannot train and validate its own segmentation network. Two things
- * make it an option rather than the foundation:
+ * learning" for a project that cannot train and validate its own segmentation network.
+ *
+ * Two things keep it from being the whole story, and both are stated in the UI rather than hidden:
  *
  *  * its flow is a Google-owned activity, not this app's viewfinder, so none of the live overlay,
- *    coaching, auto-capture or frame-quality gating applies inside it;
+ *    coaching, auto-capture or frame-quality gating applies inside it — Scanly's own viewfinder is
+ *    kept in Tools for exactly those;
  *  * the scanning logic and models are delivered by Google Play services, which means the first use
  *    on a device may download a small module, and a device without Play services cannot use it at
- *    all.
+ *    all. That device falls back to the own viewfinder instead of a dead screen.
  *
  * The pages it returns are ordinary images, so they land in the library as a normal document and
  * every later feature — editor, OCR, PDF, redaction — works on them unchanged.

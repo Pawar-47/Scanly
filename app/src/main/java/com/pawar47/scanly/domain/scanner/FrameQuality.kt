@@ -51,14 +51,16 @@ data class FrameQuality(
         const val MAX_BRIGHTNESS = 0.97f
 
         /**
-         * Above this fraction of blown pixels a highlight is covering real content. A window in
-         * the background contributes a few per cent; a glare patch on the page contributes much
-         * more, and the difference is what this threshold separates.
+         * Above this fraction of blown pixels a highlight is covering real content.
+         *
+         * Moved from 0.10 at 250 to 0.12 at 254: a white page under a lamp reaches 250 on a large
+         * part of the frame on its own, so the old pair vetoed the frame the user was told to fill
+         * with paper. A specular highlight clips at 254-255, which is what this now counts.
          */
-        const val MAX_GLARE = 0.10f
+        const val MAX_GLARE = 0.12f
 
         /** Luminance at or above this counts as a blown pixel. */
-        const val GLARE_LEVEL = 250
+        const val GLARE_LEVEL = 254
 
         /** "No opinion". Used when a frame is too small to measure, so nothing is vetoed. */
         val Unknown = FrameQuality(sharpness = 1f, brightness = 0.5f, glare = 0f)

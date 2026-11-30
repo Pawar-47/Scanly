@@ -56,6 +56,7 @@ import com.pawar47.scanly.feature.library.LibraryScreen
 import com.pawar47.scanly.feature.lock.LockScreen
 import com.pawar47.scanly.feature.scanner.ScannerScreen
 import com.pawar47.scanly.feature.settings.SettingsScreen
+import com.pawar47.scanly.feature.tools.SmartScanScreen
 import com.pawar47.scanly.feature.tools.ToolsScreen
 import com.pawar47.scanly.feature.viewer.DocumentViewerScreen
 
@@ -120,7 +121,7 @@ fun ScanlyRoot(
                 when (dest) {
                     Dest.Home -> HomeScreen(
                         container = container,
-                        onScan = { navigator.push(Dest.Scanner) },
+                        onScan = { navigator.push(Dest.SmartScan) },
                         onOpenDocument = { id -> navigator.push(Dest.Viewer(id)) },
                         onOpenLibrary = { navigator.switchTo(Dest.Library) },
                         onOpenSettings = { navigator.push(Dest.Settings) },
@@ -129,12 +130,13 @@ fun ScanlyRoot(
                     Dest.Library -> LibraryScreen(
                         container = container,
                         onOpenDocument = { id -> navigator.push(Dest.Viewer(id)) },
-                        onScan = { navigator.push(Dest.Scanner) },
+                        onScan = { navigator.push(Dest.SmartScan) },
                     )
 
                     Dest.Tools -> ToolsScreen(
                         container = container,
-                        onScan = { navigator.push(Dest.Scanner) },
+                        onScan = { navigator.push(Dest.SmartScan) },
+                        onOwnScanner = { navigator.push(Dest.Scanner) },
                         onOpenDocument = { id -> navigator.push(Dest.Viewer(id)) },
                     )
 
@@ -147,6 +149,16 @@ fun ScanlyRoot(
                         container = container,
                         onClose = { navigator.pop() },
                         onOpenDocument = { id, pageId -> navigator.replaceCurrent(Dest.Viewer(id, pageId)) },
+                    )
+
+                    // The default scan action. Google's scanner opens by itself; a device it
+                    // refuses lands on Scanly's own viewfinder rather than on a dead screen.
+                    Dest.SmartScan -> SmartScanScreen(
+                        container = container,
+                        autoStart = true,
+                        onBack = { navigator.pop() },
+                        onImported = { id -> navigator.replaceCurrent(Dest.Viewer(id)) },
+                        onFallback = { navigator.replaceCurrent(Dest.Scanner) },
                     )
 
                     is Dest.Viewer -> DocumentViewerScreen(
@@ -171,7 +183,7 @@ fun ScanlyRoot(
                 ScanlyBottomBar(
                     current = navigator.current,
                     onSelect = { target -> navigator.switchTo(target) },
-                    onScan = { navigator.push(Dest.Scanner) },
+                    onScan = { navigator.push(Dest.SmartScan) },
                     modifier = Modifier.align(Alignment.BottomCenter),
                 )
             }

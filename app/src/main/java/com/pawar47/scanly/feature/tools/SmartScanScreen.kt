@@ -17,10 +17,12 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -41,12 +43,13 @@ import com.pawar47.scanly.di.AppContainer
 import kotlinx.coroutines.launch
 
 /**
- * The ML Kit smart-scan flow.
+ * The ML Kit smart-scan flow, and the app's default scan action.
  *
- * Scanly's own viewfinder is the default because it is the only way to have live detection,
- * coaching, auto-capture and the frame-quality gate. This screen exists for the cases where a
- * trained model simply does better than classical geometry — a page with a stain, a finger across
- * a corner, a curled receipt — and it says plainly what it is and what it needs.
+ * Google's scanner is the default because a trained model does the work classical geometry cannot:
+ * it finds the page, crops it, straightens it and cleans the paper, and the user can fix its
+ * suggestions before it finishes. Scanly's own viewfinder is still there — for the live overlay,
+ * the coaching, the automatic shutter and the devices Play services refuses — and it is where this
+ * screen sends the user when the flow cannot start at all.
  *
  * Everything it returns is imported through the same [ImportManager] as the picker, so the result
  * is an ordinary document: editable, OCR-able, exportable, redactable.
@@ -56,6 +59,13 @@ fun SmartScanScreen(
     container: AppContainer,
     onBack: () -> Unit,
     onImported: (Long) -> Unit,
+    /** Opens Google's flow the moment the screen appears, which is what the scan action wants. */
+    autoStart: Boolean = false,
+    /**
+     * Where to go when Google's scanner cannot run on this device. `null` shows the reason in
+     * place instead, which is what a screen the user opened on purpose should do.
+     */
+    onFallback: (() -> Unit)? = null,
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -91,10 +101,23 @@ fun SmartScanScreen(
         }
     }
 
+    /**
+     * What to do when Google's scanner cannot run here at all.
+     *
+     * Because this is the default scan action, a device without Play services must not be left on a
+     * screen that cannot do the job: the caller hands back the own viewfinder. Only a caller with
+     * nowhere to go shows the failure in place.
+     */
+    val cannotStart: () -> Unit = {
+        busy = false
+        val fallback = onFallback
+        if (fallback != null) fallback() else failed = true
+    }
+
     val startScan: () -> Unit = {
         val activity = context.findActivity()
         if (activity == null) {
-            failed = true
+            cannotStart()
         } else {
             busy = true
             failed = false
@@ -104,14 +127,20 @@ fun SmartScanScreen(
                         launcher.launch(IntentSenderRequest.Builder(intentSender).build())
                     }.addOnFailureListener {
                         // No Play services, or a Play services too old to carry the scanner.
-                        busy = false
-                        failed = true
+                        cannotStart()
                     }
                 }
-                .onFailure {
-                    busy = false
-                    failed = true
-                }
+                .onFailure { cannotStart() }
+        }
+    }
+
+    // Started once, and remembered across a rotation: turning the phone must not reopen the
+    // scanner on top of the page the user is already reviewing.
+    var autoStarted by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(autoStart) {
+        if (autoStart && !autoStarted) {
+            autoStarted = true
+            startScan()
         }
     }
 

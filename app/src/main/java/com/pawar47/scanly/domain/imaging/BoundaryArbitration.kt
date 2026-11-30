@@ -37,7 +37,7 @@ object BoundaryArbitration {
         model == null -> classical
         classical == null -> model
         maxCornerDelta(classical, model) <= agreement -> model
-        classicalConfidence >= DocumentDetector.AUTO_CAPTURE_CONFIDENCE -> classical
+        classicalConfidence >= DocumentDetector.ARBITRATION_CONFIDENCE -> classical
         else -> model
     }
 

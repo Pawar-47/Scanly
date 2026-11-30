@@ -70,6 +70,18 @@ row says exactly what it is — implemented, and backed by the tests it names.
       model on a page filling the frame, which the classical geometry refuses. The shutter still needs
       the classical detector's confidence.
 
+- [x] **Smart scan is the default scan action, and the own viewfinder is the fallback.** The raised
+      scan button, Home and Library open `Dest.SmartScan`, which starts Google's ML Kit document
+      scanner immediately; a device it refuses lands on `Dest.Scanner` rather than on a screen that
+      cannot scan. The own viewfinder — overlay, coaching, automatic shutter — is kept in Tools.
+
+- [x] **The automatic shutter can now actually fire.** Its gates were set above what the pipeline can
+      reach on a real frame: 0.75 confidence (the combined score lands near 0.65 for an aligned page,
+      so nothing ever passed) and a 0.035 corner drift a hand-held phone exceeds between frames. They
+      are 0.60 and 0.05, glare counts 254 over 0.12 rather than 250 over 0.10 because a white page
+      under a lamp reached the old pair on its own, and the arbitration keeps 0.75
+      (`ARBITRATION_CONFIDENCE`) so "which engine to believe" did not move with "when to fire".
+
 - [x] **A preview shows its own edit.** `rememberFileBitmap` is keyed by the path, so a new preview
       file replaces the one on screen. Before it, the editor applied every crop, preset and slider,
       wrote the result, and kept displaying the first bitmap it had ever loaded.

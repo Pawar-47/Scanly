@@ -1,5 +1,36 @@
 # Changelog
 
+## Unreleased — Smart scan by default, and a shutter that can fire
+
+### Changed
+
+- **Google's ML Kit document scanner is the default scan action.** The raised scan button, Home and
+  Library open a new `Dest.SmartScan`, which starts Google's flow immediately (`SmartScanScreen`'s
+  `autoStart`) and imports the pages it returns through the usual `ImportManager`, so they are an
+  ordinary document. Its `onFallback` replaces the screen with `Dest.Scanner` when Play services
+  refuses, because leaving a scan tap on a screen that cannot scan is worse than the classical path.
+- **Scanly's own viewfinder moved into Tools**, one row, so the live overlay, the coaching, the
+  automatic shutter and the bundled model stay reachable — and so a device without Play services has
+  somewhere to scan. The Tools row that used to open ML Kit now opens the viewfinder; the strings keep
+  their keys and say what each one does.
+
+### Fixed
+
+- **The automatic shutter could never fire.** Two of its gates sat above what the pipeline produces for
+  a real frame: `AUTO_CAPTURE_CONFIDENCE` was 0.75 while the combined score lands near 0.65 for a page
+  a person calls perfectly aligned, and the stability tolerance was 0.035 of the frame, which a
+  hand-held phone exceeds between two analysis frames. They are 0.60 and 0.05. Glare moved from 250
+  over 0.10 of the frame to 254 over 0.12, because a white page under a lamp reaches a tenth of the
+  frame at 250 by itself and was vetoing the very frame the user was told to fill with paper. The
+  arbitration keeps its own 0.75 (`ARBITRATION_CONFIDENCE`), so "which engine to believe" and "when to
+  fire" are separate numbers again. What still refuses a wall is the detector's geometry — one closed,
+  page-shaped, edge-supported, brighter-than-its-surroundings outline — and that is untouched.
+
+### Not claimed
+
+- None of this was seen on a device: the thresholds are reasoned from the score's own arithmetic, not
+  measured on captures, and Google's flow still cannot be exercised in this workflow.
+
 ## Unreleased — a preview shows its edit, and the preview asks the model
 
 ### Fixed

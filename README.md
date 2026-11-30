@@ -7,6 +7,10 @@ built with Kotlin and Jetpack Compose on a design system written for this app �
 
 ## What it does today
 
+- **Scan with Google's ML Kit scanner by default**: one tap on Scan opens its on-device document
+  scanner — auto-crop, rotation, cleaning and its own review step — and the pages come back as an
+  ordinary document. It needs Google Play services; a device that cannot run it lands on Scanly's
+  own viewfinder instead of a dead screen, and the viewfinder stays one tap away in Tools.
 - **Scan** with CameraX: live preview, page-edge detection that refuses walls, doors and floors
   instead of capturing them, **a bundled trained corner model** (DocAligner `lcnet100`, 2.3 MB,
    Apache-2.0, on-device TensorFlow Lite) arbitrated against the classical detector, corners refined
@@ -39,9 +43,9 @@ built with Kotlin and Jetpack Compose on a design system written for this app �
   carries the recognised Latin text, JPEG or lossless PNG pages, one `.txt` of recognised text, or
   a single ZIP of the selection — all staged in the export cache, never in the document
   directory.
-- **Tools** that do real work on device: import files, **Smart scan (ML Kit)** for the cases a
-  trained model handles better than classical geometry — a stain, a finger over a corner, a curled
-  receipt — one PDF from many photos, **PDF page operations** (merge several files, keep, reorder,
+- **Tools** that do real work on device: import files, **Scanly's own viewfinder** for the pages
+  Google's scanner gets wrong and for the device it will not run on, one PDF from many photos,
+  **PDF page operations** (merge several files, keep, reorder,
   rotate or extract pages with a selection like `1-3,5`, split one file into a PDF per page), QR and
   barcode reading from a photo or from the camera, and duplicate detection with "keep the oldest,
   trash the rest".

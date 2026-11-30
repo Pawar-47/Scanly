@@ -134,8 +134,14 @@ class CaptureGate(
         /** Shortest gap between two automatic captures. */
         const val COOLDOWN_MS = 1500L
 
-        /** How far the corners may drift, as a fraction of the frame, and still count as still. */
-        const val STABILITY_TOLERANCE = 0.035f
+        /**
+         * How far the corners may drift, as a fraction of the frame, and still count as still.
+         *
+         * It was 0.035, which a hand-held phone on a page it has aligned does not hold: the corners
+         * of a 380 px analysis plane jitter by more than that between two frames simply because the
+         * phone is not a tripod, so the window restarted before it could ever complete.
+         */
+        const val STABILITY_TOLERANCE = 0.05f
 
         /** How close two quads must be to count as the same sheet of paper. */
         const val SAME_DOCUMENT_TOLERANCE = 0.10f

@@ -255,9 +255,15 @@ camera. Record each result, with the device and Android version, in `CHANGELOG.m
 | 24 | Black & white on a receipt | Text legible, no grey background, no dots from the paper texture |
 | 25 | Preview smoothness while detecting | No stutter at roughly four analyses per second on a mid-range device |
 
-Failures belong in the detector or the pipeline, not in a loosened threshold: lowering
-`AUTO_CAPTURE_CONFIDENCE` would start capturing walls, which is the fault that detector was
-rewritten to stop.
+Failures belong in the detector or the pipeline, and a threshold is the last thing to move, not the
+first. It was moved once, deliberately, after row 12 was reported from a device: `AUTO_CAPTURE_CONFIDENCE`
+sat at 0.75, above what the combined score produces for a real frame, so the shutter never fired on a
+page a person had aligned — a gate nothing passes is not a gate, it is a shutter that never fires.
+It is 0.60 now, and what still refuses a wall is the detector's geometry (one closed, page-shaped,
+edge-supported, brighter-than-its-surroundings outline), which this change did not touch. The
+stability tolerance (0.035 → 0.05) and the glare pair (250/0.10 → 254/0.12) moved with it, for the
+same reported symptom and with the same reasoning: a hand-held phone exceeds 3.5 % corner drift
+between frames, and a white page under a lamp reaches a tenth of the frame at 250 on its own.
 
 ## Translation review status
 

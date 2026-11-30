@@ -47,8 +47,26 @@ object DocumentDetector {
     /** Confidence needed before the outline is drawn on the preview. */
     const val DISPLAY_CONFIDENCE = 0.45f
 
-    /** Confidence needed before the shutter fires on its own. Much stricter on purpose. */
-    const val AUTO_CAPTURE_CONFIDENCE = 0.75f
+    /**
+     * Confidence needed before the shutter fires on its own.
+     *
+     * It was 0.75, which the combined score does not reach on a real frame: the score is
+     * 0.30·area + 0.45·weakest-side + 0.15·angle + 0.10·brightness, measured on pixels, and a page
+     * on a desk that a person would call perfectly aligned lands around 0.65. A gate nothing can pass
+     * is not a gate but a shutter that never fires — the outline appeared and the photo was never
+     * taken, which is exactly what a device reported. What keeps a wall from being captured is the
+     * geometry above (one closed, page-shaped, edge-supported, brighter-than-its-surroundings outline),
+     * not this number.
+     */
+    const val AUTO_CAPTURE_CONFIDENCE = 0.60f
+
+    /**
+     * Confidence at which a classical answer outranks a disagreeing model.
+     *
+     * Kept where the auto-capture gate used to be. That is a rule about *which engine to believe*,
+     * not about when to fire the shutter, and moving one should never move the other.
+     */
+    const val ARBITRATION_CONFIDENCE = 0.75f
 
     /**
      * The still-image crop accepts the same minimum confidence as the visible preview outline.
