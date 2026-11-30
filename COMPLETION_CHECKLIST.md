@@ -37,6 +37,8 @@ Additional v1 requirements from the brief, and where they stand:
 | Named-dispatcher strategy | Implemented | `core/common/di/AppDispatchers.kt` + `AppDispatchersTest` |
 | Privacy-safe logging | Implemented | `core/common/log/ScanlyLog.kt` + `ScanlyLogTest` (paths and URIs redacted) |
 | Model integrity gate | Implemented | `.github/scripts/check-model-artifacts.sh`, run by CI |
+| Blank-page detection | Implemented, reported not dropped | `domain/imaging/BlankPage.kt` → `ScanProcessor.Outcome` → session page → capture-screen notice, with `BlankPageTest` |
+| Automatic two-page splitting | Not started | P0 in `TODO.md`: find the gutter from the ink profile, split, append both |
 
 ## Not required for v1
 

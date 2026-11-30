@@ -420,6 +420,18 @@ fun ScannerScreen(
                 Spacer(Modifier.height(ScanlyTheme.spacing.md))
             }
 
+            // A blank page is kept, not dropped: a divider or a back side can be deliberate. The line
+            // says what was noticed and how to redo it, which is the whole of the intervention.
+            if (state.pages.lastOrNull()?.blank == true) {
+                SText(
+                    text = stringResource(R.string.scanner_blank_page),
+                    style = ScanlyTheme.typography.caption,
+                    color = Color.White.copy(alpha = 0.8f),
+                    modifier = Modifier.padding(horizontal = ScanlyTheme.spacing.xl),
+                )
+                Spacer(Modifier.height(ScanlyTheme.spacing.xs))
+            }
+
             if (hasPermission) {
                 // Detection, readiness and the frame's own quality are separate signals: the
                 // outline says a page is there, the accent says it is confident enough to be taken

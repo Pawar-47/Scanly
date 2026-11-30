@@ -8,6 +8,7 @@ import com.pawar47.scanly.core.imaging.Bitmaps
 import com.pawar47.scanly.core.imaging.ImageOps
 import com.pawar47.scanly.data.storage.DocumentStorage
 import com.pawar47.scanly.domain.imaging.AnnotationStamp
+import com.pawar47.scanly.domain.imaging.BlankPage
 import com.pawar47.scanly.domain.imaging.BoundaryArbitration
 import com.pawar47.scanly.domain.imaging.CornerRefiner
 import com.pawar47.scanly.domain.imaging.DocumentCrop
@@ -50,6 +51,8 @@ class ScanProcessor(
         val page: NewPage,
         val thumbnailPath: String?,
         val pageThumbnailPath: String?,
+        /** True when the finished page carries nothing; it is still kept and saved. */
+        val blank: Boolean = false,
     )
 
     data class Rendered(val path: String?, val width: Int, val height: Int)
@@ -86,6 +89,11 @@ class ScanProcessor(
         )
         val result = applyEdits(bitmap, edits, maxDimension, emptyMap())
 
+        // Measured on the finished page, after cropping and enhancement, so the notice describes what
+        // was saved rather than the raw capture. It is reported, never used to drop the page: a blank
+        // sheet can be deliberate, and deleting a user's page is not a scanner's decision.
+        val blank = BlankPage.isBlank(result.data, result.width, result.height)
+
         val processedPath = if (edits.isNeutral) {
             null
         } else {
@@ -108,6 +116,7 @@ class ScanProcessor(
         Outcome(
             pageThumbnailPath = pageThumbnailPath,
             thumbnailPath = thumbnailPath,
+            blank = blank,
             page = NewPage(
                 originalPath = originalFile.absolutePath,
                 processedPath = processedPath,

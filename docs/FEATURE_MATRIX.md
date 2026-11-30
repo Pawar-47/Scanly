@@ -87,6 +87,8 @@ from CamScanner, iScanner or Adobe Scan are used.
 | Multi-select and bulk actions | Implemented | `LibraryViewModel` |
 | Storage usage | Implemented | `SettingsScreen` |
 | Duplicate detection | Implemented | `DuplicateScanner` + `DuplicateFinder`, exposed in Tools |
+| Blank-page detection | Implemented, unit-tested | `domain/imaging/BlankPage.kt`: a page with no luminance structure, or under 0.4 % ink, is flagged on the finished page; `ScanProcessor.Outcome` and the session page carry it and the capture screen says so. Reported, never used to drop a page (`BlankPageTest`) |
+| Automatic two-page splitting | Not started | Find a vertical gutter from the ink profile and split one capture into two pages (P0 in `TODO.md`) |
 
 ## Import, export, sharing
 

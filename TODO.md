@@ -15,10 +15,9 @@ cannot move is still visible rather than silently dropped.
 - [ ] **Only when a device run happens:** score the bundled model against the classical detector on
       labelled photographs, and record the result in `docs/TESTING.md`. There is no fixture set here, and
       no accuracy figure is claimed until that run exists. This is **not a gate** on the build.
-- [ ] **Blank-page detection.** Pure Kotlin: ink coverage and contrast on the processed page. Small,
-      testable, and required by Milestone 7.
-- [ ] **Automatic two-page splitting.** Pure Kotlin: find a vertical gutter from the ink profile, split a
-      capture into two pages. Required by Milestone 7; also testable without a device.
+- [ ] **Automatic two-page splitting.** Find a vertical gutter from the ink profile, split one capture
+      into the two pages it contains, and append both. Required by Milestone 7; the engine and its tests
+      come first, then the wiring into the capture path.
 - [ ] **Export progress, cancellation and retry.** Export runs in a coroutine but reports completion only;
       cancellation and retry are required by Milestone 8 and are not built.
 - [ ] **Version history per page** (original, cropped, enhanced variants). The originals are preserved

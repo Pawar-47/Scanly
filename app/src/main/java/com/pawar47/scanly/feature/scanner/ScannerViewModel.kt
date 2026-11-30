@@ -31,7 +31,12 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
 
-data class ScannedPage(val pageId: Long, val thumbnailPath: String?)
+data class ScannedPage(
+    val pageId: Long,
+    val thumbnailPath: String?,
+    /** True when the page carries nothing. It is still a page; the screen says so. */
+    val blank: Boolean = false,
+)
 
 data class ScannerUiState(
     val documentId: Long? = null,
@@ -289,6 +294,7 @@ class ScannerViewModel(
                 ScannedPage(
                     pageId = ids.firstOrNull() ?: 0L,
                     thumbnailPath = processed.pageThumbnailPath ?: processed.thumbnailPath,
+                    blank = processed.blank,
                 )
             }.getOrNull()
         }

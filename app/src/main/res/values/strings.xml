@@ -361,6 +361,7 @@
     <string name="scanner_pages_taken">%1$d pages</string>
     <string name="scanner_processing">Processing page</string>
     <string name="scanner_capture_failed">That page could not be captured. Try again.</string>
+    <string name="scanner_blank_page">That page looks blank. It is kept — long-press its thumbnail to retake it.</string>
     <string name="scanner_alignment_hint">Hold steady over the page</string>
     <string name="scanner_permission_title">Camera access needed</string>
     <string name="scanner_permission_body">Scanly needs the camera to scan documents. Nothing is uploaded — pages stay on this device.</string>

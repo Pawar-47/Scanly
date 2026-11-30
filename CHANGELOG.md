@@ -1,5 +1,24 @@
 # Changelog
 
+## Unreleased — a blank page is reported, never silently dropped
+
+### Added
+
+- **Blank-page detection** (`domain/imaging/BlankPage.kt`). Two measurements in order: a page with almost
+  no luminance structure — a flat sheet, or a shadow across it — is blank whatever its ink coverage, and a
+  page with structure but under 0.4 % ink is blank too. Measured on the **finished** page, after cropping
+  and enhancement, so the notice describes what was saved rather than the raw capture.
+- **The notice.** `ScanProcessor.Outcome` and `SessionPage` carry the flag, and the capture screen says
+  "That page looks blank. It is kept — long-press its thumbnail to retake it." It is reported, never used
+  to drop a page: a divider or a back side can be deliberate, and deleting a user's page is not a scanner's
+  decision. `BlankPageTest` covers flat, shaded, text, a single stamp, a tiny frame and a buffer that does
+  not match its dimensions.
+
+### Not claimed
+
+- The two thresholds (28 luminance deviation, 0.4 % ink) are reasoned and unit-tested, not calibrated
+  against real captures; a page with a single short line of print is deliberately **not** called blank.
+
 ## Unreleased — device verification handed to the product owner, not a CI gate
 
 ### Changed

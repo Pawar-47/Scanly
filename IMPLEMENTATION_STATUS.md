@@ -63,6 +63,11 @@ row says exactly what it is — implemented, and backed by the tests it names.
       never returns an impossible quad; a capture becomes a page plus a thumbnail; a page with no detectable
       boundary still produces a page. These run on a real Android runtime in CI.
 
+- [x] **Blank-page detection, reported not dropped.** `BlankPage` measures structure and ink coverage on
+      the finished page; `ScanProcessor.Outcome` and the session page carry the flag, and the capture
+      screen says "That page looks blank" with the way to retake it. A blank sheet can be deliberate, so
+      nothing is deleted (`BlankPageTest`).
+
 ## In progress
 
 - [ ] **Multi-module split** (`core:common`, `core:image`, `core:model`, `feature:*`, `native:scanner`).
