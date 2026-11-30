@@ -52,7 +52,8 @@ informed feature research only.
 | `androidx.camera:camera-camera2` | Camera2 backend |
 | `androidx.camera:camera-lifecycle` | Camera bound to lifecycle |
 | `androidx.camera:camera-view` | `PreviewView` and focus overlay |
-| `androidx.camera:camera-extensions` | Vendor camera extensions (night, HDR, bokeh) bound at session level; used for the **Night** toggle, and refused on a device or lens that lacks it |
+| `androidx.camera:camera-extensions` | Vendor camera extensions (night, HDR, bokeh) bound at session level; used for the **Night** and **HDR** toggles, and refused on a device or lens that lacks them |
+| `com.ibm.icu:icu4j` | 79.1 | Unicode License v3 (permissive) | Arabic and Urdu **shaping** (`ArabicShaping` + `Bidi`) for the searchable PDF's text layer. The platform's `android.icu` exposes `Bidi` but not `ArabicShaping`, so the same library is bundled; it is large (~13 MB) and is the documented cost of correct right-to-left output |
 | `androidx.test.ext:junit` | Instrumented test runner (test only) |
 | `androidx.test:runner` | Instrumented test infrastructure (test only) |
 | `androidx.test.espresso:espresso-core` | Instrumented test helpers (test only) |

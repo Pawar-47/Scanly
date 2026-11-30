@@ -233,6 +233,32 @@ class CameraSession(
     }
 
     /**
+     * Resolves the extension manager once, asynchronously.
+     *
+     * `ExtensionsManager.getInstance` does not exist before CameraX 1.6 — only `getInstanceAsync`, which
+     * returns a `ListenableFuture`. It is awaited on the main executor, because the manager must be created
+     * on the thread that owns the camera provider, and a refusal is `null` rather than a throw.
+     */
+    private suspend fun managerFor(provider: ProcessCameraProvider): ExtensionsManager? {
+        extensionsManager?.let { return it }
+        val future = runCatching {
+            ExtensionsManager.getInstanceAsync(context, provider)
+        }.getOrNull() ?: return null
+        val manager = suspendCancellableCoroutine<ExtensionsManager?> { continuation ->
+            future.addListener(
+                {
+                    if (continuation.isActive) {
+                        continuation.resume(runCatching { future.get() }.getOrNull())
+                    }
+                },
+                ContextCompat.getMainExecutor(context),
+            )
+        }
+        extensionsManager = manager
+        return manager
+    }
+
+    /**
      * Binds or unbinds a vendor extension at session level.
      *
      * Extensions are the *still* path: one combines a burst of frames into a cleaner image, which is the
@@ -260,12 +286,7 @@ class CameraSession(
             }
             if (extensionMode == mode) return@launch
 
-            if (extensionsManager == null) {
-                extensionsManager = runCatching {
-                    ExtensionsManager.getInstance(context, cameraProvider)
-                }.getOrNull()
-            }
-            val manager = extensionsManager
+            val manager = managerFor(cameraProvider)
             if (manager == null) {
                 onCameraError(unavailable)
                 return@launch

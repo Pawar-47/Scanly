@@ -1,7 +1,7 @@
 package com.pawar47.scanly.data.pdf
 
-import android.icu.text.ArabicShaping
-import android.icu.text.Bidi
+import com.ibm.icu.text.ArabicShaping
+import com.ibm.icu.text.Bidi
 
 /**
  * Shapes right-to-left text for a PDF content stream.
@@ -11,13 +11,15 @@ import android.icu.text.Bidi
  * therefore produces isolated forms in reverse order — wrong output, not merely poor output. That is why the
  * searchable layer was Latin-only rather than pretending.
  *
- * The platform's own ICU does both jobs, so no dependency is added: [ArabicShaping] turns each letter into
- * the presentation form its neighbours imply, and [Bidi] reorders the line into visual order. The result is
- * drawn with a bundled font whose character map contains those presentation forms.
+ * The shaper is ICU4J rather than `android.icu`: the platform exposes `Bidi` but **not**
+ * `ArabicShaping`, which is the half that produces the contextual forms. ICU4J is the same library, is
+ * licensed under the Unicode licence, and is the only on-device option short of shipping HarfBuzz through
+ * the NDK. It is large, so it is documented in `docs/DEPENDENCIES.md` as the cost of correct
+ * right-to-left output.
  *
  * Honest limits: this is one line at a time and does not run full paragraph bidi, so a line that mixes a
  * right-to-left script with a long Latin run inside it may order its parts imperfectly. The shaping is done
- * by the platform, so it is covered by an instrumented test rather than a JVM one.
+ * by ICU4J, so it is covered by an instrumented test rather than a JVM one.
  */
 object ScriptText {
 

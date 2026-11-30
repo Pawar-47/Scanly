@@ -156,6 +156,8 @@ dependencies {
     implementation(libs.tesseract4android)
     // The bundled document-corner model runs on TensorFlow Lite (LiteRT's published engine artifact).
     implementation(libs.tensorflow.lite)
+    // ICU4J for Arabic/Urdu shaping: the platform's android.icu has Bidi but no ArabicShaping.
+    implementation(libs.icu4j)
 
     implementation(libs.kotlinx.coroutines.android)
 
