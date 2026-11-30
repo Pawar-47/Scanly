@@ -45,6 +45,8 @@ carrying a control for a feature the app no longer has.
       each tap applies and commits at once, so it is one undo step exactly like one short drag
 - [x] Adaptive layouts: the library is two panes at 840 dp — filters become a navigation rail and the
       documents keep the rest — and every single-column screen is centred at a 720 dp measure
+- [x] Screenshot coverage on the JVM: `DesignScreenshotTest` renders the theme in both modes with
+      Robolectric and asserts the pixels, so a token that changes in one theme only fails the build
 
 ## In progress
 
@@ -54,8 +56,6 @@ carrying a control for a feature the app no longer has.
 
 - [ ] Physical-device passes: the scan flow cannot be exercised in this workflow, and haptics,
       camera quality and OCR accuracy need hardware
-- [ ] Screenshot and Robolectric tests: neither exists, and the CI emulator job was removed on
-      purpose, so these need a decision rather than a rewrite
 
 ## Deliberate deviations from the staged brief
 

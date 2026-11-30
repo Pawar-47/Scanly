@@ -28,7 +28,8 @@ is listed under **Deliberate deviations** in `UX_STATUS.md`, not ticked here.
       crop corners are nudged by name one per cent per tap instead of dragged
 - [x] Adaptive layouts — the library is two panes at 840 dp (filters become a rail), and every
       single-column screen is centred at a 720 dp measure on expanded windows
-- [ ] Screenshot tests — not built; would need Robolectric or the emulator job that was removed
+- [x] Screenshot tests — `DesignScreenshotTest` renders the theme in both modes with Robolectric and
+      asserts the pixels; the emulator job stays removed because no screenshot now needs one
 - [x] UI tests — three instrumented Compose suites (`AppNavigationTest`, `DesignSystemTest`,
       `RtlAndDarkThemeTest`); they run on demand against a device, never in CI
 - [ ] Performance review — no figure has been measured on a device; `docs/performance-budget.md`

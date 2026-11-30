@@ -24,6 +24,11 @@
   `ScanlyTheme` supplies it when the device's animation scale is zero. Compose does not apply that
   scale to an explicit `tween`, and the navigation transition used a hardcoded 200 ms, so a device with
   animations switched off was still shown a fade; it now reads the theme's durations.
+- **Screenshot coverage runs on the JVM.** `DesignScreenshotTest` renders `ScanlyTheme` in light and
+  dark with Robolectric in native graphics mode, captures the frame and asserts the canvas and accent
+  pixels, plus a guard that the two canvases are genuinely different colours. It is the screenshot half
+  of the test plan with no emulator and no extra screenshot library, and it fails the build when a token
+  changes in one theme only.
 - **Crop corners can be nudged instead of dragged.** The crop was a drag-only gesture, which excludes
   TalkBack, a keyboard and a hand that cannot hold a phone steady: a corner is now chosen by name
   (TL / TR / BR / BL) and stepped a per cent per tap, and each tap applies and commits at once, so it

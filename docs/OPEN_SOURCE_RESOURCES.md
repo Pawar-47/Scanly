@@ -133,6 +133,7 @@ included in the app's licence screen.
 | `org.jetbrains.kotlinx:kotlinx-coroutines-android` | 1.10.2 | Apache-2.0 | Structured concurrency, Flow |
 | `org.jetbrains.kotlinx:kotlinx-coroutines-test` | 1.10.2 | Apache-2.0 | Deterministic unit tests |
 | `junit:junit` | 4.13.2 | Eclipse Public License 1.0 | JVM unit test runner |
+| `org.robolectric:robolectric` | 4.14.1 | Apache-2.0 | Draws a real Compose frame on the JVM so `DesignScreenshotTest` can assert the design system's colours as pixels, without an emulator |
 
 JUnit 4 is EPL-1.0, which is compatible with this project because it is a **test-only**
 dependency: it is never compiled into the distributed APK/AAB.

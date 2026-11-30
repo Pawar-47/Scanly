@@ -68,6 +68,9 @@ android {
 
     testOptions {
         unitTests.isReturnDefaultValues = true
+        // Robolectric needs the merged resources and manifest to inflate a Compose host, which is
+        // what makes a rendered-pixel test possible on the JVM instead of an emulator.
+        unitTests.isIncludeAndroidResources = true
         animationsDisabled = true
     }
 
@@ -161,6 +164,8 @@ dependencies {
 
     testImplementation(libs.junit)
     testImplementation(libs.kotlinx.coroutines.test)
+    testImplementation(libs.robolectric)
+    testImplementation(libs.androidx.compose.ui.test.junit4)
 
     androidTestImplementation(platform(libs.androidx.compose.bom))
     androidTestImplementation(libs.androidx.compose.ui.test.junit4)

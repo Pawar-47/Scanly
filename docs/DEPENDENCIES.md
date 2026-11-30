@@ -30,6 +30,7 @@ CI fails if a coordinate in `gradle/libs.versions.toml` is missing from that inv
 | Dependency | Version | Why |
 |---|---|---|
 | `junit:junit` | 4.13.2 | JVM unit tests (EPL-1.0, never packaged in the APK) |
+| `org.robolectric:robolectric` | 4.14.1 | Renders a Compose frame in a JVM test so `DesignScreenshotTest` can assert real pixels — the screenshot coverage the removed emulator job used to be needed for | A Roborazzi/`captureRoboImage` pipeline (another dependency and plugin for the same assertions); a device-only screenshot pass (no runner in CI) |
 | `kotlinx-coroutines-test` | 1.10.2 | Deterministic coroutine tests |
 | `androidx.test.ext:junit`, `androidx.test:runner`, espresso-core | 1.2.1 / 1.6.2 / 3.6.1 | Instrumented tests |
 | `androidx.compose.ui:ui-test-junit4` | BOM | Compose UI tests |

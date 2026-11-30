@@ -36,8 +36,9 @@ blocked item stays visible instead of being quietly dropped.
 
 ## P2 — larger work, documented and not started
 
-- [ ] **Screenshot tests.** Would need Robolectric or a device; the CI emulator job was removed on
-      purpose, so this is a decision, not a task.
+- [x] **Screenshot tests.** `DesignScreenshotTest` renders the design system with Robolectric on the
+      JVM, captures the frame and asserts the light and dark canvas and accent as pixels — no
+      emulator, and no screenshot library on top.
 - [ ] **Viewer version history** (original, cropped, enhanced variants).
 - [ ] **Peak-heap accounting in debug builds** for the editor's rendering.
 - [ ] **Golden images from real photographs** with a perceptual and OCR-based comparison.
