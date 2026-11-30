@@ -84,6 +84,7 @@ import com.pawar47.scanly.di.AppContainer
 import com.pawar47.scanly.domain.imaging.DocumentDetector
 import com.pawar47.scanly.domain.model.PointF2
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.launch
 import java.io.File
@@ -147,6 +148,16 @@ fun ScannerScreen(
     }
 
     var linearZoom by remember { mutableFloatStateOf(0f) }
+
+    // Where the last tap focused, drawn as a ring that fades: without it a tap on a page that was
+    // already sharp says nothing, and the user cannot tell a focus from a missed touch.
+    var focusRing by remember { mutableStateOf<Offset?>(null) }
+    LaunchedEffect(focusRing) {
+        if (focusRing != null) {
+            delay(FOCUS_RING_MS)
+            focusRing = null
+        }
+    }
 
     val capturePage: () -> Unit = {
         // The lock is taken here — synchronously, before anything is launched — so a second shutter
@@ -217,6 +228,15 @@ fun ScannerScreen(
                             linearZoom = (linearZoom + (1f - zoom) * 0.6f).coerceIn(0f, 1f)
                             session.setLinearZoom(linearZoom)
                         }
+                    }
+                    .pointerInput(Unit) {
+                        // Focus and meter where the finger lands: the far side of a page held at an
+                        // angle is the part that comes out soft, and it is never the frame's centre.
+                        detectTapGestures { position ->
+                            if (session.focusAt(position.x, position.y)) {
+                                focusRing = position
+                            }
+                        }
                     },
             )
             DetectionOverlay(
@@ -231,6 +251,19 @@ fun ScannerScreen(
                 modifier = Modifier.fillMaxSize(),
             )
             GridGuides(modifier = Modifier.fillMaxSize())
+
+            val ring = focusRing
+            if (ring != null) {
+                Canvas(modifier = Modifier.fillMaxSize()) {
+                    drawCircle(
+                        color = Color.White.copy(alpha = 0.9f),
+                        radius = 26.dp.toPx(),
+                        center = ring,
+                        style = Stroke(width = 1.5.dp.toPx()),
+                    )
+                    drawCircle(color = Color.White, radius = 3.dp.toPx(), center = ring)
+                }
+            }
         } else {
             CameraPermissionPanel(
                 onRequest = { permissionLauncher.launch(Manifest.permission.CAMERA) },
@@ -261,6 +294,21 @@ fun ScannerScreen(
                     if (state.pages.isEmpty()) onClose() else showExitSheet = true
                 },
             )
+            Spacer(Modifier.width(ScanlyTheme.spacing.sm))
+            // The brief's privacy rule, made visible rather than buried in Settings: everything
+            // this screen does happens on the device, and there is no upload to turn on.
+            Box(
+                modifier = Modifier
+                    .clip(CircleShape)
+                    .background(Color.Black.copy(alpha = 0.42f))
+                    .padding(horizontal = 10.dp, vertical = 4.dp),
+            ) {
+                SText(
+                    text = stringResource(R.string.scanner_on_device),
+                    style = ScanlyTheme.typography.caption,
+                    color = Color.White.copy(alpha = 0.85f),
+                )
+            }
             Spacer(Modifier.weight(1f))
             if (hasPermission) {
                 CameraChromeButton(
@@ -762,6 +810,9 @@ private fun coachingHint(coaching: Coaching): Int? = when (coaching) {
     Coaching.Glare -> R.string.scanner_hint_glare
     Coaching.Blurred -> R.string.scanner_hint_blurred
 }
+
+/** How long the focus ring stays on screen after a tap. */
+private const val FOCUS_RING_MS = 700L
 
 @Composable
 private fun modeLabel(mode: CaptureMode): String = stringResource(

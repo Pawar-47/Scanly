@@ -5,12 +5,15 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
+import com.pawar47.scanly.core.imaging.BitmapIo
+import com.pawar47.scanly.core.imaging.ImageOps
 import com.pawar47.scanly.data.prefs.SettingsRepository
 import com.pawar47.scanly.data.repo.DocumentRepository
 import com.pawar47.scanly.data.repo.SignatureRepository
 import com.pawar47.scanly.data.scan.ScanProcessor
 import com.pawar47.scanly.data.storage.DocumentStorage
 import com.pawar47.scanly.di.AppContainer
+import com.pawar47.scanly.domain.imaging.SkewEstimator
 import com.pawar47.scanly.domain.model.Document
 import com.pawar47.scanly.domain.model.DocumentPage
 import com.pawar47.scanly.domain.model.FilterPreset
@@ -156,8 +159,55 @@ class EditorViewModel(
         commit(_state.value.draft.copy(curl = clamped), previewOnly = true)
     }
 
+    /**
+     * Straightening, in degrees, bounded the way the warp bounds it. A live control like
+     * curvature: it previews without filling the undo stack.
+     */
+    fun setSkew(degrees: Float) {
+        val clamped = degrees.coerceIn(-PageEdits.MAX_SKEW, PageEdits.MAX_SKEW)
+        if (_state.value.draft.skew == clamped) return
+        commit(_state.value.draft.copy(skew = clamped), previewOnly = true)
+    }
+
+    /**
+     * Measures the tilt of the page's text lines in the current preview and adds it to the draft.
+     *
+     * It measures the *preview*, so what it reports is the residual tilt after everything already
+     * applied — which is why the result is added to the current angle rather than replacing it.
+     * Nothing happens when the page has no text lines to measure: the estimator answers zero, and
+     * a tap that silently kept a page level is better than one that invented a rotation.
+     */
+    fun autoStraighten() {
+        val page = _state.value.currentPage ?: return
+        val source = _state.value.previewPath ?: page.displayPath
+        viewModelScope.launch {
+            val estimate = withContext(Dispatchers.Default) {
+                val bitmap = BitmapIo.decodeFile(File(source), STRAIGHTEN_DIMENSION)
+                    ?: return@withContext null
+                try {
+                    val pixels = IntArray(bitmap.width * bitmap.height)
+                    bitmap.getPixels(pixels, 0, bitmap.width, 0, 0, bitmap.width, bitmap.height)
+                    SkewEstimator.estimate(ImageOps.grayOf(pixels, bitmap.width, bitmap.height))
+                } catch (error: Exception) {
+                    null
+                } finally {
+                    bitmap.recycle()
+                }
+            } ?: return@launch
+            if (estimate == 0f) return@launch
+            val next = (_state.value.draft.skew + estimate)
+                .coerceIn(-PageEdits.MAX_SKEW, PageEdits.MAX_SKEW)
+            commit(_state.value.draft.copy(skew = next))
+        }
+    }
+
     fun resetEdits() = commit(
-        _state.value.draft.copy(crop = Quad.FullFrame, rotationDegrees = 0, curl = 0f),
+        _state.value.draft.copy(
+            crop = Quad.FullFrame,
+            rotationDegrees = 0,
+            curl = 0f,
+            skew = 0f,
+        ),
     )
 
     /** Live crop drag: updates the draft without flooding the undo stack. */
@@ -528,6 +578,12 @@ class EditorViewModel(
     }
 
     companion object {
+        /**
+         * Long side the tilt is measured at: enough for text lines to separate, small enough that
+         * tapping Auto feels instant.
+         */
+        private const val STRAIGHTEN_DIMENSION = 640
+
         fun factory(
             container: AppContainer,
             documentId: Long,

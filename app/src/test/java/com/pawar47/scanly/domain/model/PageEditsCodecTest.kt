@@ -90,6 +90,24 @@ class PageEditsCodecTest {
         val decoded = PageEditsCodec.decode("v=1|rot=0|filter=Auto|crop=0,0;1,0;1,1;0,1")
 
         assertEquals(0f, decoded.curl, 0.0001f)
+        assertEquals(0f, decoded.skew, 0.0001f)
         assertEquals(FilterPreset.Auto, decoded.filter)
+    }
+
+    @Test
+    fun `straightening round trips and is not neutral`() {
+        val edits = PageEdits(skew = -2.5f, filter = FilterPreset.Auto)
+
+        val decoded = PageEditsCodec.decode(PageEditsCodec.encode(edits))
+
+        assertEquals(-2.5f, decoded.skew, 0.002f)
+        assertFalse(PageEdits(skew = 2.5f).isNeutral)
+    }
+
+    @Test
+    fun `a stored angle beyond the limit is clamped`() {
+        val decoded = PageEditsCodec.decode("skew=400")
+
+        assertEquals(PageEdits.MAX_SKEW, decoded.skew, 0.0001f)
     }
 }

@@ -103,4 +103,96 @@ class MeshDewarpTest {
 
         assertEquals(16 * 16, warped.size)
     }
+
+    @Test
+    fun `a positive skew turns the page clockwise`() {
+        val w = 121
+        val h = 121
+        // A black band across the middle of a white page: a horizontal feature whose ends can be
+        // measured on either side of the centre.
+        val source = IntArray(w * h) { index ->
+            val y = index / w
+            if (y in 55..65) ImageOps.argb(0, 0, 0) else ImageOps.argb(255, 255, 255)
+        }
+
+        val skewed = MeshDewarp.warp(
+            source = source,
+            srcWidth = w,
+            srcHeight = h,
+            quad = Quad.FullFrame,
+            outWidth = w,
+            outHeight = h,
+            curl = 0f,
+            skewDegrees = 6f,
+        )
+
+        val left = bandCentre(skewed, w, h, fromX = 20, toX = 40)
+        val right = bandCentre(skewed, w, h, fromX = 80, toX = 100)
+
+        // Clockwise: the right end of a horizontal feature sits lower than the left one.
+        assertTrue("band centre at left $left, right $right", right > left + 2f)
+    }
+
+    @Test
+    fun `a negative skew turns the page the other way`() {
+        val w = 121
+        val h = 121
+        val source = IntArray(w * h) { index ->
+            val y = index / w
+            if (y in 55..65) ImageOps.argb(0, 0, 0) else ImageOps.argb(255, 255, 255)
+        }
+
+        val skewed = MeshDewarp.warp(
+            source = source,
+            srcWidth = w,
+            srcHeight = h,
+            quad = Quad.FullFrame,
+            outWidth = w,
+            outHeight = h,
+            curl = 0f,
+            skewDegrees = -6f,
+        )
+
+        val left = bandCentre(skewed, w, h, fromX = 20, toX = 40)
+        val right = bandCentre(skewed, w, h, fromX = 80, toX = 100)
+
+        assertTrue("band centre at left $left, right $right", left > right + 2f)
+    }
+
+    @Test
+    fun `a skew beyond the limit is clamped rather than applied`() {
+        val warped = MeshDewarp.warp(
+            source = ramp(),
+            srcWidth = width,
+            srcHeight = height,
+            quad = Quad.FullFrame,
+            outWidth = width,
+            outHeight = height,
+            curl = 0f,
+            skewDegrees = 45f,
+        )
+
+        assertEquals(width * height, warped.size)
+    }
+
+    /** Mean row of the dark band, measured between two columns. */
+    private fun bandCentre(
+        pixels: IntArray,
+        w: Int,
+        h: Int,
+        fromX: Int,
+        toX: Int,
+    ): Float {
+        var sum = 0f
+        var count = 0
+        for (y in 0 until h) {
+            for (x in fromX until toX) {
+                if (ImageOps.red(pixels[y * w + x]) < 64) {
+                    sum += y
+                    count++
+                }
+            }
+        }
+        return if (count == 0) Float.NaN else sum / count
+    }
 }

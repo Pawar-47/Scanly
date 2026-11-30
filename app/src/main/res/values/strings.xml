@@ -162,6 +162,9 @@
     <string name="editor_contrast">Contrast</string>
     <string name="editor_curve">Page curve</string>
     <string name="editor_curve_hint">Straightens a page that curls towards the camera, like a receipt or the middle of a book. Leave it at zero for a flat sheet.</string>
+    <string name="editor_straighten">Straighten</string>
+    <string name="editor_straighten_auto">Auto straighten</string>
+    <string name="editor_straighten_hint">Degrees of tilt removed from the page. Auto measures the slant of the text lines; it needs a page with text to measure.</string>
     <string name="editor_undo">Undo</string>
     <string name="editor_redo">Redo</string>
     <string name="editor_open">Edit pages</string>
@@ -364,6 +367,8 @@
     <string name="scanner_keep_pages">Keep pages</string>
     <string name="scanner_discard_pages">Discard scan</string>
     <string name="scanner_zoom">Zoom</string>
+    <string name="scanner_on_device">On device</string>
+    <string name="scanner_focus_hint">Tap the page to focus</string>
     <string name="scanner_mode_document">Document</string>
     <string name="scanner_mode_id">ID card</string>
     <string name="scanner_mode_passport">Passport</string>

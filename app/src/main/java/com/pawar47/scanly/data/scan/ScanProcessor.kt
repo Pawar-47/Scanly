@@ -7,6 +7,7 @@ import com.pawar47.scanly.core.imaging.Bitmaps
 import com.pawar47.scanly.core.imaging.ImageOps
 import com.pawar47.scanly.data.storage.DocumentStorage
 import com.pawar47.scanly.domain.imaging.AnnotationStamp
+import com.pawar47.scanly.domain.imaging.CornerRefiner
 import com.pawar47.scanly.domain.imaging.DocumentCrop
 import com.pawar47.scanly.domain.imaging.DocumentDetector
 import com.pawar47.scanly.domain.imaging.Enhancer
@@ -179,11 +180,12 @@ class ScanProcessor(private val storage: DocumentStorage) {
         var width = bitmap.width
         var height = bitmap.height
 
-        // Curvature is part of the same geometric step, not a pass after it: a bow cannot be undone
-        // by a single homography, so the perspective map and the bow are computed together. With
-        // `curl == 0` MeshDewarp delegates to the perspective transform and the pixels are
-        // identical, so a page saved before curvature existed re-renders exactly as it did.
-        if (!edits.crop.isFullFrame || edits.curl != 0f) {
+        // Curvature and straightening are part of the same geometric step, not passes after it: a
+        // bow is not projective and a turn cannot be folded into the quad, so the perspective map,
+        // the bow and the rotation are computed together and cost one resampling between them. With
+        // all three neutral MeshDewarp delegates to the perspective transform and the pixels are
+        // identical, so a page saved before these existed re-renders exactly as it did.
+        if (!edits.crop.isFullFrame || edits.curl != 0f || edits.skew != 0f) {
             val (outWidth, outHeight) = Enhancer.targetSize(edits.crop, width, height, maxDimension)
             pixels = MeshDewarp.warp(
                 source = pixels,
@@ -193,6 +195,7 @@ class ScanProcessor(private val storage: DocumentStorage) {
                 outWidth = outWidth,
                 outHeight = outHeight,
                 curl = edits.curl,
+                skewDegrees = edits.skew,
             )
             width = outWidth
             height = outHeight
@@ -304,9 +307,11 @@ class ScanProcessor(private val storage: DocumentStorage) {
      *
      * Detection runs on its own decode rather than on the working bitmap: converting a 12 MP
      * capture to greyscale just to find the page would allocate tens of megabytes for an answer a
-     * 700-pixel copy gives just as well. The result is validated before it is used as a crop, so a
-     * shape that cannot be a page comes back as "no crop" and the user adjusts it, rather than as a
-     * page with its edges sliced off.
+     * 700-pixel copy gives just as well. The outline is then refined against the edges in this
+     * same plane — the detector returns the extreme points of a dilated mask, which sit a pixel or
+     * two outside the boundary a user can see — and validated before it is used as a crop, so a
+     * shape that cannot be a page comes back as "no crop" and the user adjusts it, rather than as
+     * a page with its edges sliced off.
      */
     private fun detectPageIn(file: File): Quad? {
         val small = BitmapIo.decodeFile(file, DETECT_DIMENSION) ?: return null
@@ -317,7 +322,7 @@ class ScanProcessor(private val storage: DocumentStorage) {
             val gray = ImageOps.grayOf(pixels, small.width, small.height)
             val detection = DocumentDetector.detect(gray) ?: return null
             if (detection.confidence < DocumentDetector.CROP_CONFIDENCE) return null
-            val quad = detection.quad
+            val quad = CornerRefiner.refine(gray, detection.quad)
             return if (DocumentCrop.isUsable(quad)) quad else null
         } catch (error: Exception) {
             return null

@@ -8,12 +8,16 @@ built with Kotlin and Jetpack Compose on a design system written for this app �
 ## What it does today
 
 - **Scan** with CameraX: live preview, page-edge detection that refuses walls, doors and floors
-  instead of capturing them, automatic capture only at high confidence, automatic cropping of the
-  captured still, manual shutter, torch, zoom, camera switch, multi-page sessions, and a tap on a
-  captured thumbnail to review the processed page in the editor.
-- **Correct** captures in pure Kotlin: homography perspective correction with bilinear
-  resampling, plus enhancement presets (Auto, Magic colour, Grayscale, Black & white,
-  Shadow-free, Brighten) and manual brightness/contrast/exposure/sharpness.
+  instead of capturing them, corners refined onto the edges actually in the frame, automatic capture
+  only at high confidence and only when the frame is sharp, lit and glare-free, automatic cropping
+  of the captured still, manual shutter, torch, zoom, **tap to focus and meter at the point you
+  touch**, camera switch, multi-page sessions, and a tap on a captured thumbnail to review the
+  processed page in the editor.
+- **Correct** captures in pure Kotlin: homography perspective correction with bilinear resampling,
+  **curvature correction** for a page that bows towards the camera and **straightening** measured
+  from the tilt of the text lines — all three in one resampling, so the page is never softened
+  twice — plus enhancement presets (Auto, Magic colour, Grayscale, Black & white, Shadow-free,
+  Brighten) and manual brightness/contrast/exposure/sharpness.
 - **Edit** pages on screen: draggable crop corners over the untouched original, live filter
   preview through the same pipeline that saves, rotate, hold-to-compare, per-page undo/redo and an
   unsaved-changes guard.

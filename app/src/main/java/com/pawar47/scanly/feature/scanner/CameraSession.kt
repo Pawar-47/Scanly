@@ -3,6 +3,7 @@ package com.pawar47.scanly.feature.scanner
 import android.content.Context
 import androidx.camera.core.Camera
 import androidx.camera.core.CameraSelector
+import androidx.camera.core.FocusMeteringAction
 import androidx.camera.core.ImageAnalysis
 import androidx.camera.core.ImageCapture
 import androidx.camera.core.ImageCaptureException
@@ -19,6 +20,7 @@ import com.pawar47.scanly.domain.scanner.FrameQuality
 import kotlinx.coroutines.suspendCancellableCoroutine
 import java.io.File
 import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
 import kotlin.coroutines.resume
 import kotlin.math.max
 
@@ -151,6 +153,36 @@ class CameraSession(
         camera?.cameraControl?.setLinearZoom(zoom.coerceIn(0f, 1f))
     }
 
+    /**
+     * Focuses and meters where the user tapped the preview.
+     *
+     * A page photographed from above is often sharp at the frame's centre and soft at its far
+     * corner, so the tap has to meter at the point that was touched rather than at the middle.
+     * [FocusMeteringAction.FLAG_AF] and [FocusMeteringAction.FLAG_AE] together because focusing
+     * without metering the same spot just moves the softness: the exposure stays wrong.
+     *
+     * The point is in [PreviewView] pixels, which is what the tap gesture reports because the
+     * preview fills the same box. Returns false when the camera is not ready, in which case the
+     * caller should not show any feedback.
+     */
+    fun focusAt(x: Float, y: Float): Boolean {
+        val view = previewView ?: return false
+        val control = camera?.cameraControl ?: return false
+        return runCatching {
+            val point = view.meteringPointFactory.createPoint(x, y)
+            val action = FocusMeteringAction.Builder(
+                point,
+                FocusMeteringAction.FLAG_AF or FocusMeteringAction.FLAG_AE,
+            )
+                // Hand control back to continuous autofocus after a moment: leaving a one-shot
+                // lock on a page the user then moves is how the next capture comes out soft.
+                .setAutoCancelDuration(FOCUS_RESET_SECONDS, TimeUnit.SECONDS)
+                .build()
+            control.startFocusAndMetering(action)
+            true
+        }.getOrDefault(false)
+    }
+
     private fun analyze(proxy: ImageProxy) {
         try {
             // Paused for the duration of a capture: nothing analysed before the shutter may be
@@ -235,5 +267,8 @@ class CameraSession(
     private companion object {
         /** Minimum gap between analysed frames: roughly four per second. */
         const val ANALYSIS_INTERVAL_MS = 220L
+
+        /** How long a tap-to-focus lock holds before continuous autofocus takes over again. */
+        const val FOCUS_RESET_SECONDS = 4L
     }
 }

@@ -511,6 +511,39 @@ camera question, and further JVM work does not answer it.
 `feature/editor/EditorScreen.kt`, `res/values/strings.xml`, and the tests
 `FrameQualityTest`, `CaptureGateQualityTest`, `MeshDewarpTest`, `PageEditsCodecTest`, `EnhancerTest`.
 
+## Checkpoint 14 — corners refined, pages straightened, focus where you tap
+
+The audit's capture table asks for all four corners "accurately", for tilted documents to be
+straightened, and for tap-to-focus. Three gaps, all in the pipeline rather than in the UI:
+
+| Change | Detail | Status |
+|---|---|---|
+| Corner refinement | `CornerRefiner.refine` runs on the same 704 px plane as detection, after it. Each corner searches ±4 px for the position where the two edges meeting there have the most support, seeded with its current position so a tie or a featureless frame changes nothing. A corner may move at most 2 % of the frame, and the refined quad is re-validated, so a search that latches onto a table edge is discarded | Implemented, JVM-tested |
+| Where it is used | `ScanProcessor.detectPageIn` refines before `DocumentCrop.isUsable` and before the 0.6 % margin, so the crop now follows the edge the user can see rather than the extreme point of a dilated mask | Implemented |
+| Straightening estimate | `SkewEstimator` projects the page's ink perpendicular to each candidate angle between −8° and +8° in 0.25° steps and takes the sharpest projection; it answers **zero** when the peak is not clearly better than level, a dark frame, or a page with no ink | Implemented, JVM-tested |
+| Straightening applied | `MeshDewarp.warp` takes `skewDegrees` and rotates the **sampling grid** about the page centre, so perspective, curvature and skew are one resampling. `PageEdits.skew` is the parameter, clamped to ±8, and neutral at zero | Implemented, JVM-tested |
+| Editor control | Enhance panel: a *Straighten* slider (−8°..+8°) and an *Auto straighten* button that measures the current preview and adds the result, because the preview already carries whatever has been applied | Implemented |
+| Tap to focus and meter | `CameraSession.focusAt` builds a `FocusMeteringAction` with AF and AE at the tapped point, releases to continuous autofocus after 4 s, and the screen draws a ring where the tap landed | Implemented, not device-verified |
+| On-device indicator | A pill beside the close button on the capture screen states that nothing leaves the device | Implemented |
+
+**Known limits**
+
+- The estimator needs text lines. A page of photographs, a large sparse diagram or a blank sheet
+  produces no reliable peak, and the honest answer there is zero.
+- It cannot tell a deliberately slanted subject from a bad capture; the correction is visible and
+  reversible for exactly that reason.
+- The refiner's window is deliberately small. It corrects the systematic dilation offset, not a
+  detector that has found the wrong rectangle entirely — that still needs the user's corners.
+- No device run, so none of the three is claimed beyond unit tests.
+
+**Next implementation task:** still the device run. These are all camera questions now.
+
+**Files changed:** `domain/imaging/CornerRefiner.kt`, `domain/imaging/SkewEstimator.kt`,
+`domain/imaging/MeshDewarp.kt`, `domain/model/PageEdits.kt`, `data/scan/ScanProcessor.kt`,
+`feature/editor/EditorViewModel.kt`, `feature/editor/EditorScreen.kt`,
+`feature/scanner/CameraSession.kt`, `feature/scanner/ScannerScreen.kt`, `res/values/strings.xml`,
+and the tests `CornerRefinerTest`, `SkewEstimatorTest`, `MeshDewarpTest`, `PageEditsCodecTest`.
+
 ## Work items
 
 Statuses follow the audit's ladder and are not interchangeable: **Not started** → **In progress** →
@@ -532,7 +565,7 @@ usable camera, so the camera path stays at Implemented until a device run is rec
 | 10 | Library screen | P0 | Implemented | `feature/library` | Search, filter, sort, layouts, multi-select, bulk actions | Unit (query) |
 | 11 | Image import (picker + share intent) | P1 | Implemented | `ImportManager` | Multi-select → one document, thumbnail generated | Manual |
 | 12 | CameraX scanning session | P0 | Implemented | `feature/scanner` | Preview, capture, analysis, torch, zoom, switch, lifecycle | Manual |
-| 13 | Document detection | P0 | Implemented, not device-verified | `DocumentDetector` | Connected edge components; rejects single edges, scratches, off-frame pages, non-convex, non-rectangular and darker-than-surround shapes; tilted page found; null on blank | Unit (9 cases) |
+| 13 | Document detection | P0 | Implemented, not device-verified | `DocumentDetector`, `CornerRefiner` | Connected edge components; rejects single edges, scratches, off-frame pages, non-convex, non-rectangular and darker-than-surround shapes; tilted page found; null on blank. Detected corners are then refined onto the edges that are actually in the frame, guarded to a 2 % shift and re-validated | Unit (9 detector cases, 5 refiner cases) |
 | 14 | Auto capture | P0 | Implemented, not device-verified | `ScannerViewModel`, `DocumentDetector`, `CaptureGate`, `domain/scanner/FrameQuality.kt` | Needs 0.75 confidence (overlay 0.45), 500 ms and three still frames, cooldown, same-scene suppression **and a usable frame** — a still but blurred, badly exposed or glared frame is vetoed without restarting the stability window. One coaching line replaces the fixed hint. Thresholds reasoned, not measured on a device | Unit (`CaptureGateTest`, `CaptureGateQualityTest`, `FrameQualityTest`) |
 | 15 | Perspective correction | P0 | Implemented | `PerspectiveTransform` | Homography maps corners exactly; identity copy is lossless | Unit |
 | 16 | Enhancement presets + adjustments | P0 | Implemented | `Enhancer` | All presets preserve size; channels clamped; grayscale exact; the black-and-white path clears isolated specks and pinholes without shortening a one-pixel stroke | Unit |
@@ -567,6 +600,8 @@ usable camera, so the camera path stays at Implemented until a device run is rec
 | 45 | Detection benchmark (synthetic) | P2 | Implemented | `DocumentDetectionBenchmarkTest` | Recall, precision and false-positive rate on generated frames with exact ground truth; real-photo accuracy still unmeasured | Unit |
 | 46 | Capture review of the processed page | P1 | Implemented | `feature/scanner/ScannerScreen.kt` | Tapping a session thumbnail opens the editor; long press removes the page | Manual pending |
 | 47 | Curvature correction (curved pages) | P1 | Implemented, not device-verified | `domain/imaging/MeshDewarp.kt`, `PageEdits.curl`, `feature/editor` | A symmetric bow about the page's vertical centre applied with the perspective map; the border is fixed by construction and the displacement is bounded to ~4 % of the page height; `curl = 0` is byte-identical to the previous path and asserted as such. Manual control only: no predicted mesh, no spine or multi-fold model | Unit (`MeshDewarpTest`, codec round trip) |
+| 48 | Straightening (tilted pages) | P1 | Implemented, not device-verified | `domain/imaging/SkewEstimator.kt`, `PageEdits.skew`, `feature/editor` | Projection-profile estimate bounded to ±8°, answering zero when there is no clear peak; applied as a rotation of the sampling grid inside `MeshDewarp`, so it shares one resampling with perspective and curvature. Editor slider plus *Auto straighten*, which measures the current preview and adds the result | Unit (`SkewEstimatorTest`, `MeshDewarpTest`, codec) |
+| 49 | Tap to focus and meter | P1 | Implemented, not device-verified | `feature/scanner/CameraSession.kt`, `ScannerScreen` | `FocusMeteringAction` with AF and AE at the tapped point, released to continuous autofocus after 4 s, with a ring drawn where the tap landed | Manual pending |
 
 ## Risks and blockers
 

@@ -203,6 +203,14 @@ data class PageEdits(
      * `MeshDewarp` applies the two together. Zero is exactly the old behaviour, pixel for pixel.
      */
     val curl: Float = 0f,
+    /**
+     * Straightening angle in degrees, -8..8, 0 for a page whose text is already level.
+     *
+     * Positive turns the page content **clockwise**, which is the direction `SkewEstimator`
+     * reports, so a measured tilt is applied by adding it. Like [curl] it is geometry rather than
+     * an effect, and both are applied in the same resampling as the perspective map.
+     */
+    val skew: Float = 0f,
     val filter: FilterPreset = FilterPreset.Original,
     val adjustments: Adjustments = Adjustments(),
     val signatures: List<SignaturePlacement> = emptyList(),
@@ -214,7 +222,7 @@ data class PageEdits(
     val hasCrop: Boolean get() = !crop.isFullFrame
 
     val isNeutral: Boolean
-        get() = rotationDegrees % 360 == 0 && !hasCrop && curl == 0f &&
+        get() = rotationDegrees % 360 == 0 && !hasCrop && curl == 0f && skew == 0f &&
             filter == FilterPreset.Original &&
             adjustments.isNeutral && signatures.isEmpty() && highlights.isEmpty() &&
             ink.isEmpty() && notes.isEmpty() && redactions.isEmpty()
@@ -223,6 +231,9 @@ data class PageEdits(
         copy(rotationDegrees = ((rotationDegrees + delta) % 360 + 360) % 360)
 
     companion object {
+        /** Bound on [skew], shared with the warp that applies it. */
+        const val MAX_SKEW = 8f
+
         val None = PageEdits()
     }
 }
@@ -258,6 +269,7 @@ object PageEditsCodec {
             "v=$VERSION",
             "rot=${edits.rotationDegrees}",
             "curl=${edits.curl.round()}",
+            "skew=${edits.skew.round()}",
             "filter=${edits.filter.name}",
             "crop=$cropValue",
             "adj=$adjustments",
@@ -285,11 +297,14 @@ object PageEditsCodec {
         // Absent from every spec written before curvature existed, so a missing key means zero —
         // which is also why an old page re-renders exactly as it was saved.
         val curl = values["curl"]?.toFloatOrNull()?.coerceIn(-1f, 1f) ?: 0f
+        val skew = values["skew"]?.toFloatOrNull()
+            ?.coerceIn(-PageEdits.MAX_SKEW, PageEdits.MAX_SKEW) ?: 0f
 
         return PageEdits(
             rotationDegrees = rotation,
             crop = crop,
             curl = curl,
+            skew = skew,
             filter = filter,
             adjustments = adjustments,
             signatures = values["sig"]?.let(::decodeSignatures) ?: emptyList(),

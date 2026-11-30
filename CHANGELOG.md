@@ -1,5 +1,43 @@
 # Changelog
 
+## Unreleased — corners refined, pages straightened, focus where you tap
+
+Engineering milestone, not a store release. **Nothing here has been verified on a device**: the
+refiner and the estimator are unit-tested against synthetic pages whose geometry is known to the
+pixel, which says the arithmetic is right, not that a phone in a room agrees.
+
+### Added
+
+- **Corner refinement (`CornerRefiner`).** The detector returns the extreme points of a *dilated*
+  edge mask, so each corner sits a pixel or two outside the boundary a user can see. Every captured
+  still is now refined before it is used as a crop: each corner searches a small window for the
+  position where the two edges meeting there have the most support. It is a local search, not a
+  second detector, and it refuses to move a corner more than 2% of the frame, returns the original
+  quad when no corner finds better evidence, and re-validates the result.
+- **Straightening (`SkewEstimator`, `PageEdits.skew`).** The classic projection profile: ink is
+  projected onto an axis perpendicular to each candidate angle and the angle whose projection is
+  sharpest is the tilt of the text lines. Reported in degrees, bounded to ±8, and applied as a
+  rotation of the **sampling grid** inside `MeshDewarp` — so perspective, curvature and skew cost
+  one resampling between them rather than three passes that soften the page three times. The
+  editor's Enhance panel gains a *Straighten* slider and an *Auto straighten* button; Auto measures
+  the current preview and adds the result, and does nothing when the page has no text lines to
+  measure.
+- **Tap to focus and meter.** A tap on the preview focuses and meters at that point
+  (`FocusMeteringAction`, AF and AE together) and shows a ring where it landed. The far side of a
+  page held at an angle is the part that comes out soft, and it is never the frame's centre. The
+  lock releases back to continuous autofocus after four seconds.
+- **An "On device" indicator** on the capture screen, so the privacy claim is visible where the
+  camera is, not only in Settings.
+
+### Not claimed
+
+- No device run: whether the estimator agrees with a real page of print, whether the refiner helps
+  or hurts on a low-contrast page, and whether tap-to-focus feels right are all untested.
+- Straightening cannot tell a deliberately slanted subject from a bad capture, so it is a parameter
+  the user can set back to zero rather than a silent bake-in.
+- Still no ML segmentation model, no dense mesh prediction and no NPU delegates: those need weights
+  trained and validated outside this workflow.
+
 ## Unreleased — the frame is judged as well as the outline, and a curled page can be straightened
 
 Engineering milestone, not a store release. As with every checkpoint before it, **nothing here has

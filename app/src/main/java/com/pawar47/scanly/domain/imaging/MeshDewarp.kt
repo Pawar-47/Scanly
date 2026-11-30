@@ -2,6 +2,8 @@ package com.pawar47.scanly.domain.imaging
 
 import com.pawar47.scanly.domain.model.Quad
 import kotlin.math.abs
+import kotlin.math.cos
+import kotlin.math.sin
 
 /**
  * Curvature-aware correction: the perspective homography, plus a bow along the page.
@@ -41,11 +43,19 @@ object MeshDewarp {
      */
     const val MAX_CURL = 0.22f
 
+    /** Largest straightening angle accepted, in degrees. Mirrors the bound on `PageEdits.skew`. */
+    const val MAX_SKEW = 8f
+
     /**
      * Warps [source] through [quad] into an [outWidth] x [outHeight] page, flattening a symmetric
-     * bow of [curl] (-1..1) on the way.
+     * bow of [curl] (-1..1) and turning the page by [skewDegrees] on the way.
      *
-     * With `curl == 0` this is exactly [PerspectiveTransform.warp] — same coefficients, same
+     * [skewDegrees] is a **clockwise** rotation of the page content about its centre — the direction
+     * `SkewEstimator` reports, so its answer can be applied directly. Straightening is a rotation of
+     * the sampling grid rather than a second pass over the pixels, so perspective, curvature and
+     * skew cost one resampling between them and the output is never softened twice.
+     *
+     * With both at zero this is exactly [PerspectiveTransform.warp] — same coefficients, same
      * resampling, same pixels — so choosing the flat path cannot change an existing page.
      */
     fun warp(
@@ -56,8 +66,10 @@ object MeshDewarp {
         outWidth: Int,
         outHeight: Int,
         curl: Float,
+        skewDegrees: Float = 0f,
     ): IntArray {
-        val flat = curl.isNaN() || curl == 0f
+        val skew = if (skewDegrees.isNaN()) 0f else skewDegrees.coerceIn(-MAX_SKEW, MAX_SKEW)
+        val flat = (curl.isNaN() || curl == 0f) && skew == 0f
         if (flat || srcWidth < 2 || srcHeight < 2 || outWidth < 2 || outHeight < 2) {
             return PerspectiveTransform.warp(source, srcWidth, srcHeight, quad, outWidth, outHeight)
         }
@@ -71,6 +83,12 @@ object MeshDewarp {
         val lastOutputRow = (outHeight - 1).toFloat()
         val output = IntArray(outWidth * outHeight)
 
+        val radians = Math.toRadians(skew.toDouble())
+        val cosSkew = cos(radians)
+        val sinSkew = sin(radians)
+        val outputCentreX = (outWidth - 1) / 2.0
+        val outputCentreY = (outHeight - 1) / 2.0
+
         val h0 = h[0]
         val h1 = h[1]
         val h2 = h[2]
@@ -81,20 +99,25 @@ object MeshDewarp {
         val h7 = h[7]
 
         for (y in 0 until outHeight) {
-            val yDouble = y.toDouble()
             val t = if (lastOutputRow <= 0f) 0.5f else y / lastOutputRow
             val bow = 4f * t * (1f - t)
             val scale = 1f + clamped * MAX_CURL * bow
             val rowOffset = y * outWidth
+            val offsetY = y - outputCentreY
             for (x in 0 until outWidth) {
-                val xDouble = x.toDouble()
-                val denominator = h6 * xDouble + h7 * yDouble + 1.0
+                // Rotation of the sampling position, not of the pixels: a positive angle asks for
+                // the source a little clockwise of where the flat page would put it, which turns
+                // the content clockwise on screen.
+                val offsetX = x - outputCentreX
+                val samplingX = outputCentreX + offsetX * cosSkew + offsetY * sinSkew
+                val samplingY = outputCentreY - offsetX * sinSkew + offsetY * cosSkew
+                val denominator = h6 * samplingX + h7 * samplingY + 1.0
                 if (abs(denominator) < 1e-12) {
                     output[rowOffset + x] = WHITE
                     continue
                 }
-                val u = ((h0 * xDouble + h1 * yDouble + h2) / denominator).toFloat()
-                val v = ((h3 * xDouble + h4 * yDouble + h5) / denominator).toFloat()
+                val u = ((h0 * samplingX + h1 * samplingY + h2) / denominator).toFloat()
+                val v = ((h3 * samplingX + h4 * samplingY + h5) / denominator).toFloat()
                 // Only the vertical coordinate is bent. Clamping it to the source keeps the bow
                 // from punching a white band into a page that fills the frame; the horizontal
                 // coordinate is left alone, so a quad that runs off the edge still reports white

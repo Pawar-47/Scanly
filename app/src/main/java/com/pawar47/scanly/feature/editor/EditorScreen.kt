@@ -78,6 +78,7 @@ import com.pawar47.scanly.di.AppContainer
 import com.pawar47.scanly.domain.model.FilterPreset
 import com.pawar47.scanly.domain.model.Highlight
 import com.pawar47.scanly.domain.model.InkStroke
+import com.pawar47.scanly.domain.model.PageEdits
 import com.pawar47.scanly.domain.model.PointF2
 import com.pawar47.scanly.domain.model.Quad
 import com.pawar47.scanly.domain.model.Redaction
@@ -483,6 +484,24 @@ fun EditorScreen(
                     value = state.draft.curl,
                     onChange = viewModel::setCurl,
                     valueLabel = { (it * 100f).roundToInt().toString() },
+                )
+                LevelSlider(
+                    label = stringResource(R.string.editor_straighten),
+                    value = (state.draft.skew / PageEdits.MAX_SKEW).coerceIn(-1f, 1f),
+                    onChange = { viewModel.setSkew(it * PageEdits.MAX_SKEW) },
+                    valueLabel = { (it * PageEdits.MAX_SKEW).roundToInt().toString() },
+                )
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    SGhostButton(
+                        text = stringResource(R.string.editor_straighten_auto),
+                        onClick = viewModel::autoStraighten,
+                        tint = colors.accent,
+                    )
+                }
+                SText(
+                    text = stringResource(R.string.editor_straighten_hint),
+                    style = ScanlyTheme.typography.caption,
+                    color = colors.inkTertiary,
                 )
                 SText(
                     text = stringResource(R.string.editor_curve_hint),
