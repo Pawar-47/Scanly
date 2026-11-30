@@ -13,8 +13,8 @@ interchangeable; an item is only checked when the evidence in the third column e
 | 4 | Homography | Implemented | `PerspectiveTransform`, unit-tested (identity copy lossless, degenerate quad handled) |
 | 5 | Mesh dewarping | Implemented (one-dimensional bow) | `MeshDewarp` + `curl`, unit-tested row-exactly; a predicted dense mesh is **not** built and is documented as a gap |
 | 6 | Enhancement presets | Implemented | `Enhancer` + preset and document tests; speck cleanup and thin-stroke preservation tested |
-| 7 | OCR | Implemented | Six scripts on device; Arabic/Urdu accuracy **unmeasured** and not claimed |
-| 8 | Searchable PDF | Implemented, Latin only | `PdfBoxExporter` + `PdfTextLayer` tests; right-to-left scripts are a P1 gap |
+| 7 | OCR | Implemented | Six scripts on device; line boxes and confidence are stored beside each page and used to place the searchable layer. Arabic/Urdu accuracy **unmeasured** and not claimed; selectable regions in the viewer not built |
+| 8 | Searchable PDF | Implemented, Latin only | `PdfBoxExporter` + `PdfTextLayer` tests: each line drawn invisibly at its own box, row layout as the fallback, no layer for a page whose text the font cannot encode, and none for a redacted page. Metadata is written. Right-to-left scripts remain a P1 gap |
 | 9 | Document library | Implemented | Room, search, sort, filter, folders, tags, trash, duplicates — `LibraryQueryTest`, `DuplicateFinderTest` |
 | 10 | Export | Implemented | PDF, searchable PDF, JPEG, PNG, ZIP, DOCX; cancellation is checked between pages and parts with the scratch file removed, and a failed or cancelled export offers a one-tap retry from the viewer. Per-page progress is not claimed (the platform writer reports none) |
 | 11 | CI | CI-verified | `.github/workflows/ci.yml`: lint, unit tests, debug and release builds, AAB, instrumented tests, licence and secret checks, model-artifact gate |

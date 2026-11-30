@@ -97,6 +97,11 @@ row says exactly what it is — implemented, and backed by the tests it names.
 - [x] **Used heap in the debug capture line.** `MemoryReport` appends the runtime's used heap to
       `CaptureProfiler`'s report, so one debug line carries timings and cost. Peak heap is not measured.
 
+- [x] **OCR line boxes and confidence**, stored beside the page (`OcrLine`, `OcrLineCodec`,
+      `DocumentStorage.ocrLinesFile`) and used by the searchable PDF to place each line where it was read.
+      One inference per page: the text is derived from the lines, with the Tesseract path falling back to
+      text-only. Selectable regions in the viewer are still to come.
+
 ## In progress
 
 - [ ] **Multi-module split** (`core:common`, `core:image`, `core:model`, `feature:*`, `native:scanner`).

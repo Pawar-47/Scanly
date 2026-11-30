@@ -1,5 +1,28 @@
 # Changelog
 
+## Unreleased — OCR line boxes, so the searchable layer sits on the words
+
+### Added
+
+- **Line boxes and confidence from the recogniser** (`domain/ocr/OcrLine.kt`, `MlKitOcrEngine.recogniseLines`):
+  one inference returns the text, each line's normalised box and ML Kit's own confidence; a line whose model
+  reports no confidence keeps `UNMEASURED` rather than passing 0 off as a measurement.
+- **Stored beside the page, not in a column**: `DocumentStorage` writes `page_<id>_ocr.txt` through
+  `OcrLineCodec`, so OCR output stays separate from the image and the page row, re-running recognition is a
+  file swap, and deleting a document deletes its boxes with it — no Room migration, no schema change.
+- **The searchable PDF places each line where it was read** (`PdfBoxExporter`): font size follows the line's own
+  box height, so a reader's selection lands on the words. Redaction still removes the layer entirely, and a line
+  the Latin-1 font cannot encode is left out rather than written as mojibake. A page with no boxes falls back to
+  the row layout exactly as before.
+- **One inference per page**: `OcrProcessor` asks for the lines first and derives the text from them, falling
+  back to `recognise` only for an engine without boxes (Tesseract), so no page is recognised twice.
+
+### Not claimed
+
+- Selectable-text regions in the viewer are still to come; the boxes are stored and used by the export.
+  Tesseract's lines report no boxes, which is why the fallback exists. `OcrLineCodecTest` covers the format,
+  malformed entries, clamping and the unmeasured confidence.
+
 ## Unreleased — the searchable PDF carries metadata, and a generated golden corpus gates the stages
 
 ### Added

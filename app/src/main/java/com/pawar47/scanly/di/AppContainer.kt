@@ -120,7 +120,7 @@ class AppContainer(context: Context) {
         )
     }
 
-    val ocr: OcrProcessor by lazy { OcrProcessor(ocrEngine, documents) }
+    val ocr: OcrProcessor by lazy { OcrProcessor(ocrEngine, documents, storage) }
 
     val barcodeReader: BarcodeReader by lazy { BarcodeReader() }
 

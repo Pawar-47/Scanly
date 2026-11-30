@@ -2,6 +2,7 @@ package com.pawar47.scanly.data.ocr
 
 import android.graphics.Bitmap
 import com.google.mlkit.vision.common.InputImage
+import com.google.mlkit.vision.text.Text
 import com.google.mlkit.vision.text.TextRecognition
 import com.google.mlkit.vision.text.TextRecognizer
 import com.google.mlkit.vision.text.chinese.ChineseTextRecognizerOptions
@@ -9,6 +10,7 @@ import com.google.mlkit.vision.text.devanagari.DevanagariTextRecognizerOptions
 import com.google.mlkit.vision.text.japanese.JapaneseTextRecognizerOptions
 import com.google.mlkit.vision.text.latin.TextRecognizerOptions
 import com.pawar47.scanly.domain.ocr.OcrLanguage
+import com.pawar47.scanly.domain.ocr.OcrLine
 import kotlin.coroutines.resume
 import kotlinx.coroutines.suspendCancellableCoroutine
 
@@ -44,6 +46,53 @@ class MlKitOcrEngine : TextOcrEngine {
                 }
         }
         return text
+    }
+
+    /**
+     * Line text, boxes and confidence, from the same single inference.
+     *
+     * The boxes are normalised by the bitmap's own size, which is the image the recogniser was given, so a
+     * box is a fraction of the page however large the page was. Confidence is ML Kit's; a line whose model
+     * reports none keeps [OcrLine.UNMEASURED] rather than passing 0 off as a measurement.
+     */
+    override suspend fun recogniseLines(
+        bitmap: Bitmap,
+        language: OcrLanguage,
+    ): List<OcrLine> {
+        if (bitmap.width < 8 || bitmap.height < 8) return emptyList()
+        val recogniser = recogniserFor(language) ?: return emptyList()
+        val image = InputImage.fromBitmap(bitmap, 0)
+        return suspendCancellableCoroutine { continuation ->
+            recogniser.process(image)
+                .addOnSuccessListener { result ->
+                    if (!continuation.isActive) return@addOnSuccessListener
+                    continuation.resume(linesOf(result, bitmap.width, bitmap.height))
+                }
+                .addOnFailureListener {
+                    if (continuation.isActive) continuation.resume(emptyList())
+                }
+        }
+    }
+
+    private fun linesOf(result: Text, width: Int, height: Int): List<OcrLine> {
+        val lines = ArrayList<OcrLine>()
+        for (block in result.textBlocks) {
+            for (line in block.lines) {
+                val box = line.boundingBox ?: continue
+                val text = line.text.trim()
+                if (text.isEmpty()) continue
+                val reported = line.confidence
+                lines += OcrLine(
+                    text = text,
+                    left = box.left.toFloat() / width,
+                    top = box.top.toFloat() / height,
+                    right = box.right.toFloat() / width,
+                    bottom = box.bottom.toFloat() / height,
+                    confidence = if (reported <= 0f) OcrLine.UNMEASURED else reported,
+                )
+            }
+        }
+        return lines
     }
 
     override fun close() {

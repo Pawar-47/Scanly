@@ -2,6 +2,7 @@ package com.pawar47.scanly.data.ocr
 
 import com.pawar47.scanly.core.imaging.BitmapIo
 import com.pawar47.scanly.data.repo.DocumentRepository
+import com.pawar47.scanly.data.storage.DocumentStorage
 import com.pawar47.scanly.domain.model.OcrStatus
 import com.pawar47.scanly.domain.ocr.OcrLanguage
 import com.pawar47.scanly.domain.ocr.OcrText
@@ -20,6 +21,11 @@ import java.io.File
 class OcrProcessor(
     private val engine: TextOcrEngine,
     private val documents: DocumentRepository,
+    /**
+     * Where the line boxes are stored. Text goes on the page row because search reads it there; the
+     * boxes go beside the page, so re-running recognition needs no schema change.
+     */
+    private val storage: DocumentStorage,
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
 ) {
 
@@ -48,17 +54,27 @@ class OcrProcessor(
         if (bitmap == null) {
             documents.setPageOcr(pageId, null, OcrStatus.Failed)
         } else {
-            val raw = try {
+            // One inference, with the text taken from the lines when the engine reports boxes: the page
+            // is never recognised twice just to get both.
+            val lines = runCatching { engine.recogniseLines(bitmap, language) }
+                .getOrDefault(emptyList())
+            val raw = if (lines.isNotEmpty()) {
+                lines.joinToString("\n") { line -> line.text }
+            } else {
                 runCatching { engine.recognise(bitmap, language) }.getOrNull()
-            } finally {
-                bitmap.recycle()
             }
+            bitmap.recycle()
+
             val cleaned = raw?.let(OcrText::clean)?.takeIf { it.isNotBlank() }
             documents.setPageOcr(
                 pageId,
                 cleaned,
                 if (cleaned == null) OcrStatus.Failed else OcrStatus.Done,
             )
+            // The boxes are kept beside the page, separately from the image and from the page row, so
+            // re-running recognition is a file swap and the searchable export can place each line where
+            // it was read.
+            storage.writeOcrLines(page.documentId, pageId, lines)
         }
 
         val storedText = documents.page(pageId)?.ocrText?.takeIf { it.isNotBlank() }
@@ -93,11 +109,14 @@ class OcrProcessor(
                 documents.setPageOcr(page.id, null, OcrStatus.Failed)
                 return@forEach
             }
-            val raw = try {
-                engine.recognise(bitmap, language)
-            } finally {
-                bitmap.recycle()
+            val lines = runCatching { engine.recogniseLines(bitmap, language) }
+                .getOrDefault(emptyList())
+            val raw = if (lines.isNotEmpty()) {
+                lines.joinToString("\n") { line -> line.text }
+            } else {
+                runCatching { engine.recognise(bitmap, language) }.getOrNull()
             }
+            bitmap.recycle()
             val cleaned = raw?.let(OcrText::clean)
             if (cleaned.isNullOrBlank()) {
                 empty++
@@ -106,6 +125,7 @@ class OcrProcessor(
                 recognised++
                 texts += cleaned
                 documents.setPageOcr(page.id, cleaned, OcrStatus.Done)
+                storage.writeOcrLines(page.documentId, page.id, lines)
             }
         }
 

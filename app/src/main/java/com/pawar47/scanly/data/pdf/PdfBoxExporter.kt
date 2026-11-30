@@ -111,29 +111,58 @@ class PdfBoxExporter(
                 // A redacted page keeps its image but never its words: writing the recognised
                 // text back into the layer would hand the reader exactly what the redaction
                 // removed, which is the failure mode that makes fake redaction dangerous.
-                val lines = if (page.edits.redactions.isEmpty()) {
-                    PdfTextLayer.lines(page.ocrText)
-                } else {
+                val redacted = page.edits.redactions.isNotEmpty()
+                val boxes = if (redacted) {
                     emptyList()
+                } else {
+                    storage.readOcrLines(page.documentId, page.id)
+                        // PdfBox's built-in font is Latin-1: a line it cannot encode is left out
+                        // rather than written as mojibake.
+                        .filter { box -> PdfTextLayer.lines(box.text).isNotEmpty() }
                 }
-                if (lines.isNotEmpty()) {
+                if (boxes.isNotEmpty()) {
+                    // Text is drawn where the recogniser read it, so a reader's selection lands on
+                    // the words instead of on a row of its own.
                     val pageHeight = pdPage.mediaBox.height
-                    val lineHeight = (pageHeight / (lines.size + 2f)).coerceIn(6f, 18f)
+                    val pageWidth = pdPage.mediaBox.width
                     PDPageContentStream(pdf, pdPage, PDPageContentStream.AppendMode.APPEND, true, true)
                         .use { stream ->
                             stream.setRenderingMode(RenderingMode.NEITHER)
-                            stream.setFont(PDType1Font.HELVETICA, lineHeight)
-                            lines.forEachIndexed { index, line ->
+                            boxes.forEach { box ->
+                                val size = ((box.bottom - box.top) * pageHeight * SIZE_RATIO)
+                                    .coerceIn(MIN_FONT_SIZE, MAX_FONT_SIZE)
+                                stream.setFont(PDType1Font.HELVETICA, size)
                                 stream.beginText()
                                 stream.newLineAtOffset(
-                                    lineHeight,
-                                    pageHeight - (index + 2) * lineHeight,
+                                    (box.left * pageWidth).coerceIn(0f, pageWidth),
+                                    ((1f - box.bottom) * pageHeight).coerceIn(0f, pageHeight),
                                 )
-                                stream.showText(line)
+                                stream.showText(box.text)
                                 stream.endText()
                             }
                         }
                     layered++
+                } else {
+                    val lines = if (redacted) emptyList() else PdfTextLayer.lines(page.ocrText)
+                    if (lines.isNotEmpty()) {
+                        val pageHeight = pdPage.mediaBox.height
+                        val lineHeight = (pageHeight / (lines.size + 2f)).coerceIn(6f, 18f)
+                        PDPageContentStream(pdf, pdPage, PDPageContentStream.AppendMode.APPEND, true, true)
+                            .use { stream ->
+                                stream.setRenderingMode(RenderingMode.NEITHER)
+                                stream.setFont(PDType1Font.HELVETICA, lineHeight)
+                                lines.forEachIndexed { index, line ->
+                                    stream.beginText()
+                                    stream.newLineAtOffset(
+                                        lineHeight,
+                                        pageHeight - (index + 2) * lineHeight,
+                                    )
+                                    stream.showText(line)
+                                    stream.endText()
+                                }
+                            }
+                        layered++
+                    }
                 }
             }
 
@@ -175,6 +204,12 @@ class PdfBoxExporter(
     private companion object {
         /** Written into every exported PDF's author and creator fields. */
         const val AUTHOR = "Scanly"
+
+        /** Font size as a share of the line's own box height, so it fits the words it came from. */
+        const val SIZE_RATIO = 0.9f
+
+        const val MIN_FONT_SIZE = 4f
+        const val MAX_FONT_SIZE = 24f
     }
 }
 

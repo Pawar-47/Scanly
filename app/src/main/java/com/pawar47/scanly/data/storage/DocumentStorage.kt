@@ -2,6 +2,8 @@ package com.pawar47.scanly.data.storage
 
 import android.content.Context
 import com.pawar47.scanly.core.imaging.BitmapIo
+import com.pawar47.scanly.domain.ocr.OcrLine
+import com.pawar47.scanly.domain.ocr.OcrLineCodec
 import java.io.File
 import kotlin.random.Random
 
@@ -138,5 +140,32 @@ class DocumentStorage(context: Context) {
     fun deleteFile(path: String?): Boolean {
         if (path.isNullOrBlank()) return false
         return runCatching { File(path).delete() }.getOrDefault(false)
+    }
+
+    /**
+     * The recognised line boxes of a page, kept in its own document directory.
+     *
+     * OCR output is stored separately from the image and from the page row: re-running recognition is a
+     * file swap with no schema change, and deleting a document deletes its boxes with it.
+     */
+    fun ocrLinesFile(documentId: Long, pageId: Long): File =
+        File(documentDir(documentId), "page_${pageId}_ocr.txt")
+
+    fun writeOcrLines(documentId: Long, pageId: Long, lines: List<OcrLine>): String? {
+        val file = ocrLinesFile(documentId, pageId)
+        if (lines.isEmpty()) {
+            file.delete()
+            return null
+        }
+        return runCatching {
+            file.writeText(OcrLineCodec.encode(lines))
+            file.absolutePath
+        }.getOrNull()
+    }
+
+    fun readOcrLines(documentId: Long, pageId: Long): List<OcrLine> {
+        val file = ocrLinesFile(documentId, pageId)
+        if (!file.exists()) return emptyList()
+        return OcrLineCodec.decode(runCatching { file.readText() }.getOrNull())
     }
 }
