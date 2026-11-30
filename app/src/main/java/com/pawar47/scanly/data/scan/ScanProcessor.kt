@@ -130,7 +130,8 @@ class ScanProcessor(
         if (!bitmap.isRecycled) bitmap.recycle()
         ScanlyLog.debug(
             "Capture",
-            "${profiler.report()}, heap ${MemoryReport.usedMegabytes()} MB",
+            "${profiler.report()}, heap ${MemoryReport.usedMegabytes()} MB, " +
+                "pss ${MemoryReport.totalPssMegabytes()} MB",
         )
 
         Outcome(

@@ -151,14 +151,50 @@ found something, not that the last feature broke.
 
 ---
 
-## Summary table
+## 7. The remaining items — what the research says, and what is doable here
+
+### Memory: PSS instead of "peak heap" — adopted
+
+`android.os.Debug.getMemoryInfo` is available from API 23 and needs no permission, so `MemoryReport.totalPssMegabytes`
+puts the process's PSS on the same debug line as the stage timings. **Peak** heap is a different measurement and is
+not claimed: it needs a sampling profiler running across the capture, which is a tool and a device, not a line of code.
+
+### detekt and ktlint: the baseline is the trick, but the coordinates could not be verified
+
+The effective approach, if the plugins are added: **generate the baseline in CI, then run the gate** — `detektBaseline`
+followed by `detekt`, so the gate is green on the code as it stands and red only on *new* findings. That is a
+regression gate rather than a style audit, and it avoids the hundreds-of-first-run-findings problem entirely.
+
+What blocked it in this session: the Maven Central metadata paths for both plugin markers returned **404** here, so the
+plugin id, version and Kotlin 2.2 compatibility were not verified. Adding an unverified build plugin is exactly how a
+green build stops being green, so this stays a tracked item rather than a guess.
+
+### Export history: plain code, no research needed
+
+`ExportState` already carries the last result's size; history is a small append-only list beside it, written where the
+export succeeds. It is the last plain code item on the board and needs no new dependency.
+
+### Multi-module split: the last P0, and why it goes last
+
+The packages are already layered as `core:*` and `feature:*`. The split itself is mechanical: `com.android.library`
+modules, `api`/`implementation` wiring, and package names unchanged so imports move without a rewrite. It goes last
+because it is the one change that can break every module at once, and it therefore wants the one verification pass.
+
+### Not code at all
+
+Golden images from photographs, native review of `values-ar`/`values-ur`, device latency and a model accuracy score:
+each needs a device or a person, and none is a gate on the build.
+
+## 8. Summary table
 
 | Item | Status after this round | Evidence |
 |---|---|---|
-| Low-light boost | **Adopted** (CameraX 1.5.3, automatic with hysteresis) | Android reference, §2 |
-| ML Kit document scanner | **Adopted** as an optional Tools path | ML Kit reference, §3 |
-| Pretrained corner model | Candidate identified, **verified licence and shape**, not shipped | DocAligner, §4 |
-| CameraX HDR/Night extensions | API and constraint known, **not wired** (would disable analysis where unsupported) | ExtensionsManager reference, §1 |
-| Dense mesh dewarping | **Needs a model**; consumer side already built | §5 |
-| detekt / ktlint | Planned as its own change | §6 |
-| Device verification of anything above | **Not possible in this workflow** | — |
+| Searchable layer for Arabic and Urdu | **Adopted**: bundled OFL font + platform ICU shaping | `ScriptText`, `NotoNaskhArabic.ttf`, §RTL above |
+| HDR | **Adopted**: same gated extension path as night | `CameraSession.setExtension` |
+| Selectable text at any zoom | **Adopted** | `OcrLine.at`, viewer tap |
+| PSS on the debug line | **Adopted** | `MemoryReport.totalPssMegabytes` |
+| Export history | Plain code, next | `ExportState` |
+| detekt / ktlint with a baseline | Planned; **plugin coordinates unverified (404 here)** | §7 |
+| Multi-module split | Planned, last | §7 |
+| Peak heap, golden photographs, native review, device figures | Not code here | §7 |
+
