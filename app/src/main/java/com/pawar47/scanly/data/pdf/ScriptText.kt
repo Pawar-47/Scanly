@@ -34,7 +34,9 @@ object ScriptText {
      */
     fun shape(text: String): String? = runCatching {
         val presentation = ArabicShaping(ArabicShaping.LETTERS_SHAPE).shape(text)
-        val bidi = Bidi(presentation, Bidi.DIRECTION_DEFAULT_RIGHT_TO_LEFT)
-        String(bidi.writeReordered(Bidi.DO_MIRRORING))
+        // ICU4J declares these option constants narrower than `int`, so they are widened explicitly
+        // rather than relying on a promotion the compiler does not do.
+        val bidi = Bidi(presentation, Bidi.DIRECTION_DEFAULT_RIGHT_TO_LEFT.toInt())
+        String(bidi.writeReordered(Bidi.DO_MIRRORING.toInt()))
     }.getOrNull()
 }
