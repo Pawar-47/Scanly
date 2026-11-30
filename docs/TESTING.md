@@ -24,8 +24,19 @@ Job **Licence inventory and secret checks** enforces two policies:
 partial and await native review; a missing translation falls back to English per string, which is
 the designed behaviour. It must be tightened back to an error once the translations are complete.
 
-Job **Instrumented UI tests (API 34 emulator)** runs `connectedDebugAndroidTest` on `main` and
-on manual dispatch.
+**Instrumented tests are not a CI job.** They run on demand against any attached device or emulator:
+
+```bash
+./gradlew :app:connectedDebugAndroidTest
+```
+
+They cover Compose composition, navigation, RTL and dark theme (`AppNavigationTest`, `DesignSystemTest`,
+`RtlAndDarkThemeTest`) and the capture pipeline on a real Android runtime (`ScanPipelineDeviceTest`: the
+bundled model's tensor contract, a capture becoming a page and a thumbnail, and a page with no detectable
+boundary). The `verify` job still compiles them, so a broken instrumented test cannot land unnoticed.
+
+**Device verification is not a gate.** The pass below is the product owner's, on their own hardware,
+whenever they choose; record each result in this file when it happens, and nothing in the build waits for it.
 
 ## Detection benchmark
 

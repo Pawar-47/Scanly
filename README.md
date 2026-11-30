@@ -87,13 +87,28 @@ Download the artifact from the latest run on the Actions tab and sideload it.
 Requires JDK 17 and the Android SDK 36 platform. Versions are pinned in
 `gradle/libs.versions.toml`.
 
+## Try it on your device
+
+Device testing is yours to do whenever you like, on whatever hardware you like — it is **not a gate** on
+this work. Sideload `Scanly.apk` from the latest successful CI run and work through `docs/TESTING.md`: each
+row is one scenario (paper size, orientation, lighting, shadow, glare, consecutive captures, camera
+interruption) with a place to record what happened.
+
+CI runs lint, the unit tests, the debug and release builds, the licence and secret checks and the
+model-integrity gate. The instrumented tests are in the repository and run on demand against any attached
+device:
+
+```bash
+./gradlew :app:connectedDebugAndroidTest
+```
+
 ## Documentation
 
 - [Architecture](docs/ARCHITECTURE.md)
 - [Offline policy](docs/offline-policy.md)
 - [Performance budget](docs/performance-budget.md)
 - [Testing plan](docs/testing-plan.md)
-- [Model card](docs/model-card.md) — including the model that is **not** bundled, and why
+- [Model card](docs/model-card.md) — the bundled model, its provenance, its contract and what is not measured
 - [Research notes](docs/RESEARCH_NOTES.md) — what was looked up for the parts this app does not build
 - [Feature matrix](docs/FEATURE_MATRIX.md)
 - [Master work plan and progress checkpoints](docs/MASTER_WORK_PLAN.md)

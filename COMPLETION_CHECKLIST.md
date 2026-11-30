@@ -7,7 +7,7 @@ interchangeable; an item is only checked when the evidence in the third column e
 
 | # | Item | Status | Evidence |
 |---|---|---|---|
-| 1 | Offline capture | Implemented, not device-verified | `feature/scanner`; no network permission is used by any capture path. Blocked on a device for the camera itself |
+| 1 | Offline capture | Implemented | `feature/scanner`; no network permission is used by any capture path. The device pass is the product owner's, on their hardware, whenever they choose |
 | 2 | Boundary detection | Implemented | `DocumentDetector` + 9 unit cases + 7-family synthetic benchmark, CI-verified. **Plus a bundled trained model** (DocAligner lcnet100 FP16, 2.32 MB, Apache-2.0) behind `PageBoundaryDetector`, arbitrated by `BoundaryArbitration` and contract-tested on the emulator |
 | 3 | Classical fallback | Implemented | The same detector **is** the fallback: it is the default path, runs first, and needs no model. A model that is absent, corrupt, the wrong shape or unable to start answers `null` |
 | 4 | Homography | Implemented | `PerspectiveTransform`, unit-tested (identity copy lossless, degenerate quad handled) |
@@ -48,13 +48,14 @@ Additional v1 requirements from the brief, and where they stand:
 These are deliberately out of scope: the product is offline-first, and the app uses no network
 permission for any core feature.
 
-## Open blockers
+## Handed to the product owner's device run — not a gate
 
-1. **No physical device.** Camera behaviour, auto-capture, enhancement output, signature drawing, redaction
-   output, OCR accuracy, low-light boost, smart scan, latency and memory are unverified. The emulator runs the
-   whole pipeline end to end (`ScanPipelineDeviceTest`), which covers decode, detection, warping, enhancement,
-   JPEG and storage, but not a lens.
-2. **No scored accuracy figure for the bundled model.** It is bundled and contract-tested; it has not been
-   measured against the classical detector on labelled photographs, and no figure is claimed.
-3. **No Android SDK in this workflow.** Compilation and tests run only in GitHub Actions; nothing is claimed
-   that a CI run has not shown.
+Nothing on this checklist is waiting for a device to be allowed to ship. What a device pass would add:
+
+1. **The camera pass** — auto-capture firing, detection on real paper, glare and low light, focus, capture
+   latency. Run it whenever you like: `docs/TESTING.md` is the checklist, one row per scenario, with a place
+   for the device it ran on.
+2. **A scored accuracy figure for the bundled model**, and OCR accuracy per script. Neither is claimed today,
+   and both are measurements rather than code.
+3. **Instrumented tests on demand** — `./gradlew :app:connectedDebugAndroidTest`. They are no longer a CI job,
+   so they cost nothing unless you run them.

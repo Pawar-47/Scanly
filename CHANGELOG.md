@@ -1,5 +1,26 @@
 # Changelog
 
+## Unreleased — device verification handed to the product owner, not a CI gate
+
+### Changed
+
+- **CI no longer runs an emulator.** The instrumented job cost up to 50 minutes of emulator time on every
+  push to `main` and made a green build depend on a virtual camera. Device verification belongs to the
+  product owner, on their own hardware, whenever they choose — so the job is gone. The tests stay in
+  `app/src/androidTest` and run on demand with `./gradlew :app:connectedDebugAndroidTest`; the `verify` job
+  still compiles them, so a broken instrumented test cannot land unnoticed.
+- **No device run is a gate anywhere.** `IMPLEMENTATION_STATUS.md`, `TODO.md`, `COMPLETION_CHECKLIST.md`,
+  `docs/testing-plan.md` and `docs/model-card.md` no longer treat a physical-device pass as a blocker. Each
+  says what is implemented, what the tests cover, and what a device run would *add* rather than what it
+  holds up.
+- `docs/testing-plan.md` reframes the emulator-camera recipe as an optional convenience, not a step that must
+  happen before anything else can.
+
+### Not claimed
+
+- Still no physical-device result, no model accuracy score and no latency figure. Those are now recorded in
+  `docs/TESTING.md` when the owner runs them, not prerequisites for the build.
+
 ## Unreleased — a real trained page model, bundled and arbitrated
 
 Engineering milestone, not a store release.

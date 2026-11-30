@@ -53,7 +53,10 @@ rewriting the suite:
 4. **Golden-image regression.** No corpus of fixed inputs exists yet. When it does, the comparison must be a
    perceptual metric plus an OCR-based check, not an exact pixel diff.
 
-## Emulator camera: the next verification step, with the flags that make it work
+## Camera frames without a device — optional, not a gate
+
+This is here for whenever you want camera frames without picking up a phone. It is not part of the build
+gate and no CI job runs it.
 
 The emulator's camera can be given a **fixed image** instead of a scene, which is what makes a camera test
 deterministic:
@@ -73,10 +76,10 @@ deterministic:
 - `ImageCapture` on an emulator back camera has a history of not resolving (Camera2 layer), so any capture
   test needs a timeout and a retry, and every `ImageProxy` must still be closed in `finally`.
 
-Once those are in place the test asserts on real frames: `YUV_420_888`, a sane rotation, monotonic
-timestamps, varying luminance over the Y plane, and no magenta frame. That is what moves camera binding and
-analysis delivery to **emulator-verified**; a physical device is still required for the lens, focus, glare,
-low-light boost and latency.
+Once those are in place a test can assert on real frames: `YUV_420_888`, a sane rotation, monotonic
+timestamps, varying luminance over the Y plane, and no magenta frame. Useful when you want it — but a
+physical device remains the only way to check the lens, focus, glare, low-light boost and latency, and none
+of this stops the app from shipping.
 
 ## Manual device checklist (owned by `docs/TESTING.md`)
 

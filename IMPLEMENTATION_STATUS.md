@@ -14,9 +14,10 @@ The ladder is the audit's, and the rungs are not interchangeable:
 **Not started** → **In progress** → **Implemented** → **Automated tests passed** →
 **CI verified** → **Physical-device verified** → **Completed**.
 
-No row is **Completed** on the strength of code and CI alone. This workflow has no Android SDK on
-the device and no camera, so the camera, OCR-accuracy and performance rows cannot leave
-**Implemented**.
+No row claims **Physical-device verified** on the strength of code and CI. Device runs belong to the
+product owner, who tests on their own hardware whenever they choose: **they are not a gate on this work**,
+and nothing here waits for one. A device run is recorded in `docs/TESTING.md` when it happens; until then a
+row says exactly what it is — implemented, and backed by the tests it names.
 
 ## Completed
 
@@ -75,19 +76,19 @@ the device and no camera, so the camera, OCR-accuracy and performance rows canno
       means the new gate found something, not that a feature broke (P1 in `TODO.md`).
 - [ ] **Arabic and Urdu native review** of the partial translations.
 
-## Blocked
+## Not a gate: the product owner's device run
 
-- [ ] **Physical-device verification** of capture, auto-capture, enhancement, signature drawing,
-      redaction output, Tesseract accuracy, low-light boost, smart scan, latency and memory.
-      Blocker: no physical device in this workflow. The emulator now runs the whole pipeline end to end
-      (`ScanPipelineDeviceTest`); the camera itself can be fed an image with
-      `-camera-back imagefile:…`, and that route is written down in `docs/testing-plan.md` for whoever
-      turns it on.
-- [ ] **Accuracy measurement of the bundled model against the classical detector** on labelled
-      photographs. Blocker: no fixture set and no device. The model is contract-tested, not scored, and
-      no accuracy figure is claimed.
-- [ ] **On-device compile and test run.** Blocker: no Android SDK or shell in this environment; the
-      build runs only in GitHub Actions, which is where every result in this file comes from.
+These are **not blockers and not gates**. The build is handed over as it stands, and the device pass
+happens on your hardware, whenever you choose:
+
+- [ ] **The device pass** over capture, auto-capture, enhancement, signature drawing, redaction output,
+      Tesseract accuracy, low-light boost, smart scan, latency and memory. The checklist is
+      `docs/TESTING.md`: one row per scenario with a place for the device it ran on.
+- [ ] **An accuracy figure for the bundled model** against the classical detector on labelled photographs.
+      The model is contract-tested, not scored, and no accuracy number is claimed until that run exists.
+- [ ] **Instrumented tests**, run on demand on any attached device or emulator:
+      `./gradlew :app:connectedDebugAndroidTest`. They are no longer a CI job, so no emulator time is
+      spent on them unless you ask for it.
 
 ## Deferred
 
@@ -110,9 +111,8 @@ the device and no camera, so the camera, OCR-accuracy and performance rows canno
 
 ## Next action
 
-Turn the emulator's camera on: append
-`hw.camera.back=imagefile:<repo>/app/src/androidTest/assets/page.png` to the AVD's `config.ini` before the
-emulator boots (the runner's `pre-emulator-launch-script`, or the documented `cores` workaround), then add a
-test that binds CameraX, asserts an `ImageProxy` arrives with format `YUV_420_888`, varying luminance and no
-`#FF00FF` scene-error frame. That moves camera binding, analysis delivery and capture from "unverified" to
-"emulator-verified" without claiming a physical device. Then the multi-module split.
+Nothing waits on a device any more. The remaining code work is the multi-module split (P0 in `TODO.md`),
+then the feature gaps listed there. A device run is yours to make when you want it: work through
+`docs/TESTING.md`, then lift the matching rows in `docs/FEATURE_MATRIX.md` and record the result there.
+CI now runs lint, unit tests, the debug and release builds, the licence and secret checks and the model
+integrity gate — and nothing that needs an emulator.

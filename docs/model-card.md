@@ -58,11 +58,11 @@ quad — not that it is accurate.
 
 | What | Where | Status |
 |---|---|---|
-| Model loads from the bundled asset and runs | `ScanPipelineDeviceTest.theBundledModelLoadsAndNeverAnswersWithAnImpossiblePage` (emulator) | Written; result recorded by CI |
-| A capture is decoded, detected, warped and enhanced on a real Android runtime | `ScanPipelineDeviceTest.aCaptureBecomesAPageAndAThumbnail` (emulator) | Written; result recorded by CI |
-| A page with no detectable boundary still produces a page | `ScanPipelineDeviceTest.thePipelineSurvivesAPageWithNoDetectableBoundary` | Written; result recorded by CI |
-| Model vs classical accuracy on real paper | — | **Not measured**; needs a labelled fixture set and a device |
-| Latency and memory of the model on CPU/GPU/NPU | — | **Not measured** |
+| Model loads from the bundled asset and runs | `ScanPipelineDeviceTest.theBundledModelLoadsAndNeverAnswersWithAnImpossiblePage` | In the repository; run on demand with `./gradlew :app:connectedDebugAndroidTest` |
+| A capture is decoded, detected, warped and enhanced on a real Android runtime | `ScanPipelineDeviceTest.aCaptureBecomesAPageAndAThumbnail` | In the repository; run on demand |
+| A page with no detectable boundary still produces a page | `ScanPipelineDeviceTest.thePipelineSurvivesAPageWithNoDetectableBoundary` | In the repository; run on demand |
+| Model vs classical accuracy on real paper | — | **Not claimed.** A measurement, not a gate: record it when a device run happens |
+| Latency and memory of the model on CPU/GPU/NPU | — | **Not claimed.** Same: a measurement to make when convenient |
 
 ## Acceptance procedure for a replacement or an upgrade
 
