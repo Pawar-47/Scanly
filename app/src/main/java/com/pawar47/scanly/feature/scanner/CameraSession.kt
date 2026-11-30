@@ -222,22 +222,32 @@ class CameraSession(
         }.getOrDefault(false)
     }
 
+    /** Turns the camera's night extension on or off. */
+    fun setNightMode(enabled: Boolean) {
+        setExtension(enabled, ExtensionMode.NIGHT, NIGHT_UNAVAILABLE)
+    }
+
+    /** Turns the camera's HDR extension on or off; the screen keeps the two modes exclusive. */
+    fun setHdrMode(enabled: Boolean) {
+        setExtension(enabled, ExtensionMode.HDR, HDR_UNAVAILABLE)
+    }
+
     /**
-     * Turns the camera's night extension on or off.
+     * Binds or unbinds a vendor extension at session level.
      *
-     * This is the *still* path: a vendor extension combines a burst of frames into one cleaner image,
-     * which is the one thing low-light boost cannot do because it must keep a live stream going. The
-     * two are complementary and the app offers both.
+     * Extensions are the *still* path: one combines a burst of frames into a cleaner image, which is the
+     * one thing low-light boost cannot do because it must keep a live stream going. Night and HDR share
+     * this mechanism and differ only in which `ExtensionMode` is bound.
      *
      * The catch that decides the design: with an extension bound, `ImageAnalysis` may not be bindable at
      * all (`isImageAnalysisSupported`), and that stream is what feeds detection, auto-capture and
-     * coaching. Enabling night mode by silently turning the scanner blind would be worse than not
-     * enabling it, so it is refused with a reason and the session is left exactly as it was.
+     * coaching. Enabling a mode by silently turning the scanner blind would be worse than not enabling it,
+     * so it is refused with a reason and the session is left exactly as it was.
      *
-     * Nothing here is assumed about the device: the manager is resolved once, availability is checked,
-     * and a vendor extension that fails to bind falls back to the plain session.
+     * Nothing here is assumed about the device: the manager is resolved once, availability is checked per
+     * mode, and a vendor extension that fails to bind falls back to the plain session.
      */
-    fun setNightMode(enabled: Boolean) {
+    private fun setExtension(enabled: Boolean, mode: Int, unavailable: String) {
         extensionScope.launch {
             val cameraProvider = provider ?: return@launch
             val view = previewView ?: return@launch
@@ -248,7 +258,7 @@ class CameraSession(
                 bindUseCases(cameraProvider, view)
                 return@launch
             }
-            if (extensionMode == ExtensionMode.NIGHT) return@launch
+            if (extensionMode == mode) return@launch
 
             if (extensionsManager == null) {
                 extensionsManager = runCatching {
@@ -257,23 +267,23 @@ class CameraSession(
             }
             val manager = extensionsManager
             if (manager == null) {
-                onCameraError(NIGHT_UNAVAILABLE)
+                onCameraError(unavailable)
                 return@launch
             }
 
             val base = CameraSelector.Builder().requireLensFacing(lensFacing).build()
             val available = runCatching {
-                manager.isExtensionAvailable(base, ExtensionMode.NIGHT)
+                manager.isExtensionAvailable(base, mode)
             }.getOrDefault(false)
             val analysisSupported = runCatching {
-                manager.isImageAnalysisSupported(base, ExtensionMode.NIGHT)
+                manager.isImageAnalysisSupported(base, mode)
             }.getOrDefault(false)
             if (!available || !analysisSupported) {
-                onCameraError(NIGHT_UNAVAILABLE)
+                onCameraError(unavailable)
                 return@launch
             }
 
-            extensionMode = ExtensionMode.NIGHT
+            extensionMode = mode
             bindUseCases(cameraProvider, view)
         }
     }
@@ -398,5 +408,8 @@ class CameraSession(
 
         /** Shown when the camera has no night extension, or it cannot keep detection running. */
         const val NIGHT_UNAVAILABLE = "Night mode is not available on this camera."
+
+        /** Shown when the camera has no HDR extension, or it cannot keep detection running. */
+        const val HDR_UNAVAILABLE = "HDR is not available on this camera."
     }
 }

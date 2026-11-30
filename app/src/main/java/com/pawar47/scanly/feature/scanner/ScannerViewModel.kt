@@ -65,6 +65,8 @@ data class ScannerUiState(
      * camera belongs to its session; a device without the extension reports that and stays as it was.
      */
     val nightMode: Boolean = false,
+    /** True when the camera's HDR extension should be bound; the two extension modes exclude each other. */
+    val hdrMode: Boolean = false,
 )
 
 /**
@@ -208,7 +210,14 @@ class ScannerViewModel(
     /** Night mode is a camera capability, not a preference: the screen applies it and reports a refusal. */
     fun setNightMode(enabled: Boolean) {
         if (_state.value.nightMode == enabled) return
-        _state.update { it.copy(nightMode = enabled) }
+        // One extension can be bound at a time, so turning one on turns the other off.
+        _state.update { it.copy(nightMode = enabled, hdrMode = if (enabled) false else it.hdrMode) }
+    }
+
+    /** HDR is the same kind of capability, bound through the same session-level extension mechanism. */
+    fun setHdrMode(enabled: Boolean) {
+        if (_state.value.hdrMode == enabled) return
+        _state.update { it.copy(hdrMode = enabled, nightMode = if (enabled) false else it.nightMode) }
     }
 
     /** Switches what is being scanned; the guide, the starting preset and the title follow it. */

@@ -27,7 +27,7 @@ Additional v1 requirements from the brief, and where they stand:
 | Auto-capture with quality gate | Implemented, not device-verified | `CaptureGate`, `FrameQuality`, `CaptureCoach` + three test classes |
 | Tap-to-focus and exposure | Implemented, not device-verified | `CameraSession.focusAt`; needs a camera to prove it helps |
 | Low-light capture | Implemented, not device-verified | `CameraControl.enableLowLightBoostAsync` (CameraX 1.5.3), capability-checked |
-| HDR capture | **Night implemented, HDR not built** | Night mode is bound through CameraX Extensions (`CameraSession.setNightMode`), gated on `isExtensionAvailable` **and** `isImageAnalysisSupported` so it cannot make `ImageAnalysis` unbindable; refusal is stated, a failed bind falls back, and the lens switch clears it. HDR uses the same mechanism but is not offered, because it has not been bound or seen |
+| HDR capture | Implemented, not device-verified | Night and HDR both bind through CameraX Extensions (`CameraSession.setExtension`), gated on `isExtensionAvailable` **and** `isImageAnalysisSupported` so neither can make `ImageAnalysis` unbindable; refusal is stated, a failed bind falls back, the lens switch clears it, and the two modes exclude each other |
 | Multi-page session | Implemented | `ScannerViewModel`, pages persisted as captured |
 | Corner and mesh editing | Implemented (corners); mesh is the one-parameter bow | `EditorScreen` crop mode, `PageEdits.curl`/`skew` |
 | Non-destructive editing | Implemented | `PageEdits` is the model of record; the original is never rewritten |

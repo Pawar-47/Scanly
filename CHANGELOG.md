@@ -1,5 +1,21 @@
 # Changelog
 
+## Unreleased — HDR beside night, through the same gated extension path
+
+### Added
+
+- **An HDR toggle** in the capture chrome. Night and HDR share one session-level mechanism
+  (`CameraSession.setExtension`) and differ only in the `ExtensionMode` bound, so HDR inherits the whole gate:
+  it is enabled only when `isExtensionAvailable` **and** `isImageAnalysisSupported` both pass, refused with a
+  stated reason otherwise, and a vendor extension that fails to bind falls back to the plain session.
+- The two modes are exclusive, because one extension can be bound at a time: turning one on turns the other off
+  in the state, and the screen applies both effects in order.
+
+### Not claimed
+
+- Nothing here was seen on a device: availability, the bind path and the still quality of HDR are unverified,
+  exactly as night mode is.
+
 ## Unreleased — the searchable layer carries Arabic and Urdu too
 
 ### Added

@@ -118,6 +118,10 @@ row says exactly what it is — implemented, and backed by the tests it names.
       visual order; a line the shaper refuses is left out, and a missing font degrades to Latin-only. Full
       paragraph bidi is not run.
 
+- [x] **HDR, through the same gated extension path as night.** One mechanism (`CameraSession.setExtension`),
+      two modes, the same capability gate, refusals and fallbacks; the two exclude each other. Unverified on a
+      device, exactly as night mode is.
+
 ## In progress
 
 - [ ] **Multi-module split** (`core:common`, `core:image`, `core:model`, `feature:*`, `native:scanner`).

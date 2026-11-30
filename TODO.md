@@ -22,9 +22,6 @@ cannot move is still visible rather than silently dropped.
 - [ ] **detekt and ktlint** as a `quality` job with a baseline, in a change that touches no application
       code. Landing hundreds of first-run findings beside feature work is how a green build stops meaning
       anything.
-- [ ] **HDR through CameraX Extensions.** The same session-level mechanism as night mode
-      (`CameraSession.setNightMode`) with `ExtensionMode.HDR`, gated the same way. Night is bound and
-      gated; HDR is not offered because it has never been bound.
 - [ ] **Export history** with the paths and sizes of what was written.
 - [ ] **Native review of `values-ar` / `values-ur`**, then completion of the untranslated strings. The
       searchable layer carries Arabic and Urdu now; the interface still falls back to English per string.

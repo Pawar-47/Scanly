@@ -362,6 +362,7 @@
     <string name="scanner_hint_blurred">Hold still — the page is not in focus</string>
     <string name="scanner_flash">Flash</string>
     <string name="scanner_night">Night</string>
+    <string name="scanner_hdr">HDR</string>
     <string name="scanner_switch_camera">Switch camera</string>
     <string name="scanner_capture">Capture page</string>
     <string name="scanner_done">Done</string>

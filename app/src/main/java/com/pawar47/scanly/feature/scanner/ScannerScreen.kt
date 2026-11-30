@@ -159,6 +159,10 @@ fun ScannerScreen(
         session.setNightMode(state.nightMode)
     }
 
+    LaunchedEffect(state.hdrMode) {
+        session.setHdrMode(state.hdrMode)
+    }
+
     var linearZoom by remember { mutableFloatStateOf(0f) }
 
     // Where the last tap focused, drawn as a ring that fades: without it a tap on a page that was
@@ -339,6 +343,12 @@ fun ScannerScreen(
                     text = stringResource(R.string.scanner_night),
                     selected = state.nightMode,
                     onClick = { viewModel.setNightMode(!state.nightMode) },
+                )
+                Spacer(Modifier.width(ScanlyTheme.spacing.sm))
+                SPill(
+                    text = stringResource(R.string.scanner_hdr),
+                    selected = state.hdrMode,
+                    onClick = { viewModel.setHdrMode(!state.hdrMode) },
                 )
                 Spacer(Modifier.width(ScanlyTheme.spacing.sm))
                 SPill(
