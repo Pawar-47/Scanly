@@ -289,7 +289,16 @@ class ScannerViewModel(
                     return@runCatching null
                 }
 
-                val ids = documents.appendPages(documentId, listOf(processed.page))
+                // A two-page spread is split into the two pages it contains, at the gutter the
+                // splitter finds on the finished page. No gutter means one page: guessing a split is
+                // worse than not splitting a spread.
+                val pages = if (mode == CaptureMode.Spread) {
+                    processor.splitCapture(processed.page, current.jpegQuality)
+                        .ifEmpty { listOf(processed.page) }
+                } else {
+                    listOf(processed.page)
+                }
+                val ids = documents.appendPages(documentId, pages)
                 documents.setThumbnail(documentId, processed.thumbnailPath)
                 ScannedPage(
                     pageId = ids.firstOrNull() ?: 0L,

@@ -88,7 +88,7 @@ from CamScanner, iScanner or Adobe Scan are used.
 | Storage usage | Implemented | `SettingsScreen` |
 | Duplicate detection | Implemented | `DuplicateScanner` + `DuplicateFinder`, exposed in Tools |
 | Blank-page detection | Implemented, unit-tested | `domain/imaging/BlankPage.kt`: a page with no luminance structure, or under 0.4 % ink, is flagged on the finished page; `ScanProcessor.Outcome` and the session page carry it and the capture screen says so. Reported, never used to drop a page (`BlankPageTest`) |
-| Automatic two-page splitting | Not started | Find a vertical gutter from the ink profile and split one capture into two pages (P0 in `TODO.md`) |
+| Automatic two-page splitting | Implemented, unit-tested | The **Spread** capture mode: `PageSplitter` finds the gutter from the ink profile (a mere margin, a left-aligned page or a full-width page is refused), `ScanProcessor.splitCapture` renders each half from the original as a crop parameter, and both pages are appended. No gutter means one page (`PageSplitterTest`) |
 
 ## Import, export, sharing
 

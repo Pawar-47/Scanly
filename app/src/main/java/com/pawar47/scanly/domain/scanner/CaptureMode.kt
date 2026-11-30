@@ -24,6 +24,15 @@ enum class CaptureMode(
     Receipt(titlePrefix = "Receipt", defaultPreset = FilterPreset.ShadowFree, guideAspect = 1f / 3.2f),
     Invoice(titlePrefix = "Invoice", defaultPreset = FilterPreset.Auto, guideAspect = 1f / 1.4142f),
     Whiteboard(titlePrefix = "Whiteboard", defaultPreset = FilterPreset.MagicColor, guideAspect = 4f / 3f),
+
+    /**
+     * Two pages opened across the camera: an open book, a fold-out, two sheets side by side.
+     *
+     * The guide is twice as wide as a page, and each capture is split at the gutter it finds. When
+     * no gutter is found the capture stays one page, because guessing a split on an ordinary page is
+     * worse than not splitting it.
+     */
+    Spread(titlePrefix = "Spread", defaultPreset = FilterPreset.Auto, guideAspect = 2f * 0.7071f),
 }
 
 /**

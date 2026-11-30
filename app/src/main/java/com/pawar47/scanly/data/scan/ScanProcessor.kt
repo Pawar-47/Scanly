@@ -16,6 +16,7 @@ import com.pawar47.scanly.domain.imaging.DocumentDetector
 import com.pawar47.scanly.domain.imaging.Enhancer
 import com.pawar47.scanly.domain.imaging.MeshDewarp
 import com.pawar47.scanly.domain.imaging.PageBoundaryDetector
+import com.pawar47.scanly.domain.imaging.PageSplitter
 import com.pawar47.scanly.domain.imaging.SignatureStamp
 import com.pawar47.scanly.domain.model.DocumentPage
 import com.pawar47.scanly.domain.model.FilterPreset
@@ -125,6 +126,78 @@ class ScanProcessor(
                 height = result.height,
             ),
         )
+    }
+
+    /**
+     * Splits a finished page into the two pages it contains.
+     *
+     * The gutter is measured on the **processed** page — the rectified, enhanced image the user can
+     * see — and then expressed as a crop of the original capture, so each half stays a parameter like
+     * any other page: editable, undoable and re-rendered from the original. The gutter fraction is the
+     * same fraction of the crop, because the warp maps the crop's own edges onto the page's edges.
+     *
+     * Returns an empty list when the page is not a spread, and the caller then keeps the single page:
+     * cutting an ordinary page in two is worse than not splitting a spread.
+     */
+    suspend fun splitCapture(
+        page: NewPage,
+        quality: Int = 88,
+        maxDimension: Int = 2400,
+    ): List<NewPage> = withContext(dispatchers.image) {
+        val original = File(page.originalPath)
+        if (!original.exists()) return@withContext emptyList()
+
+        val measured = BitmapIo.decodeFile(File(page.processedPath ?: page.originalPath), maxDimension)
+            ?: return@withContext emptyList()
+        val gutter = try {
+            val pixels = IntArray(measured.width * measured.height)
+            measured.getPixels(pixels, 0, measured.width, 0, 0, measured.width, measured.height)
+            PageSplitter.split(pixels, measured.width, measured.height)
+        } finally {
+            measured.recycle()
+        } ?: return@withContext emptyList()
+
+        val bitmap = BitmapIo.decodeFile(original, maxDimension) ?: return@withContext emptyList()
+        try {
+            val halves = ArrayList<NewPage>(2)
+            for (left in listOf(true, false)) {
+                val edits = page.edits.copy(
+                    crop = PageSplitter.half(page.edits.crop, gutter, left),
+                )
+                val result = applyEdits(bitmap, edits, maxDimension, emptyMap())
+                val target = File(
+                    original.parentFile,
+                    "${original.nameWithoutExtension}-${if (left) "left" else "right"}.jpg",
+                )
+                val out = Bitmaps.fromArgb(result.data, result.width, result.height)
+                val saved = BitmapIo.saveJpeg(out, target, quality)
+                out.recycle()
+                if (!saved) break
+                halves.add(
+                    NewPage(
+                        originalPath = original.absolutePath,
+                        processedPath = target.absolutePath,
+                        edits = edits,
+                        width = result.width,
+                        height = result.height,
+                    ),
+                )
+            }
+
+            if (halves.size != 2) {
+                // A half that could not be written leaves nothing behind for a page row that will
+                // never exist, and the caller keeps the single page.
+                halves.forEach { written -> written.processedPath?.let { File(it).delete() } }
+                return@withContext emptyList()
+            }
+
+            // The full-page derivative is referenced by no page row now; the original is untouched and
+            // still holds every pixel of both halves.
+            page.processedPath?.let { path -> if (path != page.originalPath) File(path).delete() }
+            halves
+        } finally {
+            if (!bitmap.isRecycled) bitmap.recycle()
+        }
     }
 
     /** Small, fast render for the editor's live preview. */

@@ -1,5 +1,25 @@
 # Changelog
 
+## Unreleased — a two-page spread becomes two pages
+
+### Added
+
+- **The Spread capture mode.** A guide twice as wide as a page for an open book, a fold-out or two sheets
+  side by side; each capture is split at the gutter it finds, and both pages are appended.
+- **`PageSplitter`.** The gutter is the column band carrying the least ink in the middle of the page, with
+  two refusals that keep an ordinary page whole: the gutter column must carry under 30 % of the ink an
+  average column carries, and **both** halves must carry at least 12 % of the page's ink. So a margin
+  between paragraphs is not a fold, and a left-aligned page is not cut in two.
+- **The split is a parameter, not a pixel copy.** The gutter is measured on the rectified page and
+  expressed as a crop of the original capture, interpolated along the crop's own top and bottom edges, so
+  each half is editable, undoable and re-rendered from the original like any other page. No gutter found
+  means one page — guessing a split would be worse than not making one.
+
+### Not claimed
+
+- The thresholds are reasoned and unit-tested, not calibrated against real books; `PageSplitterTest` covers a
+  spread, a left-aligned page, a full-width page, an empty page, a tiny frame and the half geometry.
+
 ## Unreleased — a blank page is reported, never silently dropped
 
 ### Added

@@ -38,7 +38,7 @@ Additional v1 requirements from the brief, and where they stand:
 | Privacy-safe logging | Implemented | `core/common/log/ScanlyLog.kt` + `ScanlyLogTest` (paths and URIs redacted) |
 | Model integrity gate | Implemented | `.github/scripts/check-model-artifacts.sh`, run by CI |
 | Blank-page detection | Implemented, reported not dropped | `domain/imaging/BlankPage.kt` → `ScanProcessor.Outcome` → session page → capture-screen notice, with `BlankPageTest` |
-| Automatic two-page splitting | Not started | P0 in `TODO.md`: find the gutter from the ink profile, split, append both |
+| Automatic two-page splitting | Implemented | `domain/imaging/PageSplitter.kt` finds the gutter (two refusals keep an ordinary page whole), `ScanProcessor.splitCapture` renders both halves as crop parameters of the original, and the **Spread** capture mode appends both; no gutter means one page. `PageSplitterTest` |
 
 ## Not required for v1
 

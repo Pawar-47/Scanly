@@ -842,5 +842,6 @@ private fun modeLabel(mode: CaptureMode): String = stringResource(
         CaptureMode.Receipt -> R.string.scanner_mode_receipt
         CaptureMode.Invoice -> R.string.scanner_mode_invoice
         CaptureMode.Whiteboard -> R.string.scanner_mode_whiteboard
+        CaptureMode.Spread -> R.string.scanner_mode_spread
     },
 )

@@ -68,6 +68,12 @@ row says exactly what it is — implemented, and backed by the tests it names.
       screen says "That page looks blank" with the way to retake it. A blank sheet can be deliberate, so
       nothing is deleted (`BlankPageTest`).
 
+- [x] **Automatic two-page splitting.** `PageSplitter` finds the gutter from the ink profile (two
+      refusals keep an ordinary page in one piece), `ScanProcessor.splitCapture` renders both halves from
+      the original as crop parameters, and the new **Spread** capture mode appends both pages. No gutter
+      means one page. `PageSplitterTest` covers the spread, a left-aligned page, a full-width page, an
+      empty page, a tiny frame, and the geometry of the two halves.
+
 ## In progress
 
 - [ ] **Multi-module split** (`core:common`, `core:image`, `core:model`, `feature:*`, `native:scanner`).

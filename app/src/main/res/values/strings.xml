@@ -384,5 +384,6 @@
     <string name="scanner_mode_receipt">Receipt</string>
     <string name="scanner_mode_invoice">Invoice</string>
     <string name="scanner_mode_whiteboard">Whiteboard</string>
+    <string name="scanner_mode_spread">Spread</string>
     <string name="scanner_id_note">Capture guide only — Scanly does not verify identity documents.</string>
 </resources>
