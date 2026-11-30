@@ -15,6 +15,15 @@
   so a decision is written down rather than silently skipped.
 - **A haptic on the scan action.** The scan hands the user to Google's activity, so a light tick on the
   raised button is the only feedback this app can give before that screen appears.
+- **Two launcher shortcuts** (`res/xml/shortcuts.xml`): **Scan** opens Google's scanner, **Import**
+  opens the system picker with the same contract as the Tools row — images and PDFs — and imports
+  through `ImportManager`. Both carry a custom action to `MainActivity`, and because the activity is
+  `singleTop` the shell handles a request once and remembers that it did, so a rotation cannot reopen
+  the scanner or the picker.
+- **Reduced motion is honoured.** `ScanlyMotion.reduced()` flattens the ramp to zero, and
+  `ScanlyTheme` supplies it when the device's animation scale is zero. Compose does not apply that
+  scale to an explicit `tween`, and the navigation transition used a hardcoded 200 ms, so a device with
+  animations switched off was still shown a fade; it now reads the theme's durations.
 
 ### Not claimed
 

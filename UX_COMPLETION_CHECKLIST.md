@@ -22,6 +22,9 @@ is listed under **Deliberate deviations** in `UX_STATUS.md`, not ticked here.
 - [ ] Accessibility audit on a device — content descriptions and 48 dp targets exist; TalkBack order,
       200 % text scale and night contrast are unverified without hardware
 - [x] Dark mode — every screen, from the app's palette and the system night flag
+- [x] Reduced motion — the theme zeroes every duration when the system animation scale is zero
+- [x] Launcher shortcuts — Scan and Import, routed to the real flows, handled once under `singleTop`
+- [x] Non-gesture alternatives — page reorder has Move left/right; delete and trash confirm first
 - [ ] Adaptive layouts — compact and medium exist; the expanded two-pane layout is not built
 - [ ] Screenshot tests — not built; would need Robolectric or the emulator job that was removed
 - [x] UI tests — three instrumented Compose suites (`AppNavigationTest`, `DesignSystemTest`,

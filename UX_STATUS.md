@@ -36,6 +36,11 @@ carrying a control for a feature the app no longer has.
       `destructive = true`); trash keeps a restore path
 - [x] One-hand operation: primary actions are in the thumb zone; the raised scan action is the shell's
       centre control
+- [x] Launcher shortcuts: **Scan** (opens Google's scanner) and **Import** (opens the system picker
+      with the same contract as the Tools row), handled once even with `singleTop`
+- [x] Reduced motion: `ScanlyMotion.reduced()` zeroes every duration when the system animation scale
+      is zero, and the navigation transition reads the theme's durations instead of a hardcoded 200 ms
+- [x] Reorder has a non-gesture path: the page actions offer Move left and Move right
 
 ## In progress
 
@@ -66,5 +71,8 @@ carrying a control for a feature the app no longer has.
 
 ## Next action
 
-Measure the app's own work on a device — import and render times — and decide whether screenshot
-tests are worth reintroducing Robolectric for, since the emulator job is gone.
+The unblocked half of this loop is closed: tokens, splash, shortcuts, reduced motion, confirmations
+and the non-gesture reorder path all exist. What is left needs a device (TalkBack order, 200 % text,
+night contrast, any measured figure) or is a deliberate non-goal (Material 3, screenshot tests, the
+emulator job). The next real step is therefore the device pass, and the one code item that pass will
+produce is nudge controls for the editor's crop corners, which are drag-only today.

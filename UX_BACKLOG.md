@@ -22,11 +22,12 @@ blocked item stays visible instead of being quietly dropped.
       construction; a real focus traversal audit is not done.
 - [ ] **Adaptive layouts.** The library and viewer are single-pane; a two-pane layout for expanded
       windows is designed but not built.
-- [ ] **App shortcuts** (Scan Document, Import Photo) as static shortcuts in `res/xml/shortcuts.xml`,
-      wired to destinations rather than opening the home screen.
-- [ ] **Haptics audit**: the scan tap now ticks, and the editor's snap has none yet.
-- [ ] **Reduced-motion check.** `ScanlyTheme.motion` is the single source of durations; honouring
-      the system animation scale across every screen is unverified.
+- [x] **App shortcuts**: Scan and Import, static in `res/xml/shortcuts.xml`, routed to the real flows
+      by two custom actions the shell handles once
+- [x] **Reduced motion**: `ScanlyMotion.reduced()` and a theme that supplies it when the system
+      animation scale is zero; the shell's transition now reads the theme instead of a hardcoded 200 ms
+- [ ] **Haptics audit**: the scan tap ticks; the editor's snap has none because snapping itself is not
+      built, and the signature pad's drag has no tap feedback.
 
 ## P2 — larger work, documented and not started
 
