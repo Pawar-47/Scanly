@@ -50,8 +50,12 @@ object DocumentDetector {
     /** Confidence needed before the shutter fires on its own. Much stricter on purpose. */
     const val AUTO_CAPTURE_CONFIDENCE = 0.75f
 
-    /** Confidence needed before a quad is used to auto-crop the captured still. */
-    const val CROP_CONFIDENCE = 0.55f
+    /**
+     * The still-image crop accepts the same minimum confidence as the visible preview outline.
+     * A higher crop threshold made a clearly visible, geometrically accepted page outline disappear
+     * from the saved result, leaving an uncropped full-frame page after the shutter.
+     */
+    const val CROP_CONFIDENCE = DISPLAY_CONFIDENCE
 
     private const val DILATE_RADIUS = 2
     private const val CORNER_MARGIN = 0.015f

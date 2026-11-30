@@ -5,6 +5,7 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
+import com.pawar47.scanly.data.ocr.OcrProcessor
 import com.pawar47.scanly.data.prefs.SettingsRepository
 import com.pawar47.scanly.data.repo.DocumentRepository
 import com.pawar47.scanly.data.scan.ScanProcessor
@@ -12,6 +13,7 @@ import com.pawar47.scanly.data.storage.DocumentStorage
 import com.pawar47.scanly.di.AppContainer
 import com.pawar47.scanly.domain.imaging.DocumentDetector
 import com.pawar47.scanly.domain.model.DocumentSource
+import com.pawar47.scanly.domain.ocr.OcrLanguage
 import com.pawar47.scanly.domain.scanner.CaptureCoach
 import com.pawar47.scanly.domain.scanner.CaptureGate
 import com.pawar47.scanly.domain.scanner.CaptureMode
@@ -72,6 +74,7 @@ class ScannerViewModel(
     private val storage: DocumentStorage,
     private val processor: ScanProcessor,
     private val settings: SettingsRepository,
+    private val ocr: OcrProcessor,
 ) : ViewModel() {
 
     private val _state = MutableStateFlow(ScannerUiState())
@@ -252,7 +255,10 @@ class ScannerViewModel(
 
                 val ids = documents.appendPages(documentId, listOf(processed.page))
                 documents.setThumbnail(documentId, processed.thumbnailPath)
-                ScannedPage(pageId = ids.firstOrNull() ?: 0L, thumbnailPath = processed.thumbnailPath)
+                ScannedPage(
+                    pageId = ids.firstOrNull() ?: 0L,
+                    thumbnailPath = processed.pageThumbnailPath ?: processed.thumbnailPath,
+                )
             }.getOrNull()
         }
 
@@ -283,7 +289,27 @@ class ScannerViewModel(
             )
         }
         captureInFlight = false
+        if (succeeded) outcome?.pageId?.takeIf { it > 0L }?.let(::scheduleAutoOcr)
         return succeeded
+    }
+
+    private fun scheduleAutoOcr(pageId: Long) {
+        viewModelScope.launch(Dispatchers.IO) {
+            val preferences = settings.settings.first()
+            if (!preferences.ocrAutoIndex) return@launch
+            val language = when {
+                preferences.ocrLatin -> OcrLanguage.Latin
+                preferences.ocrDevanagari -> OcrLanguage.Devanagari
+                preferences.ocrChinese -> OcrLanguage.Chinese
+                preferences.ocrJapanese -> OcrLanguage.Japanese
+                preferences.ocrArabic -> OcrLanguage.Arabic
+                preferences.ocrUrdu -> OcrLanguage.Urdu
+                else -> null
+            } ?: return@launch
+            if (ocr.supports(language)) {
+                runCatching { ocr.recognisePage(pageId, language) }
+            }
+        }
     }
 
     suspend fun retake(pageId: Long) {
@@ -325,6 +351,7 @@ class ScannerViewModel(
                     storage = container.storage,
                     processor = container.scanProcessor,
                     settings = container.settings,
+                    ocr = container.ocr,
                 )
             }
         }

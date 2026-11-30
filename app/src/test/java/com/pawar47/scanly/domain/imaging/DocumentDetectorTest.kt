@@ -178,12 +178,12 @@ class DocumentDetectorTest {
     }
 
     @Test
-    fun `auto capture demands more confidence than the overlay`() {
+    fun `auto capture is stricter than overlay and crop uses visible detection`() {
         assertTrue(
             DocumentDetector.AUTO_CAPTURE_CONFIDENCE > DocumentDetector.DISPLAY_CONFIDENCE,
         )
         assertTrue(
-            DocumentDetector.CROP_CONFIDENCE > DocumentDetector.DISPLAY_CONFIDENCE,
+            DocumentDetector.CROP_CONFIDENCE == DocumentDetector.DISPLAY_CONFIDENCE,
         )
     }
 

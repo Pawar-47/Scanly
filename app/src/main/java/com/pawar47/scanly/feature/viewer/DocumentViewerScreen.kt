@@ -26,6 +26,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -76,9 +77,10 @@ import kotlinx.coroutines.launch
 fun DocumentViewerScreen(
     container: AppContainer,
     documentId: Long,
+    initialPageId: Long? = null,
     onBack: () -> Unit,
     onOpenLibrary: () -> Unit,
-    onOpenEditor: () -> Unit,
+    onOpenEditor: (Long?) -> Unit,
     viewModel: ViewerViewModel = viewModel(
         key = "viewer-$documentId",
         factory = ViewerViewModel.factory(container, documentId),
@@ -95,6 +97,7 @@ fun DocumentViewerScreen(
     var showAddTag by remember { mutableStateOf(false) }
     var confirmTrash by remember { mutableStateOf(false) }
     var deletePageId by remember { mutableStateOf<Long?>(null) }
+    var selectedPageId by remember(initialPageId) { mutableStateOf(initialPageId) }
 
     val document = state.document
 
@@ -142,12 +145,15 @@ fun DocumentViewerScreen(
                     Formatting.fileSize(state.pdfBytes),
                 )
                 ViewerNotice.PdfFailed -> stringResource(R.string.viewer_pdf_failed)
+                ViewerNotice.DocxReady -> stringResource(R.string.viewer_word_ready)
+                ViewerNotice.DocxFailed -> stringResource(R.string.viewer_word_failed)
                 ViewerNotice.OcrReady -> stringResource(R.string.viewer_ocr_ready)
                 ViewerNotice.OcrEmpty -> stringResource(R.string.viewer_ocr_empty)
                 ViewerNotice.OcrUnsupported -> stringResource(R.string.viewer_ocr_unsupported)
                 ViewerNotice.Copied -> stringResource(R.string.viewer_copied)
             }
             val problem = notice == ViewerNotice.PdfFailed ||
+                notice == ViewerNotice.DocxFailed ||
                 notice == ViewerNotice.OcrEmpty ||
                 notice == ViewerNotice.OcrUnsupported
             SText(
@@ -179,6 +185,16 @@ fun DocumentViewerScreen(
             )
             else -> {
                 val pagerState = rememberPagerState(pageCount = { state.pages.size })
+                LaunchedEffect(initialPageId, state.pages) {
+                    val targetIndex = initialPageId?.let { pageId ->
+                        state.pages.indexOfFirst { it.id == pageId }
+                    } ?: -1
+                    if (targetIndex >= 0) pagerState.scrollToPage(targetIndex)
+                    selectedPageId = state.pages.getOrNull(pagerState.currentPage)?.id
+                }
+                LaunchedEffect(pagerState.currentPage, state.pages) {
+                    selectedPageId = state.pages.getOrNull(pagerState.currentPage)?.id
+                }
                 HorizontalPager(
                     state = pagerState,
                     modifier = Modifier
@@ -209,20 +225,20 @@ fun DocumentViewerScreen(
                         ),
                     )
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        if (state.exportingPdf || state.recognising) {
+                        if (state.exportingPdf || state.exportingDocx || state.recognising) {
                             SLoadingRing(size = 18.dp, modifier = Modifier.padding(end = spacing.sm))
                         }
                         SIconButton(
                             glyph = Glyph.Pdf,
                             contentDescription = stringResource(R.string.viewer_export_pdf),
-                            enabled = !state.exportingPdf,
+                            enabled = !state.exportingPdf && !state.exportingDocx,
                             onClick = viewModel::exportPdf,
                         )
                         Spacer(Modifier.width(spacing.xs))
                         SIconButton(
                             glyph = Glyph.Crop,
                             contentDescription = stringResource(R.string.editor_open),
-                            onClick = onOpenEditor,
+                            onClick = { onOpenEditor(selectedPageId) },
                         )
                         Spacer(Modifier.width(spacing.xs))
                         SIconButton(
@@ -291,7 +307,7 @@ fun DocumentViewerScreen(
                 glyph = Glyph.Crop,
                 onClick = {
                     showActions = false
-                    onOpenEditor()
+                    onOpenEditor(selectedPageId)
                 },
             )
             SListItem(
@@ -302,10 +318,20 @@ fun DocumentViewerScreen(
                     else -> null
                 },
                 glyph = Glyph.Pdf,
-                enabled = state.pages.isNotEmpty() && !state.exportingPdf,
+                enabled = state.pages.isNotEmpty() && !state.exportingPdf && !state.exportingDocx,
                 onClick = {
                     showActions = false
                     viewModel.exportPdf()
+                },
+            )
+            SListItem(
+                title = stringResource(R.string.viewer_export_word),
+                subtitle = if (state.exportingDocx) stringResource(R.string.viewer_exporting_word) else null,
+                glyph = Glyph.TextScan,
+                enabled = state.pages.isNotEmpty() && !state.exportingPdf && !state.exportingDocx,
+                onClick = {
+                    showActions = false
+                    viewModel.exportDocx()
                 },
             )
             SListItem(

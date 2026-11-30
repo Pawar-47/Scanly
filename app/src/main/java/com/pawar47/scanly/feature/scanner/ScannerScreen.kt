@@ -99,7 +99,7 @@ import java.io.File
 fun ScannerScreen(
     container: AppContainer,
     onClose: () -> Unit,
-    onOpenDocument: (Long) -> Unit,
+    onOpenDocument: (Long, Long) -> Unit,
     viewModel: ScannerViewModel = viewModel(factory = ScannerViewModel.factory(container)),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -347,7 +347,7 @@ fun ScannerScreen(
                                     detectTapGestures(
                                         onTap = {
                                             val documentId = viewModel.documentIdOrNull()
-                                            if (documentId != null) onOpenDocument(documentId)
+                                            if (documentId != null) onOpenDocument(documentId, page.pageId)
                                         },
                                         onLongPress = { pageActionTarget = page },
                                     )
@@ -416,7 +416,12 @@ fun ScannerScreen(
                                 text = stringResource(R.string.scanner_done),
                                 onClick = {
                                     val id = viewModel.documentIdOrNull()
-                                    if (id != null) onOpenDocument(id) else onClose()
+                                    if (id != null) {
+                                        state.pages.lastOrNull()?.let { page -> onOpenDocument(id, page.pageId) }
+                                            ?: onClose()
+                                    } else {
+                                        onClose()
+                                    }
                                 },
                                 enabled = !state.busy,
                             )
@@ -504,7 +509,9 @@ fun ScannerScreen(
                     glyph = Glyph.CheckCircle,
                     onClick = {
                         showExitSheet = false
-                        viewModel.documentIdOrNull()?.let(onOpenDocument) ?: onClose()
+                        viewModel.documentIdOrNull()?.let { id ->
+                            state.pages.lastOrNull()?.let { page -> onOpenDocument(id, page.pageId) } ?: onClose()
+                        } ?: onClose()
                     },
                 )
                 SListItem(

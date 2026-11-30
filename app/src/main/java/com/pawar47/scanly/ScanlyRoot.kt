@@ -146,20 +146,22 @@ fun ScanlyRoot(
                     Dest.Scanner -> ScannerScreen(
                         container = container,
                         onClose = { navigator.pop() },
-                        onOpenDocument = { id -> navigator.replaceCurrent(Dest.Viewer(id)) },
+                        onOpenDocument = { id, pageId -> navigator.replaceCurrent(Dest.Viewer(id, pageId)) },
                     )
 
                     is Dest.Viewer -> DocumentViewerScreen(
                         container = container,
                         documentId = dest.documentId,
+                        initialPageId = dest.pageId,
                         onBack = { navigator.pop() },
                         onOpenLibrary = { navigator.switchTo(Dest.Library) },
-                        onOpenEditor = { navigator.push(Dest.Editor(dest.documentId)) },
+                        onOpenEditor = { pageId -> navigator.push(Dest.Editor(dest.documentId, pageId)) },
                     )
 
                     is Dest.Editor -> EditorScreen(
                         container = container,
                         documentId = dest.documentId,
+                        initialPageId = dest.pageId,
                         onBack = { navigator.pop() },
                     )
                 }

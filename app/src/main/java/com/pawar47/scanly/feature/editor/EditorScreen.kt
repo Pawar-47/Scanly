@@ -104,10 +104,11 @@ private enum class AnnotationTool { Highlight, Pen, Text, Redact }
 fun EditorScreen(
     container: AppContainer,
     documentId: Long,
+    initialPageId: Long? = null,
     onBack: () -> Unit,
     viewModel: EditorViewModel = viewModel(
-        key = "editor-$documentId",
-        factory = EditorViewModel.factory(container, documentId),
+        key = "editor-$documentId-$initialPageId",
+        factory = EditorViewModel.factory(container, documentId, initialPageId),
     ),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()

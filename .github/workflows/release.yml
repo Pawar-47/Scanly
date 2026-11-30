@@ -34,16 +34,24 @@ jobs:
       - name: Grant wrapper execute permission
         run: chmod +x ./gradlew
 
-      - name: Decode keystore (when the secrets are configured)
-        if: ${{ secrets.SCANLY_KEYSTORE_BASE64 != '' }}
+      - name: Decode release keystore
+        env:
+          SCANLY_KEYSTORE_BASE64: ${{ secrets.SCANLY_KEYSTORE_BASE64 }}
+          SCANLY_KEYSTORE_PASSWORD: ${{ secrets.SCANLY_KEYSTORE_PASSWORD }}
+          SCANLY_KEY_ALIAS: ${{ secrets.SCANLY_KEY_ALIAS }}
+          SCANLY_KEY_PASSWORD: ${{ secrets.SCANLY_KEY_PASSWORD }}
         run: |
-          set -e
-          echo "${{ secrets.SCANLY_KEYSTORE_BASE64 }}" | base64 -d > "$RUNNER_TEMP/release.jks"
+          set -euo pipefail
+          if [ -z "${SCANLY_KEYSTORE_BASE64:-}" ]; then
+            echo "::error::Release signing secrets are not configured; refusing to publish an unsigned APK."
+            exit 1
+          fi
+          echo "$SCANLY_KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/release.jks"
           {
             echo "SCANLY_KEYSTORE_PATH=$RUNNER_TEMP/release.jks"
-            echo "SCANLY_KEYSTORE_PASSWORD=${{ secrets.SCANLY_KEYSTORE_PASSWORD }}"
-            echo "SCANLY_KEY_ALIAS=${{ secrets.SCANLY_KEY_ALIAS }}"
-            echo "SCANLY_KEY_PASSWORD=${{ secrets.SCANLY_KEY_PASSWORD }}"
+            echo "SCANLY_KEYSTORE_PASSWORD=$SCANLY_KEYSTORE_PASSWORD"
+            echo "SCANLY_KEY_ALIAS=$SCANLY_KEY_ALIAS"
+            echo "SCANLY_KEY_PASSWORD=$SCANLY_KEY_PASSWORD"
           } >> "$GITHUB_ENV"
 
       - name: Unit tests

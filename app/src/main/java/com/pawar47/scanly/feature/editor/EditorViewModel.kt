@@ -75,6 +75,7 @@ class EditorViewModel(
     private val settings: SettingsRepository,
     private val signatories: SignatureRepository,
     private val documentId: Long,
+    private val initialPageId: Long? = null,
 ) : ViewModel() {
 
     private val _state = MutableStateFlow(EditorUiState())
@@ -97,7 +98,9 @@ class EditorViewModel(
     private suspend fun load() {
         val document = documents.document(documentId)
         val pages = documents.pages(documentId)
-        val first = pages.firstOrNull()
+        val initialIndex = initialPageId?.let { pageId -> pages.indexOfFirst { it.id == pageId } }
+            ?.takeIf { it >= 0 } ?: 0
+        val first = pages.getOrNull(initialIndex)
         drafts.clear()
         undoStacks.clear()
         redoStacks.clear()
@@ -105,7 +108,7 @@ class EditorViewModel(
             loading = false,
             document = document,
             pages = pages,
-            currentIndex = 0,
+            currentIndex = initialIndex,
             draft = first?.edits ?: PageEdits.None,
             previewPath = first?.displayPath,
             signatures = withContext(Dispatchers.IO) { signatories.signatures() },
@@ -428,6 +431,7 @@ class EditorViewModel(
         _state.update { it.copy(saving = true, message = null) }
         val quality = settings.settings.first().jpegQuality
         var allSaved = true
+        var anySaved = false
 
         withContext(Dispatchers.IO) {
             pending.forEach { page ->
@@ -438,6 +442,7 @@ class EditorViewModel(
                     allSaved = false
                 } else {
                     documents.updatePageEdits(page.id, edits, rendered.path)
+                    anySaved = true
                 }
             }
             documents.pages(documentId).firstOrNull()?.let { first ->
@@ -445,6 +450,15 @@ class EditorViewModel(
                     documentId,
                     storage.writeThumbnail(documentId, File(first.displayPath)),
                 )
+            }
+            if (anySaved) {
+                // A saved page has changed; an older exported PDF must never be shared as if it
+                // contained the new crop, filter, redaction or signature.
+                val previousPdf = documents.document(documentId)?.pdfPath
+                if (!previousPdf.isNullOrBlank()) {
+                    documents.setPdfPath(documentId, null)
+                    storage.deleteFile(previousPdf)
+                }
             }
         }
 
@@ -514,7 +528,11 @@ class EditorViewModel(
     }
 
     companion object {
-        fun factory(container: AppContainer, documentId: Long): ViewModelProvider.Factory =
+        fun factory(
+            container: AppContainer,
+            documentId: Long,
+            initialPageId: Long? = null,
+        ): ViewModelProvider.Factory =
             viewModelFactory {
                 initializer {
                     EditorViewModel(
@@ -524,6 +542,7 @@ class EditorViewModel(
                         settings = container.settings,
                         signatories = container.signatures,
                         documentId = documentId,
+                        initialPageId = initialPageId,
                     )
                 }
             }

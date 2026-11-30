@@ -94,11 +94,41 @@ class DocumentStorage(context: Context) {
         }
     }
 
-    /** Writes a 512px JPEG preview for the library grid. Returns its path. */
+    /**
+     * Writes a versioned 512px cover preview for the library grid.
+     *
+     * FileImage caches decoded bitmaps by path. Replacing a fixed `thumb.jpg` therefore left the
+     * old cover visible after a new page was captured. A new path makes the updated cover observable
+     * without weakening the shared bitmap cache.
+     */
     fun writeThumbnail(documentId: Long, source: File): String? {
+        val directory = documentDir(documentId)
+        val destination = File(directory, "thumb_${System.nanoTime()}.jpg")
+        val written = writeThumbnailTo(source, destination) ?: return null
+        directory.listFiles()?.forEach { file ->
+            if (file != destination && (file.name == "thumb.jpg" || file.name.startsWith("thumb_"))) {
+                file.delete()
+            }
+        }
+        return written
+    }
+
+    /**
+     * Writes a page-specific preview for the live scanner strip.
+     *
+     * A document cover is intentionally shared and overwritten as new pages arrive; it must never
+     * be used as the identity of an individual page image because image caches key by path.
+     */
+    fun writePageThumbnail(documentId: Long, pageKey: String, source: File): String? {
+        val safeKey = pageKey.replace(Regex("[^A-Za-z0-9_-]"), "_")
+            .ifBlank { System.nanoTime().toString() }
+        val destination = File(documentDir(documentId), "page_${safeKey}_thumb.jpg")
+        return writeThumbnailTo(source, destination)
+    }
+
+    private fun writeThumbnailTo(source: File, destination: File): String? {
         val bitmap = BitmapIo.decodeFile(source, maxDimension = 1024) ?: return null
         val thumb = BitmapIo.thumbnail(bitmap, maxDimension = 512)
-        val destination = thumbnailFile(documentId)
         val ok = BitmapIo.saveJpeg(thumb, destination, quality = 82)
         if (thumb !== bitmap) thumb.recycle()
         bitmap.recycle()

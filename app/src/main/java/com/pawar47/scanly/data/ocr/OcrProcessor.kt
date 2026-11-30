@@ -32,6 +32,46 @@ class OcrProcessor(
         val hasText: Boolean get() = recognisedPages > 0
     }
 
+    fun supports(language: OcrLanguage): Boolean = engine.supports(language)
+
+    suspend fun recognisePage(
+        pageId: Long,
+        language: OcrLanguage,
+        maxDimension: Int = 2400,
+    ): Summary? = withContext(ioDispatcher) {
+        val page = documents.page(pageId) ?: return@withContext null
+        if (!engine.supports(language)) {
+            return@withContext Summary(language, recognisedPages = 0, emptyPages = 1, text = "")
+        }
+
+        val bitmap = BitmapIo.decodeFile(File(page.displayPath), maxDimension)
+        if (bitmap == null) {
+            documents.setPageOcr(pageId, null, OcrStatus.Failed)
+        } else {
+            val raw = try {
+                runCatching { engine.recognise(bitmap, language) }.getOrNull()
+            } finally {
+                bitmap.recycle()
+            }
+            val cleaned = raw?.let(OcrText::clean)?.takeIf { it.isNotBlank() }
+            documents.setPageOcr(
+                pageId,
+                cleaned,
+                if (cleaned == null) OcrStatus.Failed else OcrStatus.Done,
+            )
+        }
+
+        val storedText = documents.page(pageId)?.ocrText?.takeIf { it.isNotBlank() }
+        val hasAnyText = documents.pages(page.documentId).any { !it.ocrText.isNullOrBlank() }
+        documents.markOcrIndexed(page.documentId, hasAnyText)
+        Summary(
+            language = language,
+            recognisedPages = if (storedText == null) 0 else 1,
+            emptyPages = if (storedText == null) 1 else 0,
+            text = storedText.orEmpty(),
+        )
+    }
+
     suspend fun recogniseDocument(
         documentId: Long,
         language: OcrLanguage,
