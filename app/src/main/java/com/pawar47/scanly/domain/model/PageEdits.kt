@@ -194,6 +194,15 @@ data class PageEdits(
     val rotationDegrees: Int = 0,
     val crop: Quad = Quad.FullFrame,
     val cornerOrder: Boolean = true,
+    /**
+     * Curvature correction along the page, -1..1, with 0 for a flat sheet.
+     *
+     * Positive means the middle of the page bows towards the camera — a receipt lying over the
+     * edge of a desk, or the near half of a book. A single homography cannot express that because
+     * it is not projective, so it is a parameter of its own rather than part of [crop], and
+     * `MeshDewarp` applies the two together. Zero is exactly the old behaviour, pixel for pixel.
+     */
+    val curl: Float = 0f,
     val filter: FilterPreset = FilterPreset.Original,
     val adjustments: Adjustments = Adjustments(),
     val signatures: List<SignaturePlacement> = emptyList(),
@@ -205,7 +214,8 @@ data class PageEdits(
     val hasCrop: Boolean get() = !crop.isFullFrame
 
     val isNeutral: Boolean
-        get() = rotationDegrees % 360 == 0 && !hasCrop && filter == FilterPreset.Original &&
+        get() = rotationDegrees % 360 == 0 && !hasCrop && curl == 0f &&
+            filter == FilterPreset.Original &&
             adjustments.isNeutral && signatures.isEmpty() && highlights.isEmpty() &&
             ink.isEmpty() && notes.isEmpty() && redactions.isEmpty()
 
@@ -247,6 +257,7 @@ object PageEditsCodec {
         return listOf(
             "v=$VERSION",
             "rot=${edits.rotationDegrees}",
+            "curl=${edits.curl.round()}",
             "filter=${edits.filter.name}",
             "crop=$cropValue",
             "adj=$adjustments",
@@ -271,10 +282,14 @@ object PageEditsCodec {
         } ?: FilterPreset.Original
         val crop = values["crop"]?.let(::decodeQuad) ?: Quad.FullFrame
         val adjustments = values["adj"]?.let(::decodeAdjustments) ?: Adjustments()
+        // Absent from every spec written before curvature existed, so a missing key means zero —
+        // which is also why an old page re-renders exactly as it was saved.
+        val curl = values["curl"]?.toFloatOrNull()?.coerceIn(-1f, 1f) ?: 0f
 
         return PageEdits(
             rotationDegrees = rotation,
             crop = crop,
+            curl = curl,
             filter = filter,
             adjustments = adjustments,
             signatures = values["sig"]?.let(::decodeSignatures) ?: emptyList(),

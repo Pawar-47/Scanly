@@ -83,6 +83,47 @@ object Enhancer {
                 output[rowOffset + x] = ImageOps.argb(value, value, value)
             }
         }
+        return removeSpecks(output, width, height)
+    }
+
+    /** Luminance at or above this counts as white; below it, as ink. */
+    private const val INK_THRESHOLD = 128
+
+    /**
+     * Removes single-pixel specks and pinholes from a black-and-white page.
+     *
+     * Adaptive thresholding leaves salt-and-pepper noise wherever the local mean lands near the ink
+     * ratio: a blown pixel of paper becomes a black dot, and a dark pixel inside a letter becomes a
+     * white hole. The rule is deliberately the *isolated* pixel only — a black pixel with no black
+     * neighbour turns white, and a white pixel whose eight neighbours are all black turns black.
+     *
+     * That is narrower than the usual majority filter, and deliberately so: a majority filter eats
+     * one-pixel-wide print and the tail of a hand-drawn stroke, while a pixel that is genuinely
+     * alone cannot be part of any glyph.
+     */
+    fun removeSpecks(pixels: IntArray, width: Int, height: Int): IntArray {
+        if (width < 3 || height < 3 || pixels.size < width * height) return pixels
+        val output = pixels.copyOf()
+        for (y in 1 until height - 1) {
+            val row = y * width
+            for (x in 1 until width - 1) {
+                val index = row + x
+                val black = GrayImage.luminance(pixels[index]) < INK_THRESHOLD
+                var blackNeighbours = 0
+                for (dy in -1..1) {
+                    for (dx in -1..1) {
+                        if (dx == 0 && dy == 0) continue
+                        val neighbour = pixels[index + dy * width + dx]
+                        if (GrayImage.luminance(neighbour) < INK_THRESHOLD) blackNeighbours++
+                    }
+                }
+                if (black && blackNeighbours == 0) {
+                    output[index] = ImageOps.argb(255, 255, 255)
+                } else if (!black && blackNeighbours == 8) {
+                    output[index] = ImageOps.argb(0, 0, 0)
+                }
+            }
+        }
         return output
     }
 

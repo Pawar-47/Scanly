@@ -28,7 +28,7 @@ from CamScanner, iScanner or Adobe Scan are used.
 | Auto page-edge detection | CamScanner, Adobe Scan | Implemented, not device-verified | `domain/imaging/DocumentDetector.kt` | Blur + Sobel + connected-component labelling; the four corners of one closed outline, then geometric gates: inset from the frame, convex, near-rectangular in pixel space, edge support on all four sides, not darker than its surroundings. Returns null instead of guessing. **Benchmarked synthetically only** — see below |
 | Manual capture | all | Implemented | `ScannerScreen` shutter | Takes the capture lock synchronously (`beginCapture`) before opening the shutter, then processes the still independently |
 | Independent crop detection on the still | all | Implemented, not device-verified | `ScanProcessor.detectPageIn`, `domain/imaging/DocumentCrop.kt` | Every capture is re-detected from its own JPEG at 704 px, validated and grown by a 0.6% margin. Preview coordinates are never used as the crop, so a capture cannot be cropped to the previous page's outline or rotated by the analysis frame's orientation. A shape that cannot be a page becomes "no crop", not a page sliced to the wrong outline |
-| Auto capture with a stability gate | CamScanner | Implemented, not device-verified | `domain/scanner/CaptureGate.kt` | Pure Kotlin and unit-tested: fires only above 0.75 confidence, after 500 ms **and** three consecutive still frames (0.035 of the frame), with a 1.5 s cooldown after every capture. `CaptureGateTest` covers steady, never-still, empty, held, moved-away-and-back and cooldown cases. The overlay takes the accent colour only when the page is ready, with a "Hold steady" / "Fit the whole page" line above the shutter |
+| Auto capture with a stability gate | CamScanner | Implemented, not device-verified | `domain/scanner/CaptureGate.kt`, `domain/scanner/FrameQuality.kt` | Pure Kotlin and unit-tested: fires only above 0.75 confidence, after 500 ms **and** three consecutive still frames (0.035 of the frame), with a 1.5 s cooldown after every capture, **and only on a usable frame** — a still but soft, dark or glared frame is vetoed without restarting the stability window. `CaptureGateTest` covers steady, never-still, empty, held, moved-away-and-back and cooldown; `CaptureGateQualityTest` covers the veto. The overlay takes the accent colour only when the page is ready, and one coaching line replaces the fixed hint. Thresholds reasoned, not calibrated on a device |
 | Review the processed capture | CamScanner, Adobe Scan | Implemented | `ScannerScreen` thumbnail tap | Opens the document in the editor so the cropped and enhanced page can be inspected and adjusted; long press removes the page |
 | Prevent repeated capture of the same page | CamScanner | Implemented | `CaptureGate` held quad | Same-sheet suppression at 0.10 corner delta. The memory **expires once the page has been out of view for 900 ms**, so the next sheet laid down in the same place is still captured — before, a multi-page scan stopped after the first page. A brief occlusion does not re-arm it |
 | Torch control | all | Implemented | `CameraSession.toggleTorch` | Hidden when the device has no flash |
@@ -47,10 +47,11 @@ from CamScanner, iScanner or Adobe Scan are used.
 | Capability | Status | Implementation | Notes |
 |---|---|---|---|
 | Perspective correction | Implemented | `domain/imaging/PerspectiveTransform.kt` | 8×8 homography + bilinear resampling, unit-tested |
+| Curvature correction (curved pages) | Implemented, not device-verified | `domain/imaging/MeshDewarp.kt`, `PageEdits.curl` | A symmetric bow about the page's vertical centre applied with the homography; the border is fixed by construction and the displacement is bounded to about 4 % of the page height. `curl = 0` is byte-identical to the old path (asserted by test). Manual control in the editor, not a predicted mesh — book spines and multi-fold pages are **not** modelled |
 | Rotation | Implemented | `PageEdits.rotationDegrees` | 90° steps, normalised 0–359 |
 | Crop quad storage | Implemented | `Quad` + `PageEditsCodec` | Normalised coordinates, clamped on decode |
 | Grayscale | Implemented | `Enhancer.grayscale` | Tested |
-| Black & white (adaptive) | Implemented | `Enhancer.binarize` | Bradley **ratio** threshold (86% of the local mean) via a summed-area table; the output is pure black and white. Tested |
+| Black & white (adaptive) | Implemented | `Enhancer.binarize` | Bradley **ratio** threshold (86% of the local mean) via a summed-area table, then `removeSpecks`: an isolated black pixel becomes white and a one-pixel pinhole becomes black, while a one-pixel stroke keeps every pixel. The output is pure black and white. Tested |
 | Automatic document enhancement (the default) | Implemented, not device-verified | `Enhancer.autoDocument` | Illumination flattening, grey-world paper balance, ink-versus-paper stretch (skipped when there is no ink to separate), cross-median denoise, then a light unsharp. Deliberately **no** saturation lift. `EnhancerDocumentTest` covers flat paper, a shadow gradient, thin ink and a hot pixel |
 | Magic colour (explicit preset) | Implemented | `Enhancer.magicColor` | Grey-world balance + percentile stretch + saturation lift — the vivid option, no longer what the default runs |
 | Shadow removal | Implemented | `Enhancer.shadowFree` | Divide by a large-radius blur; the same flattening the auto path uses |
@@ -59,7 +60,8 @@ from CamScanner, iScanner or Adobe Scan are used.
 | On-screen editor | Implemented | `feature/editor` | Crop handles, preset bar, brightness/contrast sliders, rotate, save-all; needs device validation |
 | Before/after comparison | Implemented | `EditorScreen` "Hold to compare" | Shows the untouched original while pressed |
 | Undo / redo | Implemented | `EditorViewModel` per-page stacks | One drag is one undo step; stacks are per page |
-| Finger / object removal, book curvature | Not started | — | Requires inpainting work; not claimed |
+| Finger / object removal | Not started | — | Requires inpainting work; not claimed |
+| Book curvature and multi-fold dewarping | Not started | — | `MeshDewarp` covers a symmetric bow only. A spine bows asymmetrically and a folded letter has two creases; both need a predicted displacement field or a mesh editor |
 
 ## Documents and library
 

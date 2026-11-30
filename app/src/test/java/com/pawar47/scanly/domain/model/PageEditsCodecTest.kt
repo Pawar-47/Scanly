@@ -73,4 +73,23 @@ class PageEditsCodecTest {
             PageEdits(crop = Quad(topLeft = PointF2(0.1f, 0.1f))).isNeutral,
         )
     }
+
+    @Test
+    fun `curvature round trips and is not neutral`() {
+        val edits = PageEdits(curl = 0.4f, filter = FilterPreset.Auto)
+
+        val decoded = PageEditsCodec.decode(PageEditsCodec.encode(edits))
+
+        assertEquals(0.4f, decoded.curl, 0.002f)
+        assertFalse(PageEdits(curl = 0.4f).isNeutral)
+        assertEquals(0f, decoded.copy(curl = 0f).curl, 0.0001f)
+    }
+
+    @Test
+    fun `a spec written before curvature existed reads as a flat page`() {
+        val decoded = PageEditsCodec.decode("v=1|rot=0|filter=Auto|crop=0,0;1,0;1,1;0,1")
+
+        assertEquals(0f, decoded.curl, 0.0001f)
+        assertEquals(FilterPreset.Auto, decoded.filter)
+    }
 }

@@ -79,4 +79,25 @@ class EnhancerTest {
             }
         }
     }
+
+    @Test
+    fun `an isolated speck is removed and a one pixel line is kept`() {
+        val w = 9
+        val h = 9
+        val input = IntArray(w * h) { index ->
+            val x = index % w
+            val y = index / w
+            // One lone dot at (4,4), and a three-pixel horizontal run on row 2.
+            val black = (x == 4 && y == 4) || (y == 2 && x in 2..4)
+            if (black) ImageOps.argb(0, 0, 0) else ImageOps.argb(255, 255, 255)
+        }
+
+        val output = Enhancer.removeSpecks(input, w, h)
+
+        assertEquals(255, ImageOps.red(output[4 * w + 4]))
+        // A stroke has neighbours, so it survives — including both of its ends.
+        (2..4).forEach { x ->
+            assertEquals("stroke pixel $x was removed", 0, ImageOps.red(output[2 * w + x]))
+        }
+    }
 }

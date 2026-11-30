@@ -1,5 +1,44 @@
 # Changelog
 
+## Unreleased — the frame is judged as well as the outline, and a curled page can be straightened
+
+Engineering milestone, not a store release. As with every checkpoint before it, **nothing here has
+been verified on a device**: the thresholds are reasoned rather than measured, and a passing unit
+test says the arithmetic is right, not that a phone in a dim room agrees.
+
+### Added
+
+- **Capture gating on the frame itself.** `FrameQuality` measures the analysis frame the detector
+  already sees — focus as the standard deviation of the Laplacian, mean luminance, and the fraction
+  of blown pixels that means glare — and `CaptureGate.onFrame` takes that verdict as a default-true
+  veto. A page that is perfectly still but out of focus, too dark or behind a highlight no longer
+  fires the shutter, and recovering the focus does **not** restart the stability window, so the
+  capture happens on the first good frame.
+- **Coaching instead of one fixed hint.** `CaptureCoach` turns the gate and the measurement into a
+  single instruction — *more light*, *avoid glare*, *hold still, the page is not in focus*, *move
+  closer*, *hold steady* — and the capture screen shows exactly that line.
+- **Curvature correction (`MeshDewarp`).** A symmetric bow about the page's vertical centre, applied
+  in the same step as the perspective map and bounded so a maximum setting moves a row by about four
+  per cent of the page height. `curl = 0` delegates to `PerspectiveTransform` and produces
+  byte-identical output, asserted by test, so no existing page changes.
+- **`PageEdits.curl`**, the parameter behind it: one more codec key, zero when absent (so a spec
+  written by an older build decodes to a flat page), and cleared with the rest of the geometry by
+  Reset. The editor's Enhance panel gains a *Page curve* slider.
+- **Speck cleanup for the black-and-white preset.** `Enhancer.removeSpecks` clears a pixel that is
+  genuinely alone and fills a one-pixel pinhole, without the majority filter that would eat
+  one-pixel print.
+
+### Not claimed
+
+- **No device run**, so auto capture with these thresholds is unverified. The thresholds are
+  deliberately loose: a scanner that refuses a readable page is worse than one that takes a soft
+  photo the user can see and retake.
+- **The curvature model is one-dimensional.** It straightens a sheet that bows symmetrically away
+  from the camera. A book spine bows asymmetrically and a folded letter has two creases; both need
+  a predicted displacement field or a mesh editor, and neither is built — the app says so beside
+  the slider.
+- No figure for detection recall, capture reliability or latency is claimed anywhere.
+
 ## Unreleased — detection measured across scenarios, and the defect that found
 
 Engineering milestone. Not a store release. **Nothing here has been verified on a device**, and the

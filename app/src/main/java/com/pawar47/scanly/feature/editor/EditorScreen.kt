@@ -477,6 +477,17 @@ fun EditorScreen(
                     value = state.draft.adjustments.contrast,
                     onChange = viewModel::setContrast,
                 )
+                LevelSlider(
+                    label = stringResource(R.string.editor_curve),
+                    value = state.draft.curl,
+                    onChange = viewModel::setCurl,
+                    valueLabel = { (it * 100f).roundToInt().toString() },
+                )
+                SText(
+                    text = stringResource(R.string.editor_curve_hint),
+                    style = ScanlyTheme.typography.caption,
+                    color = colors.inkTertiary,
+                )
             }
             CompareButton(
                 pressed = comparing,
@@ -791,6 +802,9 @@ private fun LevelSlider(
     value: Float,
     onChange: (Float) -> Unit,
     modifier: Modifier = Modifier,
+    // The percentage reading suits the -1..1 adjustment sliders; curvature overrides it, because
+    // "-40 % brightness" is meaningful and "-40 % curvature" is not.
+    valueLabel: (Float) -> String = { ((1f + it) * 50f).toInt().toString() },
 ) {
     val colors = ScanlyTheme.colors
     Column(modifier = modifier.fillMaxWidth()) {
@@ -801,7 +815,7 @@ private fun LevelSlider(
             SText(text = label, style = ScanlyTheme.typography.caption, color = colors.inkSecondary)
             Spacer(Modifier.weight(1f))
             SText(
-                text = ((1f + value) * 50f).toInt().toString(),
+                text = valueLabel(value),
                 style = ScanlyTheme.typography.numeric,
                 color = colors.inkTertiary,
             )

@@ -7,6 +7,7 @@ import android.net.Uri
 import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.annotation.StringRes
 import androidx.camera.core.ImageCapture
 import androidx.camera.view.PreviewView
 import androidx.compose.animation.core.animate
@@ -66,6 +67,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.pawar47.scanly.R
 import com.pawar47.scanly.domain.scanner.CaptureGuide
 import com.pawar47.scanly.domain.scanner.CaptureMode
+import com.pawar47.scanly.domain.scanner.Coaching
 import com.pawar47.scanly.core.designsystem.ScanlyTheme
 import com.pawar47.scanly.core.designsystem.components.Glyph
 import com.pawar47.scanly.core.designsystem.components.SAlertDialog
@@ -129,7 +131,9 @@ fun ScannerScreen(
         CameraSession(
             context = context,
             lifecycleOwner = lifecycleOwner,
-            onDetection = { detection, aspect -> viewModel.onFrame(detection, aspect) },
+            onDetection = { detection, aspect, quality ->
+                viewModel.onFrame(detection, aspect, quality)
+            },
             onCameraError = { message -> viewModel.onCameraError(message) },
         )
     }
@@ -363,14 +367,12 @@ fun ScannerScreen(
             }
 
             if (hasPermission) {
-                // Detection and readiness are separate signals: the outline says a page is there,
-                // this line says whether it is confident and steady enough to be taken on its own.
+                // Detection, readiness and the frame's own quality are separate signals: the
+                // outline says a page is there, the accent says it is confident enough to be taken
+                // on its own, and this line says the one thing that would get it there — which may
+                // be the light rather than the page.
                 if (state.autoCapture && !state.busy) {
-                    val hint = when {
-                        state.readyToCapture -> R.string.scanner_hint_hold_steady
-                        state.detection != null -> R.string.scanner_hint_align
-                        else -> null
-                    }
+                    val hint = coachingHint(state.coaching)
                     if (hint != null) {
                         SText(
                             text = stringResource(hint),
@@ -733,6 +735,25 @@ private fun modeFrameRect(
         val left = (size.width - width) / 2f
         androidx.compose.ui.geometry.Rect(left, 0f, left + width, size.height)
     }
+}
+
+/**
+ * The one thing the user should do next, or null when there is nothing useful to say.
+ *
+ * One line rather than a list: the capture screen is a viewfinder, and four simultaneous hints
+ * read the same as none.
+ */
+@StringRes
+private fun coachingHint(coaching: Coaching): Int? = when (coaching) {
+    Coaching.Idle -> null
+    Coaching.NoPage -> R.string.scanner_hint_align
+    Coaching.Align -> R.string.scanner_hint_move_closer
+    Coaching.HoldSteady -> R.string.scanner_hint_hold_steady
+    Coaching.Ready -> R.string.scanner_hint_hold_steady
+    Coaching.TooDark -> R.string.scanner_hint_more_light
+    Coaching.TooBright -> R.string.scanner_hint_less_light
+    Coaching.Glare -> R.string.scanner_hint_glare
+    Coaching.Blurred -> R.string.scanner_hint_blurred
 }
 
 @Composable

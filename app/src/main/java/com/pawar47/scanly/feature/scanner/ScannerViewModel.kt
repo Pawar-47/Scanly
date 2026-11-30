@@ -12,8 +12,11 @@ import com.pawar47.scanly.data.storage.DocumentStorage
 import com.pawar47.scanly.di.AppContainer
 import com.pawar47.scanly.domain.imaging.DocumentDetector
 import com.pawar47.scanly.domain.model.DocumentSource
+import com.pawar47.scanly.domain.scanner.CaptureCoach
 import com.pawar47.scanly.domain.scanner.CaptureGate
 import com.pawar47.scanly.domain.scanner.CaptureMode
+import com.pawar47.scanly.domain.scanner.Coaching
+import com.pawar47.scanly.domain.scanner.FrameQuality
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -40,6 +43,10 @@ data class ScannerUiState(
     val error: String? = null,
     val flashAt: Long = 0L,
     val mode: CaptureMode = CaptureMode.Document,
+    /** Focus, exposure and glare of the frame most recently analysed. */
+    val quality: FrameQuality? = null,
+    /** The one thing the capture screen should ask for next. */
+    val coaching: Coaching = Coaching.Idle,
 )
 
 /**
@@ -92,26 +99,56 @@ class ScannerViewModel(
      * [detection] is published only while no capture is running, so the outline on screen always
      * belongs to the scene in front of the camera and never to the page just taken.
      */
-    fun onFrame(detection: DocumentDetector.Detection?, aspect: Float) {
+    fun onFrame(
+        detection: DocumentDetector.Detection?,
+        aspect: Float,
+        quality: FrameQuality? = null,
+    ) {
         if (captureInFlight) return
 
         val confident = detection?.takeIf {
             it.confidence >= DocumentDetector.AUTO_CAPTURE_CONFIDENCE
         }
+        // A frame that is out of focus, badly exposed or covered in glare must not fire the
+        // shutter, however still the page is. A frame that could not be measured is not a bad
+        // frame: `null` leaves the decision to the detector alone.
+        val qualityOk = quality?.isUsable ?: true
+        val ready = confident != null && qualityOk
+
+        if (!_state.value.autoCapture) {
+            gate.reset()
+            _state.update {
+                it.copy(
+                    detection = detection,
+                    frameAspect = aspect,
+                    quality = quality,
+                    readyToCapture = ready,
+                    coaching = CaptureCoach.advise(
+                        hasPage = detection != null,
+                        confident = confident != null,
+                        stable = false,
+                        quality = quality,
+                    ),
+                )
+            }
+            return
+        }
+
+        val decision = gate.onFrame(confident?.quad, System.currentTimeMillis(), qualityOk)
         _state.update {
             it.copy(
                 detection = detection,
                 frameAspect = aspect,
-                readyToCapture = confident != null,
+                quality = quality,
+                readyToCapture = ready,
+                coaching = CaptureCoach.advise(
+                    hasPage = detection != null,
+                    confident = confident != null,
+                    stable = decision == CaptureGate.Decision.Capture,
+                    quality = quality,
+                ),
             )
         }
-
-        if (!_state.value.autoCapture) {
-            gate.reset()
-            return
-        }
-
-        val decision = gate.onFrame(confident?.quad, System.currentTimeMillis())
         if (decision == CaptureGate.Decision.Capture) {
             _autoCaptureRequests.tryEmit(Unit)
         }

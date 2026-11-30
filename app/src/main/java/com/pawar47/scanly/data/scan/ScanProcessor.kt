@@ -10,7 +10,7 @@ import com.pawar47.scanly.domain.imaging.AnnotationStamp
 import com.pawar47.scanly.domain.imaging.DocumentCrop
 import com.pawar47.scanly.domain.imaging.DocumentDetector
 import com.pawar47.scanly.domain.imaging.Enhancer
-import com.pawar47.scanly.domain.imaging.PerspectiveTransform
+import com.pawar47.scanly.domain.imaging.MeshDewarp
 import com.pawar47.scanly.domain.imaging.SignatureStamp
 import com.pawar47.scanly.domain.model.DocumentPage
 import com.pawar47.scanly.domain.model.FilterPreset
@@ -171,9 +171,21 @@ class ScanProcessor(private val storage: DocumentStorage) {
         var width = bitmap.width
         var height = bitmap.height
 
-        if (!edits.crop.isFullFrame) {
+        // Curvature is part of the same geometric step, not a pass after it: a bow cannot be undone
+        // by a single homography, so the perspective map and the bow are computed together. With
+        // `curl == 0` MeshDewarp delegates to the perspective transform and the pixels are
+        // identical, so a page saved before curvature existed re-renders exactly as it did.
+        if (!edits.crop.isFullFrame || edits.curl != 0f) {
             val (outWidth, outHeight) = Enhancer.targetSize(edits.crop, width, height, maxDimension)
-            pixels = PerspectiveTransform.warp(pixels, width, height, edits.crop, outWidth, outHeight)
+            pixels = MeshDewarp.warp(
+                source = pixels,
+                srcWidth = width,
+                srcHeight = height,
+                quad = edits.crop,
+                outWidth = outWidth,
+                outHeight = outHeight,
+                curl = edits.curl,
+            )
             width = outWidth
             height = outHeight
         }

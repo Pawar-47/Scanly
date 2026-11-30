@@ -71,6 +71,21 @@ shape darker than its surroundings. Perspective correction solves an 8×8 homogr
 elimination and resamples bilinearly. Both are pure Kotlin on `IntArray`, so they are unit-tested on
 the JVM and add no native dependency.
 
+**Curvature is geometry, not a filter.** A homography maps four corners onto a rectangle, which is
+exact for a flat sheet and wrong for anything that curves towards the lens. `MeshDewarp` composes the
+projective map with a symmetric bow about the page's vertical centre — `v' = cy + (v − cy) · (1 +
+curl · 0.22 · 4t(1 − t))` — so the page's border is fixed by construction and the model cannot fold
+the page over itself. It is a parameter (`PageEdits.curl`), not a second pipeline: at zero it
+delegates to `PerspectiveTransform` and produces byte-identical output, which a test asserts. A
+predicted displacement field (a mesh regressor) or a manual mesh editor would be the next step, and
+neither is built.
+
+**The shutter judges the frame, not only the outline.** `FrameQuality` measures focus, exposure and
+glare on the same analysis plane the detector uses, and `CaptureGate` takes that as a veto. It is a
+veto and nothing more: `isUsable` refuses frames that are clearly unusable and accepts everything
+else, because the two errors are not equally bad — a missed capture is a retake, while a mis-fired
+one is a page the user never asked for.
+
 **The preview never decides a crop.** `CameraSession` analyses a throttled ~4 fps luminance stream to
 draw the live outline and to decide when to capture, and for nothing else: that frame is downscaled,
 may be rotated relative to the saved JPEG, and is up to a fifth of a second old. `ScanProcessor`

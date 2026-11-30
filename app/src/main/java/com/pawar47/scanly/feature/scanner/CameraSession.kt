@@ -15,6 +15,7 @@ import androidx.lifecycle.LifecycleOwner
 import com.pawar47.scanly.core.imaging.GrayImage
 import com.pawar47.scanly.core.imaging.ImageOps
 import com.pawar47.scanly.domain.imaging.DocumentDetector
+import com.pawar47.scanly.domain.scanner.FrameQuality
 import kotlinx.coroutines.suspendCancellableCoroutine
 import java.io.File
 import java.util.concurrent.Executors
@@ -31,7 +32,7 @@ import kotlin.math.max
 class CameraSession(
     private val context: Context,
     private val lifecycleOwner: LifecycleOwner,
-    private val onDetection: (DocumentDetector.Detection?, Float) -> Unit,
+    private val onDetection: (DocumentDetector.Detection?, Float, FrameQuality) -> Unit,
     private val onCameraError: (String) -> Unit,
 ) {
 
@@ -192,10 +193,14 @@ class CameraSession(
             )
             val detection = DocumentDetector.detect(upright)
             val aspect = upright.width.toFloat() / upright.height.toFloat()
+            // Measured on the same upright plane the detector saw, so "a page was found", "it is
+            // sharp" and "it is lit" all describe one frame rather than three different ones.
+            // One pass over a ~380 px plane, on the analysis thread, four frames a second.
+            val quality = FrameQuality.of(upright)
             // The flag can flip while this frame is being analysed: drop the result rather than
             // publish a detection that belongs to the capture just taken.
             if (!analysisEnabled) return
-            onDetection(detection, aspect)
+            onDetection(detection, aspect, quality)
         } catch (error: Exception) {
             // A frame that fails to read is dropped. Reporting `null` from here would restart the
             // capture gate's stability window on a decoder hiccup and hold the shutter back; a

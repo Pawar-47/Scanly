@@ -143,7 +143,19 @@ class EditorViewModel(
         commit(_state.value.draft.copy(adjustments = adjustments), previewOnly = true)
     }
 
-    fun resetEdits() = commit(_state.value.draft.copy(crop = Quad.FullFrame, rotationDegrees = 0))
+    /**
+     * Curvature, like the brightness slider: a live control, so it previews without flooding the
+     * undo stack on every pixel of travel.
+     */
+    fun setCurl(value: Float) {
+        val clamped = value.coerceIn(-1f, 1f)
+        if (_state.value.draft.curl == clamped) return
+        commit(_state.value.draft.copy(curl = clamped), previewOnly = true)
+    }
+
+    fun resetEdits() = commit(
+        _state.value.draft.copy(crop = Quad.FullFrame, rotationDegrees = 0, curl = 0f),
+    )
 
     /** Live crop drag: updates the draft without flooding the undo stack. */
     fun onCropDrag(quad: Quad) {

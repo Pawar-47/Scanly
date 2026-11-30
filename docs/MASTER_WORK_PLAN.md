@@ -472,6 +472,45 @@ strings) can proceed in parallel because it does not need a camera.
 **Files changed:** `app/src/test/java/com/pawar47/scanly/domain/imaging/DocumentDetectionBenchmarkTest.kt`,
 `docs/TESTING.md`, `docs/FEATURE_MATRIX.md`.
 
+## Checkpoint 13 — the frame judged as well as the outline, and a curled page straightened
+
+The audit's capture section asks for a shutter that fires only when the page is *stable, sharp, well
+exposed and fully inside the frame*, and its coaching list names "more light" and "avoid glare"
+explicitly. The gate implemented stability and nothing else, so a page that was perfectly still but
+soft, dark or glared was taken: the shutter was blind to the half of that decision which is about the
+photograph rather than about the shape. In the other direction, the brief's geometry policy lists
+curved pages, and a homography cannot express a bow at all.
+
+| Change | Detail | Status |
+|---|---|---|
+| Frame quality measured | `FrameQuality.of` runs on the same upright ~380 px plane the detector sees: Laplacian standard deviation over 255 for focus, mean luminance, and the fraction of pixels at or above 250 for glare. One pass, on the analysis thread, four frames a second | Implemented, JVM-tested |
+| Gate veto | `CaptureGate.onFrame(quad, now, qualityOk = true)` returns `WaitingForStability` instead of `Capture` when the veto fires, and deliberately does **not** restart the stability window — focus and light recover on their own, and charging another half second would read as a frozen shutter. The default keeps every existing caller and test unchanged | Implemented, JVM-tested |
+| One instruction, not four | `CaptureCoach.advise` orders the advice — light, glare, focus, then shape — and the capture screen renders the single result: "More light", "Too bright", "Avoid glare on the page", "Hold still — the page is not in focus", "Move closer…", "Hold steady" | Implemented |
+| Curvature correction | `MeshDewarp` applies a symmetric bow about the page's vertical centre on top of the homography. `bow` is zero at both ends of the page, so the **border stays exactly where the corners put it**; the displacement is bounded to about 4 % of the page height at the maximum setting | Implemented, JVM-tested |
+| Stored as a parameter | `PageEdits.curl` is one more codec key, zero when absent, so a spec written by an older build decodes to a flat page and re-renders identically; `curl = 0` in the warp is byte-identical to `PerspectiveTransform`, asserted by test. The editor's Enhance panel gains a *Page curve* slider, and Reset clears it with the crop and rotation | Implemented, JVM-tested |
+| Black-and-white cleanup | `Enhancer.removeSpecks` clears a black pixel with no black neighbour and fills a white pixel whose eight neighbours are all black; `binarize` returns it. Deliberately narrower than a majority filter, which eats one-pixel print and stroke tails | Implemented, JVM-tested |
+
+**Known limits**
+
+- **The thresholds are reasoned, not calibrated.** Focus 0.03, brightness 0.10–0.97 and glare above
+  10 % of pixels are chosen to veto only frames that are clearly unusable. They have not met a real
+  capture, and they are loose on purpose.
+- **The curvature model is one-dimensional.** A book spine bows asymmetrically towards one edge and
+  a folded letter has two creases; this model handles neither, and no mesh is predicted from the
+  image.
+- Nothing is device verified, and no capture-reliability figure is claimed.
+
+**Next implementation task:** the device run. Every remaining scanner question — recall on real
+paper, whether these thresholds fire in a dim room, whether the bow matches a real receipt — is a
+camera question, and further JVM work does not answer it.
+
+**Files changed:** `domain/scanner/FrameQuality.kt`, `domain/scanner/CaptureGate.kt`,
+`feature/scanner/CameraSession.kt`, `feature/scanner/ScannerViewModel.kt`,
+`feature/scanner/ScannerScreen.kt`, `domain/imaging/MeshDewarp.kt`, `domain/imaging/Enhancer.kt`,
+`domain/model/PageEdits.kt`, `data/scan/ScanProcessor.kt`, `feature/editor/EditorViewModel.kt`,
+`feature/editor/EditorScreen.kt`, `res/values/strings.xml`, and the tests
+`FrameQualityTest`, `CaptureGateQualityTest`, `MeshDewarpTest`, `PageEditsCodecTest`, `EnhancerTest`.
+
 ## Work items
 
 Statuses follow the audit's ladder and are not interchangeable: **Not started** → **In progress** →
@@ -494,9 +533,9 @@ usable camera, so the camera path stays at Implemented until a device run is rec
 | 11 | Image import (picker + share intent) | P1 | Implemented | `ImportManager` | Multi-select → one document, thumbnail generated | Manual |
 | 12 | CameraX scanning session | P0 | Implemented | `feature/scanner` | Preview, capture, analysis, torch, zoom, switch, lifecycle | Manual |
 | 13 | Document detection | P0 | Implemented, not device-verified | `DocumentDetector` | Connected edge components; rejects single edges, scratches, off-frame pages, non-convex, non-rectangular and darker-than-surround shapes; tilted page found; null on blank | Unit (9 cases) |
-| 14 | Auto capture | P0 | Implemented, not device-verified | `ScannerViewModel`, `DocumentDetector` | Needs 0.75 confidence (overlay 0.45), 500 ms stability, cooldown, same-scene suppression; a manual shutter press auto-crops the still too | Unit pending |
+| 14 | Auto capture | P0 | Implemented, not device-verified | `ScannerViewModel`, `DocumentDetector`, `CaptureGate`, `domain/scanner/FrameQuality.kt` | Needs 0.75 confidence (overlay 0.45), 500 ms and three still frames, cooldown, same-scene suppression **and a usable frame** — a still but blurred, badly exposed or glared frame is vetoed without restarting the stability window. One coaching line replaces the fixed hint. Thresholds reasoned, not measured on a device | Unit (`CaptureGateTest`, `CaptureGateQualityTest`, `FrameQualityTest`) |
 | 15 | Perspective correction | P0 | Implemented | `PerspectiveTransform` | Homography maps corners exactly; identity copy is lossless | Unit |
-| 16 | Enhancement presets + adjustments | P0 | Implemented | `Enhancer` | All presets preserve size; channels clamped; grayscale exact | Unit |
+| 16 | Enhancement presets + adjustments | P0 | Implemented | `Enhancer` | All presets preserve size; channels clamped; grayscale exact; the black-and-white path clears isolated specks and pinholes without shortening a one-pixel stroke | Unit |
 | 17 | Multi-page session persistence | P0 | Implemented | `ScannerViewModel`, repository | Pages survive back navigation; discard is explicit | Manual |
 | 18 | Viewer with zoom | P1 | Implemented | `feature/viewer` | Pager, pinch zoom, page counter, doc actions | Manual |
 | 19 | Share page images | P1 | Implemented | `ShareManager` | FileProvider URIs, single and multiple | Manual |
@@ -527,6 +566,7 @@ usable camera, so the camera path stays at Implemented until a device run is rec
 | 44 | Editor page management (move, duplicate, delete) | P1 | Implemented | `feature/editor` | Page actions sheet; drafts and undo stacks survive reordering | Unit pending |
 | 45 | Detection benchmark (synthetic) | P2 | Implemented | `DocumentDetectionBenchmarkTest` | Recall, precision and false-positive rate on generated frames with exact ground truth; real-photo accuracy still unmeasured | Unit |
 | 46 | Capture review of the processed page | P1 | Implemented | `feature/scanner/ScannerScreen.kt` | Tapping a session thumbnail opens the editor; long press removes the page | Manual pending |
+| 47 | Curvature correction (curved pages) | P1 | Implemented, not device-verified | `domain/imaging/MeshDewarp.kt`, `PageEdits.curl`, `feature/editor` | A symmetric bow about the page's vertical centre applied with the perspective map; the border is fixed by construction and the displacement is bounded to ~4 % of the page height; `curl = 0` is byte-identical to the previous path and asserted as such. Manual control only: no predicted mesh, no spine or multi-fold model | Unit (`MeshDewarpTest`, codec round trip) |
 
 ## Risks and blockers
 

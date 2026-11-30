@@ -50,7 +50,16 @@ class CaptureGate(
     private var lastCaptureAt: Long? = null
     private var heldQuad: Quad? = null
 
-    fun onFrame(quad: Quad?, now: Long): Decision {
+    /**
+     * One analysed frame.
+     *
+     * [qualityOk] is the caller's verdict on the frame itself — focus, exposure, glare — from
+     * `FrameQuality`. It is a default-true veto rather than a detector concern: this class decides
+     * *when* a visible page may be taken, and a page can be perfectly still and still be a bad
+     * capture. A frame that could not be measured passes `true`, so an unmeasurable frame leaves
+     * the decision to the detector rather than silently disabling the shutter.
+     */
+    fun onFrame(quad: Quad?, now: Long, qualityOk: Boolean = true): Decision {
         if (quad == null) {
             anchor = null
             stableSince = 0L
@@ -91,6 +100,10 @@ class CaptureGate(
         if (stableSamples < minStableSamples || now - stableSince < stableWindowMs) {
             return Decision.WaitingForStability
         }
+        // The stability window is deliberately *not* restarted here. Focus and light come back on
+        // their own, and making the user hold the page down for another half second after they do
+        // would feel like the shutter had stopped working.
+        if (!qualityOk) return Decision.WaitingForStability
         return Decision.Capture
     }
 

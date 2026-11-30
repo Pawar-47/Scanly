@@ -109,7 +109,9 @@ fun BarcodeLiveScreen(
         CameraSession(
             context = context,
             lifecycleOwner = lifecycleOwner,
-            onDetection = { _, _ -> },
+            // The barcode viewfinder wants the camera and the shutter, not the page detector or the
+            // frame-quality coaching, so the analysis result is discarded unread.
+            onDetection = { _, _, _ -> },
             onCameraError = { failed = true },
         )
     }
