@@ -113,6 +113,11 @@ row says exactly what it is — implemented, and backed by the tests it names.
 - [x] **Selectable text at any zoom.** The tap is undone through the zoom and pan before it is mapped to the
       page, so a recognised line can be copied at 4× as well as at fit.
 
+- [x] **Right-to-left searchable layers.** The bundled Noto Naskh Arabic (OFL) plus the platform ICU
+      shaper (`ArabicShaping` + `Bidi`) let Arabic and Urdu lines be drawn in their presentation forms in
+      visual order; a line the shaper refuses is left out, and a missing font degrades to Latin-only. Full
+      paragraph bidi is not run.
+
 ## In progress
 
 - [ ] **Multi-module split** (`core:common`, `core:image`, `core:model`, `feature:*`, `native:scanner`).

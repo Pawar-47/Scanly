@@ -26,9 +26,8 @@ cannot move is still visible rather than silently dropped.
       (`CameraSession.setNightMode`) with `ExtensionMode.HDR`, gated the same way. Night is bound and
       gated; HDR is not offered because it has never been bound.
 - [ ] **Export history** with the paths and sizes of what was written.
-- [ ] **Searchable-PDF text layer for right-to-left scripts.** Blocked on an embeddable Arabic/Urdu font
-      with a permissible licence; the layer is Latin-only today and the app says so.
-- [ ] **Native review of `values-ar` / `values-ur`**, then completion of the untranslated strings.
+- [ ] **Native review of `values-ar` / `values-ur`**, then completion of the untranslated strings. The
+      searchable layer carries Arabic and Urdu now; the interface still falls back to English per string.
 
 ## P2 — improvement
 

@@ -1,5 +1,24 @@
 # Changelog
 
+## Unreleased — the searchable layer carries Arabic and Urdu too
+
+### Added
+
+- **A bundled script font** (`app/src/main/assets/fonts/NotoNaskhArabic.ttf`, 300 KB, SIL OFL 1.1 with its
+  `OFL.txt` beside it): it covers the Arabic presentation forms that the built-in Helvetica cannot encode at
+  all, so the searchable PDF no longer has to leave those pages without a layer.
+- **Right-to-left shaping** (`data/pdf/ScriptText.kt`): PDFBox writes glyphs in the order it is given with no
+  complex-text layout, so logical Arabic would come out as isolated forms in reverse — wrong, not merely poor.
+  The platform's own ICU does both jobs (`ArabicShaping` for the contextual forms, `Bidi` for the visual
+  order), so no dependency is added, and a line the shaper refuses is left out rather than drawn mis-shaped.
+- **Per-line font choice** (`PdfBoxExporter`): Helvetica for a Latin line, the bundled font for anything else,
+  and a missing font degrades to the old Latin-only layer instead of failing the export.
+
+### Not claimed
+
+- One line at a time: full paragraph bidi is not run, so a line mixing a long Latin run with an RTL script may
+  order its parts imperfectly. The shaping is platform code, so it is an instrumented case, not a JVM test.
+
 ## Unreleased — an optional watermark on the PDF
 
 ### Added

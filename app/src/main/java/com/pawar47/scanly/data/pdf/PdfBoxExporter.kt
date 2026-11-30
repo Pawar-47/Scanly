@@ -14,6 +14,9 @@ import com.tom_roush.pdfbox.pdmodel.PDDocument
 import com.tom_roush.pdfbox.pdmodel.PDPage
 import com.tom_roush.pdfbox.pdmodel.PDPageContentStream
 import com.tom_roush.pdfbox.pdmodel.common.PDRectangle
+import com.pawar47.scanly.data.pdf.ScriptText
+import com.tom_roush.pdfbox.pdmodel.font.PDFont
+import com.tom_roush.pdfbox.pdmodel.font.PDType0Font
 import com.tom_roush.pdfbox.pdmodel.font.PDType1Font
 import com.tom_roush.pdfbox.pdmodel.graphics.image.JPEGFactory
 import com.tom_roush.pdfbox.pdmodel.graphics.image.LosslessFactory
@@ -65,6 +68,12 @@ class PdfBoxExporter(
 
         PDFBoxResourceLoader.init(context.applicationContext)
         val pdf = PDDocument()
+        // The bundled Noto Naskh Arabic (OFL) covers the presentation forms of Arabic and Urdu, which
+        // Helvetica cannot encode at all. It is loaded from the APK, so this stays offline; a build or a
+        // device where it will not load keeps the Latin-only layer instead of writing mojibake.
+        val scriptFont = runCatching {
+            context.assets.open(SCRIPT_FONT).use { input -> PDType0Font.load(pdf, input) }
+        }.getOrNull()
         var layered = 0
 
         try {
@@ -116,9 +125,9 @@ class PdfBoxExporter(
                     emptyList()
                 } else {
                     storage.readOcrLines(page.documentId, page.id)
-                        // PdfBox's built-in font is Latin-1: a line it cannot encode is left out
-                        // rather than written as mojibake.
-                        .filter { box -> PdfTextLayer.lines(box.text).isNotEmpty() }
+                        // A line is kept when it can be written: with the script font every line can
+                        // be shaped, and without it only Latin-1 can be encoded at all.
+                        .filter { box -> PdfTextLayer.lines(box.text, scriptFont == null).isNotEmpty() }
                 }
                 if (boxes.isNotEmpty()) {
                     // Text is drawn where the recogniser read it, so a reader's selection lands on
@@ -129,35 +138,43 @@ class PdfBoxExporter(
                         .use { stream ->
                             stream.setRenderingMode(RenderingMode.NEITHER)
                             boxes.forEach { box ->
+                                val font = fontFor(box.text, scriptFont) ?: return@forEach
+                                val writable = writableText(box.text) ?: return@forEach
                                 val size = ((box.bottom - box.top) * pageHeight * SIZE_RATIO)
                                     .coerceIn(MIN_FONT_SIZE, MAX_FONT_SIZE)
-                                stream.setFont(PDType1Font.HELVETICA, size)
+                                stream.setFont(font, size)
                                 stream.beginText()
                                 stream.newLineAtOffset(
                                     (box.left * pageWidth).coerceIn(0f, pageWidth),
                                     ((1f - box.bottom) * pageHeight).coerceIn(0f, pageHeight),
                                 )
-                                stream.showText(box.text)
+                                stream.showText(writable)
                                 stream.endText()
                             }
                         }
                     layered++
                 } else {
-                    val lines = if (redacted) emptyList() else PdfTextLayer.lines(page.ocrText)
+                    val lines = if (redacted) {
+                        emptyList()
+                    } else {
+                        PdfTextLayer.lines(page.ocrText, latinOnly = scriptFont == null)
+                    }
                     if (lines.isNotEmpty()) {
                         val pageHeight = pdPage.mediaBox.height
                         val lineHeight = (pageHeight / (lines.size + 2f)).coerceIn(6f, 18f)
                         PDPageContentStream(pdf, pdPage, PDPageContentStream.AppendMode.APPEND, true, true)
                             .use { stream ->
                                 stream.setRenderingMode(RenderingMode.NEITHER)
-                                stream.setFont(PDType1Font.HELVETICA, lineHeight)
                                 lines.forEachIndexed { index, line ->
+                                    val font = fontFor(line, scriptFont) ?: return@forEachIndexed
+                                    val writable = writableText(line) ?: return@forEachIndexed
+                                    stream.setFont(font, lineHeight)
                                     stream.beginText()
                                     stream.newLineAtOffset(
                                         lineHeight,
                                         pageHeight - (index + 2) * lineHeight,
                                     )
-                                    stream.showText(line)
+                                    stream.showText(writable)
                                     stream.endText()
                                 }
                             }
@@ -201,6 +218,17 @@ class PdfBoxExporter(
         }
     }
 
+    /** Helvetica for a Latin line, the bundled script font for anything else; null when neither. */
+    private fun fontFor(text: String, scriptFont: PDFont?): PDFont? =
+        if (PdfTextLayer.isLatin(text)) PDType1Font.HELVETICA else scriptFont
+
+    /**
+     * The text a content stream can draw: a Latin line as it is, any other line shaped into its
+     * presentation forms, and null when the platform shaper refuses it.
+     */
+    private fun writableText(text: String): String? =
+        if (ScriptText.needsShaping(text)) ScriptText.shape(text) else text
+
     private companion object {
         /** Written into every exported PDF's author and creator fields. */
         const val AUTHOR = "Scanly"
@@ -210,6 +238,9 @@ class PdfBoxExporter(
 
         const val MIN_FONT_SIZE = 4f
         const val MAX_FONT_SIZE = 24f
+
+        /** The bundled font for scripts the built-in Latin font cannot encode. */
+        const val SCRIPT_FONT = "fonts/NotoNaskhArabic.ttf"
     }
 }
 

@@ -110,6 +110,8 @@ not measured** — see `docs/TESTING.md`.
 |---|---|---|---|---|
 | `models/docaligner_lcnet100.tflite` | DocAligner (DocsaidLab) weights, TFLite FP16 export redistributed by `iotashan-llc/react-native-dl-scan` | Weights **Apache-2.0**; export repository MIT | 2,434,328 bytes | Four-corner document detection, run through TensorFlow Lite, refined by `CornerRefiner` and arbitrated against the classical detector |
 
+| `fonts/NotoNaskhArabic.ttf` | Noto Naskh Arabic (Google Fonts, `google/fonts`) | SIL Open Font License 1.1, with `fonts/OFL.txt` bundled beside it | 307,592 bytes | The searchable PDF's font for Arabic and Urdu, which Helvetica cannot encode. Shaping is done by the platform ICU, not by the font |
+
 The weights are unmodified. Apache-2.0 §4 requires attribution and notice retention, which is in
 `docs/model-card.md`, `app/src/main/assets/models/manifest.json` and this inventory. CI verifies the
 exact bytes (`git_blob_sha`, or `sha256` once pinned) and the declared size ceiling with
